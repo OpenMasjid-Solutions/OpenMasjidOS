@@ -13,6 +13,13 @@ sysadmin. One `## <version>` heading per release, then short bullets.
 > docs, dependencies. At release time it is rewritten into a `## X.Y.Z` section holding only
 > what a masjid would notice (CLAUDE.md §18).
 
+### CI
+
+- `cla.yml`'s header now documents the repository Actions policy it depends on ("CLA Assistant:
+  allow pull_request_target"). Since 2 December 2026 GitHub blocks `pull_request_target` on public
+  repositories unless a policy allows it, and without one the `cla` check never reports. Comment
+  only; the workflow is unchanged.
+
 ### Tests
 
 - `remote-update.test.ts` no longer assumes the running build is a Development build. Three tests
