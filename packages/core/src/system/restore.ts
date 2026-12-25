@@ -42,10 +42,8 @@ const STAGING_DIR = path.join(DATA_DIR, '.restore-staging');
 const ALLOWED_TOP = new Set(['config', 'apps', 'volumes']);
 // Must match system/backup.ts — the image used to copy data into a Docker volume.
 const VOL_IMAGE = process.env.OPENMASJID_BACKUP_IMAGE ?? 'alpine';
-// Hard ceiling on the DECOMPRESSED size, so a small but highly-compressible
-// archive (a gzip bomb) can't balloon to fill the data disk and take the
-// platform offline (security audit).
-const MAX_UNCOMPRESSED_BYTES = 8 * 1024 * 1024 * 1024; // 8 GiB
+// The ceiling on an upload when the disk will not say how much room it has (`restoreCap`).
+const UNKNOWN_DISK_CAP = 8 * 1024 * 1024 * 1024; // 8 GiB
 
 function capture(cmd: string, args: string[]): Promise<{ code: number; out: string }> {
   return new Promise((resolve) => {
@@ -58,7 +56,8 @@ function capture(cmd: string, args: string[]): Promise<{ code: number; out: stri
   });
 }
 
-const TOO_LARGE = 'That backup is too large to restore safely (it would fill the disk).';
+export const TOO_LARGE =
+  'That backup is too large to restore safely (it would fill the disk). Free up some space on this machine, then try again.';
 
 /** What `tar -tzvf` lists in an archive: its lines, and the sizes they add up to (the 3rd
  *  whitespace field, for GNU and busybox tar alike). `ok` is false when tar could not read it all. */
@@ -107,13 +106,19 @@ function freeSpaceCap(): number {
     const st = fs.statfsSync(DATA_DIR);
     return Math.floor(st.bsize * st.bavail * 0.9);
   } catch {
-    return Infinity; // statfs unavailable: the hard ceiling alone guards the upload
+    return Infinity;
   }
 }
 
-/** The most the uploaded backup may unpack to: the hard ceiling, or the free space if less. */
-function restoreCap(): number {
-  return Math.min(MAX_UNCOMPRESSED_BYTES, freeSpaceCap());
+/**
+ * The most a backup may weigh, as it is uploaded and again once unpacked: what the disk has
+ * room for. That is what stops a small file that balloons (a gzip bomb) from filling it, and
+ * it is the ONLY limit. Fixed ones — 2 GiB on the upload, 8 GiB unpacked — meant this machine
+ * made backups it then refused to restore, which nobody found out until they needed one.
+ */
+export function restoreCap(): number {
+  const free = freeSpaceCap();
+  return Number.isFinite(free) ? free : UNKNOWN_DISK_CAP;
 }
 
 /** Validate the REAL extracted tree: only config/, apps/ or volumes/ at the top,
@@ -567,8 +572,7 @@ async function restoreOnce(onLine: (s: string) => void, opts: RestoreOptions): P
     // The app data in it is still compressed, and its refill unpacks it onto the disk: that
     // has to fit as well. Counted at its compressed size, a well-compressing volume passed,
     // then filled the disk once settings and apps had already been replaced. Against the
-    // free space left NOW, after the staging copy — not the 8 GiB ceiling, which is for the
-    // upload: a masjid's app data may rightly unpack to more than that.
+    // free space left NOW, after the staging copy.
     if (!(await appDataFits(path.join(STAGING_DIR, 'volumes')))) {
       onLine(TOO_LARGE);
       return 'unchanged';

@@ -199,6 +199,9 @@ export interface GatewayStatus {
   restriction?: string | null;
   /** The number currently linked, when the gateway knows it. Confirms which phone is in use. */
   phone?: string | null;
+  /** The gateway answered, but not with where the session stands — a 429 (slow down), a 409,
+   *  a 5xx. Nothing may be concluded about the phone from it. */
+  inconclusive?: true;
 }
 
 /**
@@ -250,7 +253,7 @@ export async function gatewayStatus(): Promise<GatewayStatus> {
     if (r.status === 404) {
       return { state: 'no-session', reachable: true, connected: false, detail: 'the session no longer exists' };
     }
-    return { state: 'problem', reachable: true, connected: false, detail: r.error ?? 'unknown state' };
+    return { state: 'problem', reachable: true, connected: false, detail: r.error ?? 'unknown state', inconclusive: true };
   }
   const s = r.json as { status?: unknown; phone?: unknown; restriction?: { kind?: unknown } | null } | null;
   const word = String(s?.status ?? '').toLowerCase();

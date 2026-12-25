@@ -34,7 +34,7 @@ import { ensureProxy, stopProxy, allocateHttpsPort, activeProxyPorts } from '../
 // hazard with cloudflared.ts, which imports getAppPath from here.
 import { intendedPublicUrl } from '../system/cloudflared';
 import { isReservedPathSegment } from './paths';
-import { suppressOfflineAlert } from '../system/offline-suppress';
+import { allowOfflineAlert, suppressOfflineAlert } from '../system/offline-suppress';
 import { desiredBaseUrl, usableAppHost } from '../system/platform-address';
 import { isNewerVersion } from '../util/version';
 import { STILL_DOWNLOADING, STILL_WORKING, withHeartbeat } from '../util/heartbeat';
@@ -1929,13 +1929,31 @@ async function updateCatalogAppInner(id: string, onLine: (s: string) => void): P
 
   onLine('');
   onLine('Applying the update…');
+  // Before the recreate: an app the admin had turned off stays off if the update fails.
+  // "Couldn't ask" counts as running — a display left off is worse than one started twice.
+  const before = await discoverAppsResult();
+  const wasOff = before.ok && !before.apps.get(projectOf(id))?.running;
   suppressOfflineAlert(id); // recreate briefly stops the container — not an outage
   if ((await withHeartbeat(onLine, STILL_WORKING, () => composeUpStream(projectOf(id), composePath(id), envPath(id)))) !== 0) {
     onLine('');
-    onLine('The update could not start. The previous version may still be running.');
-    // The old container is still the running one; put its compose back so a later Start
-    // recreates THAT, not the version that just failed to come up.
+    onLine('The update could not start, so the previous version is being put back…');
     rollback();
+    // The files alone are not the app: `compose up` removes the old container before it
+    // starts the new one, so a failure there (a port in use, a bad setting) leaves nothing
+    // running — which used to be reported as "Nothing was changed", with the offline alert
+    // held back. `composeUp` rather than `startApp`, which refuses during this very update;
+    // so the review that function asks about is asked here: a held compose is never started.
+    if (prevCompose === null || wasOff || startBlockedReason(id)) {
+      onLine('The previous version was put back. It was not running before the update, so it was left off.');
+      return 'unchanged';
+    }
+    const back = await withHeartbeat(onLine, STILL_WORKING, () => composeUp(projectOf(id), composePath(id), envPath(id)));
+    if (back.code !== 0) {
+      allowOfflineAlert(id);
+      onLine(`The previous version could not be started again, so ${meta.name} is not running. Its logs may say why.`);
+      throw new Error(`App ${id}: neither the update nor the previous version could be started. ${back.stderr.trim()}`);
+    }
+    onLine(`${meta.name} is running its previous version again.`);
     return 'unchanged';
   }
 

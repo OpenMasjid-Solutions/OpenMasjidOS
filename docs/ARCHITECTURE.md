@@ -242,9 +242,14 @@ point is to breach an app boundary. `ComposeCheck` therefore has two lists:
 - `dangers` — powerful but plausibly intentional; catalog installs block, custom
   and community installs proceed on an explicit acknowledgement (unchanged).
 - `refusals` — never acknowledgeable, refused on every path including update and
-  post-restore reup. Currently: a top-level volume using `external:` or `name:` to
-  attach to an `omos-*` volume (another app's data, or platform infra). Neither
-  form names a host path, so the bind-mount checks never saw them.
+  post-restore reup. Currently: a top-level volume or network using `external:` or
+  `name:` (or a `network_mode`) to attach to an `omos-*`/`openmasjid*` one (another
+  app's, or platform infra). Neither form names a host path, so the bind-mount checks
+  never saw them.
+
+Since v0.51.3 the dangers come from an **allow-list** of service settings, drivers and
+paths rather than a list of bad ones: Compose adds new ways to reach the host
+(`use_api_socket`, `post_start`, `provider`) faster than such a list is updated.
 
 The gate also now re-runs on **update** (`updateCatalogApp`), which previously
 wrote and started a refreshed catalog compose without re-checking it — the one

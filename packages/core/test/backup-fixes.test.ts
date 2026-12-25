@@ -32,6 +32,7 @@ const store = req('../src/auth/store') as typeof import('../src/auth/store');
 const sessions = req('../src/auth/sessions') as typeof import('../src/auth/sessions');
 const { runUpdate, recreateCore } = req('../src/docker/update') as typeof import('../src/docker/update');
 const { networkInfo } = req('../src/system/system') as typeof import('../src/system/system');
+const { registerRestore } = req('../src/api/restore') as typeof import('../src/api/restore');
 const { registerFiles } = req('../src/api/files') as typeof import('../src/api/files');
 
 const CONFIG = path.join(DATA, 'config');
@@ -575,4 +576,58 @@ test("the destination's own error line is turned into what to check, never shown
   assert.match(offsite.rcloneProblem(''), /^Couldn't use the backup destination/);
   // Nothing rclone printed reaches the screen.
   assert.doesNotMatch(says('Failed to lsd: dial tcp: lookup nas.local: no such host'), /nas\.local|dial tcp/);
+});
+
+// ── the restore's upload ────────────────────────────────────────────────────
+
+test('A BACKUP LARGER THAN THE GENERAL UPLOAD LIMIT CAN STILL BE RESTORED — only the disk limits it', POSIX_ONLY, async () => {
+  // The restore shared the File Explorer's 2 GiB limit, so a masjid whose backup had grown
+  // past that could download it and never put it back. Here that limit is 64 bytes.
+  const app = Fastify();
+  await app.register(fastifyMultipart, { limits: { fileSize: 64 } });
+  registerRestore(app);
+  await app.ready();
+  uploadBackup({ 'config/settings.json': Buffer.from(JSON.stringify({ pad: 'x'.repeat(5000) })) });
+  const backup = fs.readFileSync(restore.RESTORE_PATH);
+  fs.rmSync(restore.RESTORE_PATH);
+  assert.ok(backup.length > 64);
+  const upload = () => {
+    const form = multipart('backup.tar.gz', '');
+    const [head, tail] = form.payload.toString('latin1').split('\r\n\r\n');
+    const payload = Buffer.concat([Buffer.from(`${head}\r\n\r\n`), backup, Buffer.from(tail ?? '')]);
+    return app.inject({ method: 'POST', url: '/api/restore/upload', headers: { ...signedIn(), ...form.headers }, payload });
+  };
+  const realStatfs = fs.statfsSync;
+  try {
+    let res = await upload();
+    assert.equal(res.statusCode, 200, res.body);
+    assert.deepEqual(fs.readFileSync(restore.RESTORE_PATH), backup, 'not all of it was kept');
+    fs.rmSync(restore.RESTORE_PATH);
+
+    // What limits it is the room on the disk, and the refusal says so.
+    fs.statfsSync = (() => ({ bsize: 1, bavail: 100 })) as unknown as typeof fs.statfsSync;
+    res = await upload();
+    assert.equal(res.statusCode, 413, res.body);
+    assert.match((JSON.parse(res.body) as { error: string }).error, /fill the disk.*Free up some space/);
+    assert.equal(fs.existsSync(restore.RESTORE_PATH), false, 'the refused upload was left on the disk');
+  } finally {
+    fs.statfsSync = realStatfs;
+    fs.rmSync(restore.RESTORE_PATH, { force: true });
+    await app.close();
+  }
+});
+
+test('the most a backup may weigh follows the disk, past 2 GiB and past 8 GiB', () => {
+  const GiB = 1024 ** 3;
+  const realStatfs = fs.statfsSync;
+  try {
+    fs.statfsSync = (() => ({ bsize: 4096, bavail: (100 * GiB) / 4096 })) as unknown as typeof fs.statfsSync;
+    assert.equal(restore.restoreCap(), 90 * GiB);
+    fs.statfsSync = (() => {
+      throw new Error('ENOSYS');
+    }) as unknown as typeof fs.statfsSync;
+    assert.equal(restore.restoreCap(), 8 * GiB, 'a disk that will not say how much room it has');
+  } finally {
+    fs.statfsSync = realStatfs;
+  }
 });

@@ -15,7 +15,7 @@ import { isViaTunnel } from '../system/via-tunnel';
 import { wasHandedOver } from '../system/remote-admin';
 import { wsAuthed, requestCsrfOk, requestSessionToken, requestUser } from './ws-auth';
 import { isAllowedWsOrigin, isAllowedOrigin } from '../util/origin';
-import { BACKUP_RUNNING, RESTORE_PATH, quickCheckArchive, runRestore, restoreInProgress, type RestoreOutcome } from '../system/restore';
+import { BACKUP_RUNNING, RESTORE_PATH, TOO_LARGE, quickCheckArchive, restoreCap, runRestore, restoreInProgress, type RestoreOutcome } from '../system/restore';
 import { backupInProgress } from '../system/backup';
 import { clashFor, finishing, finishingMessage } from '../system/update-lock';
 import { NOFOLLOW_WRITE } from '../files/manager';
@@ -68,13 +68,14 @@ export function registerRestore(server: FastifyInstance): void {
     if (clash) return reply.code(409).send({ error: clash });
     if (backupInProgress()) return reply.code(409).send({ error: BACKUP_RUNNING });
     try {
-      const file = await req.file();
+      // Its own limit, not the 2 GiB one the File Explorer's uploads have (index.ts).
+      const file = await req.file({ limits: { fileSize: restoreCap() } });
       if (!file) return reply.code(400).send({ error: 'No backup file was uploaded.' });
       // Never THROUGH a symlink planted at RESTORE_PATH.
       await pipeline(file.file, fs.createWriteStream(RESTORE_PATH, { flags: NOFOLLOW_WRITE }));
       if (file.file.truncated) {
         fs.rmSync(RESTORE_PATH, { force: true });
-        return reply.code(413).send({ error: 'That backup file is too large.' });
+        return reply.code(413).send({ error: TOO_LARGE });
       }
       const err = await quickCheckArchive();
       if (err) {

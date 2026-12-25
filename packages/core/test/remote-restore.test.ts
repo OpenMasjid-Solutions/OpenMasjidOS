@@ -536,7 +536,7 @@ test('A RESTORE REFUSED FOR AN UPDATE IN ITS WAY SAYS SO, AND LEAVES NO BACKUP B
   const api = fs.readFileSync(path.join(__dirname, '..', 'src', 'api', 'restore.ts'), 'utf8');
   const route = api.slice(api.indexOf("'/api/restore/upload'"));
   const check = route.indexOf("clashFor('restore')");
-  assert.ok(check > 0 && check < route.indexOf('req.file()'), 'the upload reads the file before asking');
+  assert.ok(check > 0 && check < route.indexOf('req.file('), 'the upload reads the file before asking');
 });
 
 test('NOTHING IS CHANGED FROM THE DASHBOARD WHILE A RESTORE RUNS — looking is fine', async () => {
@@ -754,5 +754,5 @@ test('A BACKUP AND A RESTORE NEVER OVERLAP — the backup would copy data half r
   const api = fs.readFileSync(path.join(__dirname, '..', 'src', 'api', 'restore.ts'), 'utf8');
   const route = api.slice(api.indexOf("'/api/restore/upload'"));
   const check = route.indexOf('if (backupInProgress()) return reply.code(409).send({ error: BACKUP_RUNNING });');
-  assert.ok(check > 0 && check < route.indexOf('req.file()'), 'the upload reads the file before asking');
+  assert.ok(check > 0 && check < route.indexOf('req.file('), 'the upload reads the file before asking');
 });

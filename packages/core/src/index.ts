@@ -76,7 +76,7 @@ import { isAllowedOrigin, isWebSocketUpgrade } from './util/origin';
  *  don't. One place, so the fallback path can rebuild it identically minus TLS. */
 function buildServer(tls: { key: Buffer; cert: Buffer } | null) {
   return Fastify({
-    maxParamLength: 5000,
+    routerOptions: { maxParamLength: 5000 },
     bodyLimit: 25 * 1024 * 1024,
     ...(tls ? { https: tls } : {}),
   });
@@ -177,7 +177,10 @@ async function main() {
       maxBatchSize: 40,
       createContext,
       onError({ path, error }) {
-        log.error(`tRPC error${path ? ` on "${path}"` : ''}: ${error.message}`);
+        const line = `tRPC error${path ? ` on "${path}"` : ''}: ${error.message}`;
+        // A signed-out tab still asking (its live stats, say) is not a fault of the server's.
+        if (error.code === 'UNAUTHORIZED') log.debug(line);
+        else log.error(line);
       },
     },
   };
@@ -335,7 +338,7 @@ async function main() {
     // (the WhatsApp image route sets its own). Remote dashboard traffic never reaches
     // this listener's body parser: the gate below hands it, unread, to the dashboard
     // listener, whose limits apply exactly as they do on the LAN.
-    const front = Fastify({ maxParamLength: 5000 });
+    const front = Fastify({ routerOptions: { maxParamLength: 5000 } });
     // First hook of all, before the ingress and every guard: each reads the request
     // target as a path, and a target that is not one walked past them.
     registerOriginFormGuard(front);

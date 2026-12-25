@@ -197,7 +197,9 @@ async function assess(): Promise<{ alive: boolean | null; reason: string; cause:
   if (status.state === 'bad-key') {
     return { alive: false, reason: 'the gateway rejected our key', cause: 'key-rejected' };
   }
-  if (status.state === 'problem') {
+  // `inconclusive`: the gateway did not say where the session stands. A rate limit (429) read
+  // as "the phone was signed out" paused the queue and told the admin to link it again.
+  if (status.state === 'problem' && !status.inconclusive) {
     return {
       alive: false,
       reason: `the gateway reports "${status.detail || 'a problem'}"`,

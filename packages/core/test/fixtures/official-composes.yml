@@ -1,0 +1,367 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 OpenMasjid-Solutions
+#
+# The compose file of every app in OpenMasjidAPPS catalog.json, Stable and Development,
+# taken on 2026-12-24 with the comments removed. test/compose-guard.test.ts runs each one
+# through the gate: any danger at all blocks a catalog install, so a rule that flags one of
+# these stops a masjid installing or updating that app.
+companion@0.3.0: |
+  services:
+    app:
+      image: ghcr.io/openmasjid-solutions/openmasjidcompanion:0.3.0@sha256:f3c7cce19e5ed0463c84e580944e2deafc7222354b6e5b8385343befab63c0dd
+      restart: unless-stopped
+      environment:
+        PORT: "8080"
+        DATA_DIR: /data
+        OPENMASJID_BASE_URL: ${OPENMASJID_BASE_URL:-}
+        OPENMASJID_APP_ID: ${OPENMASJID_APP_ID:-}
+        OPENMASJID_APP_SECRET: ${OPENMASJID_APP_SECRET:-}
+        OPENMASJID_PUBLIC_URL: ${OPENMASJID_PUBLIC_URL:-}
+      ports:
+        - 7880:8080
+      volumes:
+        - data:/data
+      user: 1000:1000
+      read_only: true
+      cap_drop:
+        - ALL
+      security_opt:
+        - no-new-privileges:true
+      tmpfs:
+        - /tmp
+  volumes:
+    data: null
+display@0.71.0: |
+  services:
+    app:
+      image: ghcr.io/openmasjid-solutions/openmasjiddisplay:0.71.0@sha256:43e9576405fa448965ebb9f44ac0f0177ee9eebc9c94250aaac07bc4f847336f
+      restart: unless-stopped
+      environment:
+        PORT: "8080"
+        VOLUNTEER_PORT: "8081"
+        VOLUNTEER_PUBLIC_PORT: "7861"
+        DATA_DIR: /data
+        OPENMASJID_BASE_URL: ${OPENMASJID_BASE_URL:-}
+        OPENMASJID_APP_ID: ${OPENMASJID_APP_ID:-}
+        OPENMASJID_APP_SECRET: ${OPENMASJID_APP_SECRET:-}
+        VIDEO_ENCODER: ${VIDEO_ENCODER:-}
+      ports:
+        - 7860:8080
+        - 7861:8081
+        - 8554:8554
+      volumes:
+        - data:/data
+  volumes:
+    data: null
+donations@0.45.0: |
+  services:
+    app:
+      image: ghcr.io/openmasjid-solutions/openmasjiddonations:0.45.0@sha256:16acc1062754639a8f6c87238756ac2134420ce1ce1435b801ef7beb0e57fcdf
+      restart: unless-stopped
+      environment:
+        PORT: "8080"
+        DATA_DIR: /data
+        OPENMASJID_BASE_URL: ${OPENMASJID_BASE_URL:-}
+        OPENMASJID_APP_ID: ${OPENMASJID_APP_ID:-}
+        OPENMASJID_APP_SECRET: ${OPENMASJID_APP_SECRET:-}
+        STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+        STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+        STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+        CURRENCY: ${CURRENCY:-}
+        STRIPE_ACCOUNT: ${STRIPE_ACCOUNT:-}
+      ports:
+        - 7870:8080
+      volumes:
+        - data:/data
+      cap_drop:
+        - ALL
+      security_opt:
+        - no-new-privileges:true
+      tmpfs:
+        - /tmp
+  volumes:
+    data: null
+kiosk@0.14.0: |
+  services:
+    app:
+      image: ghcr.io/openmasjid-solutions/openmasjidkiosk:0.14.0@sha256:2813c2e63e1e55feb4e4e1cf2789a9c1099861d52c70b2385a4c272da7a59c1f
+      restart: unless-stopped
+      environment:
+        PORT: "8080"
+        DATA_DIR: /data
+        COOKIE_SECURE: "1"
+        OPENMASJID_BASE_URL: ${OPENMASJID_BASE_URL:-}
+        OPENMASJID_APP_ID: ${OPENMASJID_APP_ID:-}
+        OPENMASJID_APP_SECRET: ${OPENMASJID_APP_SECRET:-}
+        OPENMASJID_PUBLIC_URL: ${OPENMASJID_PUBLIC_URL:-}
+      ports:
+        - 7878:8080
+      volumes:
+        - data:/data
+      cap_drop:
+        - ALL
+      security_opt:
+        - no-new-privileges:true
+      tmpfs:
+        - /tmp
+  volumes:
+    data: null
+students@0.52.0: |
+  services:
+    app:
+      image: ghcr.io/openmasjid-solutions/openmasjidstudents:0.52.0@sha256:3441c246c4c757d8dfa63eff40e43ced53bb0ec5473f8ff1c245d1caa6ccea61
+      restart: unless-stopped
+      environment:
+        PORT: "8080"
+        DATA_DIR: /data
+        OPENMASJID_BASE_URL: ${OPENMASJID_BASE_URL:-}
+        OPENMASJID_APP_ID: ${OPENMASJID_APP_ID:-}
+        OPENMASJID_APP_SECRET: ${OPENMASJID_APP_SECRET:-}
+        OPENMASJID_PUBLIC_URL: ${OPENMASJID_PUBLIC_URL:-}
+      ports:
+        - 8360:8080
+      volumes:
+        - data:/data
+      cap_drop:
+        - ALL
+      security_opt:
+        - no-new-privileges:true
+      tmpfs:
+        - /tmp
+  volumes:
+    data: null
+openwa@0.2.0: |
+  services:
+    openwa:
+      image: ghcr.io/rmyndharis/openwa:0.21.0@sha256:9adaf792729361ff3fc33defcf9418677ab612cbef2fa5cdcad2b84fe827a318
+      restart: unless-stopped
+      ports:
+        - 2785:2785
+      environment:
+        - NODE_ENV=production
+        - PORT=2785
+        - LOG_LEVEL=info
+        - RESOLVE_LID_TO_PHONE=true
+        - API_MASTER_KEY=${OPENWA_API_KEY}
+        - ALLOW_DEV_API_KEY=false
+        - ENGINE_TYPE=${OPENWA_ENGINE:-whatsapp-web.js}
+        - PUPPETEER_HEADLESS=true
+        - PUPPETEER_ARGS=--no-sandbox,--disable-setuid-sandbox,--disable-dev-shm-usage
+        - AUTO_START_SESSIONS=true
+        - MAX_CONCURRENT_SESSIONS=1
+        - SIMULATE_TYPING=false
+        - BAILEYS_MARK_ONLINE_ON_CONNECT=false
+        - DATABASE_TYPE=sqlite
+        - DATABASE_NAME=/app/data/openwa.sqlite
+        - DATABASE_SYNCHRONIZE=false
+        - SESSION_DATA_PATH=/app/data/sessions
+        - STORAGE_TYPE=local
+        - STORAGE_LOCAL_PATH=/app/data/media
+        - REDIS_ENABLED=false
+        - CACHE_ENABLED=false
+        - CSP_UPGRADE_INSECURE_REQUESTS=false
+        - SERVE_DASHBOARD=true
+        - RATE_LIMIT_SHORT_TTL=1000
+        - RATE_LIMIT_SHORT_LIMIT=10
+        - RATE_LIMIT_MEDIUM_TTL=60000
+        - RATE_LIMIT_MEDIUM_LIMIT=60
+        - RATE_LIMIT_LONG_TTL=3600000
+        - RATE_LIMIT_LONG_LIMIT=600
+        - SEND_PACING_ENABLED=false
+      volumes:
+        - openwa-data:/app/data
+      mem_limit: ${OPENWA_MEM_LIMIT:-2g}
+      pids_limit: 2048
+      stop_grace_period: 45s
+      healthcheck:
+        test:
+          - CMD
+          - node
+          - -e
+          - "require('http').get('http://localhost:2785/api/health/ready', (r) => process.exit(r.statusCode === 200 ? 0 : 1))"
+        interval: 30s
+        timeout: 10s
+        retries: 3
+        start_period: 60s
+  volumes:
+    openwa-data: null
+companion@0.3.1-dev.10: |
+  services:
+    app:
+      image: ghcr.io/openmasjid-solutions/openmasjidcompanion:0.3.1-dev.10
+      restart: unless-stopped
+      environment:
+        PORT: "8080"
+        DATA_DIR: /data
+        OPENMASJID_BASE_URL: ${OPENMASJID_BASE_URL:-}
+        OPENMASJID_APP_ID: ${OPENMASJID_APP_ID:-}
+        OPENMASJID_APP_SECRET: ${OPENMASJID_APP_SECRET:-}
+        OPENMASJID_PUBLIC_URL: ${OPENMASJID_PUBLIC_URL:-}
+      ports:
+        - 7880:8080
+      volumes:
+        - data:/data
+      user: 1000:1000
+      read_only: true
+      cap_drop:
+        - ALL
+      security_opt:
+        - no-new-privileges:true
+      tmpfs:
+        - /tmp
+  volumes:
+    data: null
+display@0.73.0-dev.5: |
+  services:
+    app:
+      image: ghcr.io/openmasjid-solutions/openmasjiddisplay:0.73.0-dev.5
+      restart: unless-stopped
+      environment:
+        PORT: "8080"
+        VOLUNTEER_PORT: "8081"
+        VOLUNTEER_PUBLIC_PORT: "7861"
+        DATA_DIR: /data
+        OPENMASJID_BASE_URL: ${OPENMASJID_BASE_URL:-}
+        OPENMASJID_APP_ID: ${OPENMASJID_APP_ID:-}
+        OPENMASJID_APP_SECRET: ${OPENMASJID_APP_SECRET:-}
+        VIDEO_ENCODER: ${VIDEO_ENCODER:-}
+      ports:
+        - 7860:8080
+        - 7861:8081
+        - 8554:8554
+      volumes:
+        - data:/data
+  volumes:
+    data: null
+donations@0.46.0-dev.2: |
+  services:
+    app:
+      image: ghcr.io/openmasjid-solutions/openmasjiddonations:0.46.0-dev.2
+      restart: unless-stopped
+      environment:
+        PORT: "8080"
+        DATA_DIR: /data
+        OPENMASJID_BASE_URL: ${OPENMASJID_BASE_URL:-}
+        OPENMASJID_APP_ID: ${OPENMASJID_APP_ID:-}
+        OPENMASJID_APP_SECRET: ${OPENMASJID_APP_SECRET:-}
+        STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+        STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+        STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+        CURRENCY: ${CURRENCY:-}
+        STRIPE_ACCOUNT: ${STRIPE_ACCOUNT:-}
+      ports:
+        - 7870:8080
+      volumes:
+        - data:/data
+      cap_drop:
+        - ALL
+      security_opt:
+        - no-new-privileges:true
+      tmpfs:
+        - /tmp
+  volumes:
+    data: null
+kiosk@0.15.0-dev.3: |
+  services:
+    app:
+      image: ghcr.io/openmasjid-solutions/openmasjidkiosk:0.15.0-dev.3
+      restart: unless-stopped
+      environment:
+        PORT: "8080"
+        DATA_DIR: /data
+        COOKIE_SECURE: "1"
+        OPENMASJID_BASE_URL: ${OPENMASJID_BASE_URL:-}
+        OPENMASJID_APP_ID: ${OPENMASJID_APP_ID:-}
+        OPENMASJID_APP_SECRET: ${OPENMASJID_APP_SECRET:-}
+        OPENMASJID_PUBLIC_URL: ${OPENMASJID_PUBLIC_URL:-}
+      ports:
+        - 7878:8080
+      volumes:
+        - data:/data
+      cap_drop:
+        - ALL
+      security_opt:
+        - no-new-privileges:true
+      tmpfs:
+        - /tmp
+  volumes:
+    data: null
+students@0.54.0-dev.2: |
+  services:
+    app:
+      image: ghcr.io/openmasjid-solutions/openmasjidstudents:0.54.0-dev.2
+      restart: unless-stopped
+      environment:
+        PORT: "8080"
+        DATA_DIR: /data
+        OPENMASJID_BASE_URL: ${OPENMASJID_BASE_URL:-}
+        OPENMASJID_APP_ID: ${OPENMASJID_APP_ID:-}
+        OPENMASJID_APP_SECRET: ${OPENMASJID_APP_SECRET:-}
+        OPENMASJID_PUBLIC_URL: ${OPENMASJID_PUBLIC_URL:-}
+      ports:
+        - 8360:8080
+      volumes:
+        - data:/data
+      cap_drop:
+        - ALL
+      security_opt:
+        - no-new-privileges:true
+      tmpfs:
+        - /tmp
+  volumes:
+    data: null
+openwa@0.3.0-dev.37: |
+  services:
+    openwa:
+      image: ghcr.io/rmyndharis/openwa:0.41.5@sha256:1366b26607d3efcb3a2aeb9c342c919fa97e689e272368035e84912dd3811407
+      restart: unless-stopped
+      ports:
+        - 2785:2785
+      environment:
+        - NODE_ENV=production
+        - PORT=2785
+        - LOG_LEVEL=info
+        - RESOLVE_LID_TO_PHONE=true
+        - API_MASTER_KEY=${OPENWA_API_KEY}
+        - ALLOW_DEV_API_KEY=false
+        - ENGINE_TYPE=${OPENWA_ENGINE:-whatsapp-web.js}
+        - PUPPETEER_HEADLESS=true
+        - PUPPETEER_ARGS=--no-sandbox,--disable-setuid-sandbox,--disable-dev-shm-usage
+        - AUTO_START_SESSIONS=true
+        - MAX_CONCURRENT_SESSIONS=1
+        - SIMULATE_TYPING=false
+        - BAILEYS_MARK_ONLINE_ON_CONNECT=false
+        - DATABASE_TYPE=sqlite
+        - DATABASE_NAME=/app/data/openwa.sqlite
+        - DATABASE_SYNCHRONIZE=false
+        - SESSION_DATA_PATH=/app/data/sessions
+        - STORAGE_TYPE=local
+        - STORAGE_LOCAL_PATH=/app/data/media
+        - REDIS_ENABLED=false
+        - CACHE_ENABLED=false
+        - CSP_UPGRADE_INSECURE_REQUESTS=false
+        - SERVE_DASHBOARD=true
+        - RATE_LIMIT_SHORT_TTL=1000
+        - RATE_LIMIT_SHORT_LIMIT=10
+        - RATE_LIMIT_MEDIUM_TTL=60000
+        - RATE_LIMIT_MEDIUM_LIMIT=60
+        - RATE_LIMIT_LONG_TTL=3600000
+        - RATE_LIMIT_LONG_LIMIT=600
+        - SEND_PACING_ENABLED=false
+      volumes:
+        - openwa-data:/app/data
+      mem_limit: ${OPENWA_MEM_LIMIT:-2g}
+      pids_limit: 2048
+      stop_grace_period: 45s
+      healthcheck:
+        test:
+          - CMD
+          - node
+          - -e
+          - "require('http').get('http://localhost:2785/api/health/ready', (r) => process.exit(r.statusCode === 200 ? 0 : 1))"
+        interval: 30s
+        timeout: 10s
+        retries: 3
+        start_period: 60s
+  volumes:
+    openwa-data: null

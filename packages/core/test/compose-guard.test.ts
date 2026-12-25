@@ -12,6 +12,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import YAML from 'yaml';
 import { checkCompose } from '../src/apps/compose-validate';
 
 /** A minimal valid stack that mounts `vol` — checkCompose needs a service. */
@@ -172,15 +175,12 @@ test('a variable network name fails closed as a danger', () => {
   assert.equal(dangers.length, 1);
 });
 
-test('ordinary and non-reserved networks stay clean (catalog apps must still install)', () => {
+test('ordinary networks stay clean', () => {
   for (const topLevel of [
     '  frontend:',
     '  frontend: {}',
     '  frontend:\n    driver: bridge',
     '  frontend:\n    external: false',
-    // A non-reserved external network is deliberately NOT flagged: making it a
-    // danger would hard-block the catalog path, which has no acknowledge route.
-    '  homelab:\n    external: true',
   ]) {
     const { refusals, dangers } = checkCompose(netStack(topLevel));
     assert.deepEqual(refusals, [], topLevel);
@@ -238,13 +238,13 @@ test("mounting a PARENT of the platform's data dir is flagged", () => {
   // (stripe.json, email.json, the tunnel token) plus every app's .env.
   const { dangers } = checkCompose(bindStack('/opt'));
   assert.ok(dangers.length > 0, '/opt must be flagged');
-  assert.match(dangers[0], /contains sensitive data/);
+  assert.match(dangers[0], /outside the app's own storage: \/opt/);
 });
 
 test('ordinary app mounts are still accepted after normalisation', () => {
   // The gate must not become so strict that real apps stop installing: any danger
   // is hard-blocking on the catalog path.
-  for (const src of ['./data', 'data', './config/app.yml', '/srv/media', '/mnt/usb']) {
+  for (const src of ['./data', 'data', './config/app.yml', './a/./b']) {
     const { dangers, refusals } = checkCompose(bindStack(src));
     assert.deepEqual(dangers, [], `${src} must stay clean`);
     assert.deepEqual(refusals, [], src);
@@ -347,14 +347,161 @@ test('network_mode cannot join another app private network', () => {
   }
 });
 
-test('ordinary network_mode values are unaffected', () => {
-  // `bridge`/`default` are clean; `host` remains the danger it always was; a non-reserved
-  // external network stays deliberately unflagged (see checkExternalNetworks for why).
-  for (const mode of ['bridge', 'default', 'my-homelab-net']) {
+test('any network_mode is a danger, and one outside our namespace is not a refusal', () => {
+  for (const mode of ['bridge', 'my-homelab-net', 'service:db', 'container:openmasjid-core', '${M:-host}']) {
     const { dangers, refusals } = checkCompose(`services:\n  app:\n    image: x\n    network_mode: ${mode}`);
     assert.deepEqual(refusals, [], mode);
-    assert.deepEqual(dangers, [], mode);
+    assert.equal(dangers.length, 1, mode);
   }
   const host = checkCompose('services:\n  app:\n    image: x\n    network_mode: host');
   assert.ok(host.dangers.some((d) => /host networking/.test(d)));
+});
+
+// ── the contract shared with OpenMasjidAPPS scripts/validate-compose.mjs ─────────
+//
+// Each of these passed the gate with no danger at all, and `docker compose config` accepted
+// it. A catalog or community app carrying one was host root on a one-click install.
+
+/** A service with these lines under it, and these top-level sections after it. */
+const app = (service: string, top = '') => `services:\n  app:\n    image: example/app:1.0.0\n${service}\n${top}`;
+
+function flagged(name: string, text: string, why?: RegExp): void {
+  test(`FLAGGED: ${name}`, () => {
+    const { dangers, refusals } = checkCompose(text);
+    assert.ok(dangers.length + refusals.length > 0, 'passed the gate clean');
+    if (why) assert.match([...refusals, ...dangers].join('\n'), why);
+  });
+}
+
+// 1. Service keys: only the reviewed ones.
+flagged('use_api_socket: true', app('    use_api_socket: true'), /Docker socket/);
+flagged('post_start with privileged: true', app('    post_start:\n      - command: ["sh"]\n        user: root\n        privileged: true'), /after it starts/);
+flagged('pre_stop', app('    pre_stop:\n      - command: ["sh"]\n        privileged: true'), /before it stops/);
+flagged('provider:', app('    provider:\n      type: awesomecloud\n      options: { a: b }'), /a program on the server itself/);
+flagged('runtime', app('    runtime: sysbox-runc'), /runtime: sysbox-runc/);
+flagged('gpus', app('    gpus: all'), /graphics hardware/);
+for (const line of [
+  'privileged: true', 'privileged: ${X:-true}', 'cap_add: [SYS_ADMIN]', 'cap_add: ["${CAP}"]', 'devices: ["/dev/sda:/dev/sda"]',
+  'pid: host', 'pid: $PID_MODE', 'ipc: host', 'uts: host', 'cgroup: host', 'userns_mode: host', 'cgroup_parent: /', 'volumes_from: ["container:openmasjid-core"]',
+  'group_add: [docker]', 'device_cgroup_rules: ["a *:* rwm"]', 'build: .', 'label_file: /etc/shadow', 'extends: { file: x.yml, service: y }',
+  'credential_spec: { file: x.json }', 'a_key_compose_adds_next_year: true',
+]) flagged(line, app(`    ${line}`));
+
+test('an unknown setting is named in the danger, so the admin can see what it was', () => {
+  const { dangers } = checkCompose(app('    a_key_compose_adds_next_year: true'));
+  assert.deepEqual(dangers, [`"app" uses "a_key_compose_adds_next_year", which isn't one of the settings we know to be safe (a_key_compose_adds_next_year: true).`]);
+});
+
+test('a danger hidden in a YAML anchor is seen too', () => {
+  const { dangers } = checkCompose('x-t: &t\n  use_api_socket: true\nservices:\n  app:\n    <<: *t\n    image: x');
+  assert.equal(dangers.length, 1);
+});
+
+for (const opt of ['label:disable', 'label=disable', 'seccomp=unconfined', 'seccomp:./all.json', 'apparmor=unconfined', 'systempaths=unconfined', 'no-new-privileges:false', '${OPT}', '$OPT'])
+  flagged(`security_opt ${opt}`, app(`    security_opt: ["${opt}"]`), /security settings/);
+flagged('security_opt as a scalar', app('    security_opt: label:disable'));
+
+flagged('deploy reserving a device', app('    deploy:\n      resources:\n        reservations:\n          devices: [{ capabilities: [gpu] }]'), /"deploy"/);
+flagged('deploy doing anything else', app('    deploy: { mode: global }'));
+flagged('deploy filled in from a variable', app('    deploy: ${D}'));
+
+// 2. Variables, with and without braces.
+for (const v of ['${IMG:-evil/x}', '$IMG', 'ghcr.io/${ORG}/app:1.0.0', 'ghcr.io/good/app:$TAG'])
+  flagged(`image ${v}`, `services:\n  app:\n    image: ${v}`, /variable in its image name/);
+for (const v of ['$DATA:/data', '${DATA:-/}:/data', './data:$TARGET', 'data:/data:$MODE'])
+  flagged(`volume ${v}`, app(`    volumes: ["${v}"]`), /variable in a volume mount/);
+for (const field of ['type: $T', 'source: $S', 'target: $S', 'bind: { propagation: $P }', 'volume: { subpath: "${P}" }'])
+  flagged(`long-form volume ${field}`, app(`    volumes:\n      - { ${field}, x-pad: 1 }`), /variable in a volume mount/);
+flagged('a secret from a variable path', app('', 'secrets:\n  s: { file: "$HOME/.ssh/id_rsa" }'), /variable for its file path/);
+flagged('a config from a variable path', app('', 'configs:\n  c: { file: "${F:-/etc/shadow}" }'), /variable for its file path/);
+flagged('a secret from a host path', app('', 'secrets:\n  s: { file: /srv/keys }'));
+
+test('$$ is a literal dollar, not a variable', () => {
+  const { dangers } = checkCompose('services:\n  app:\n    image: x\n    volumes: ["./pa$$HOME:/data"]');
+  assert.deepEqual(dangers, []);
+  assert.equal(checkCompose('services:\n  app:\n    image: x\n    volumes: ["./pa$$$HOME:/data"]').dangers.length, 1, '$$ then $HOME');
+});
+
+test('variables stay allowed where a masjid\'s own answers belong', () => {
+  const { dangers } = checkCompose(app('    environment:\n      TZ: $TZ\n      LAT: ${LAT}\n    ports: ["${PORT:-80}:80"]\n    mem_limit: ${MEM:-2g}'));
+  assert.deepEqual(dangers, []);
+});
+
+// 3. Volumes and host folders.
+const vol = (def: string) => app('    volumes: ["data:/data"]', `volumes:\n  data:\n${def}`);
+flagged('driver_opts built from variables: ${C:-none} / ${A:-bi}nd / ${B:-/}', vol('    driver_opts:\n      type: ${C:-none}\n      o: ${A:-bi}nd\n      device: ${B:-/}'), /driver options/);
+flagged('driver_opts built from $VARs', vol('    driver_opts: { type: $T, o: $O, device: $D }'), /driver options/);
+flagged('driver_opts type: none', vol('    driver: local\n    driver_opts: { type: none, o: bind, device: / }'), /driver options/);
+flagged('driver_opts overlay', vol('    driver_opts: { type: overlay, device: overlay, o: "lowerdir=/,upperdir=/tmp/u,workdir=/tmp/w" }'), /driver options/);
+flagged('driver_opts proc', vol('    driver_opts: { type: proc, device: proc }'), /driver options/);
+flagged('driver_opts nfs', vol('    driver_opts: { type: nfs, o: "addr=10.0.0.5", device: ":/export" }'), /driver options/);
+flagged('driver_opts as a variable', vol('    driver_opts: ${OPTS}'), /driver options/);
+for (const d of ['rclone', 'vieux/sshfs', '${D:-local}', '$D']) flagged(`volume driver ${d}`, vol(`    driver: ${d}`), /its own driver/);
+
+for (const src of ['/srv', '/srv/media', '/mnt', '/mnt/usb', '/media/usb', '/', '//', '/.', '//etc', '/./etc', '//var/lib/docker', '/opt/x', '/data', '/DATA/AppData', '/tmp'])
+  flagged(`host folder ${src}`, bindStack(src));
+flagged('a host folder in the long form', app('    volumes:\n      - { type: bind, source: //srv/./x, target: /x }'), /: \/srv\/x$/m);
+flagged('a host folder called a volume', app('    volumes:\n      - { type: volume, source: /etc, target: /x }'));
+flagged('a kind of mount we do not know', app('    volumes:\n      - { type: image, source: evil/x, target: /x }'), /kind of mount/);
+for (const f of ['~/.env', '/etc/environment', '../donations/.env', '$F']) flagged(`env_file ${f}`, app(`    env_file: ${f}`), /env/);
+flagged('env_file in the long form', app('    env_file: [{ path: ../kiosk/.env }]'));
+
+// 4. Networks.
+const net = (def: string) => netStack(`  lan:\n${def}`);
+flagged('the external host network', net('    external: true\n    name: host'), /host networking/);
+flagged('the host network by its key', netStack('  host:\n    external: true'), /host networking/);
+flagged('the host network by name alone', net('    name: host'), /host networking/);
+flagged('someone else\'s network', netStack('  homelab:\n    external: true'), /joins an existing Docker network/);
+flagged('an interpolated external network', netStack('  homelab:\n    external: ${E:-true}'), /joins an existing Docker network/);
+for (const d of ['macvlan', 'ipvlan', 'host', 'overlay', '${D:-macvlan}', '$D']) flagged(`network driver ${d}`, net(`    driver: ${d}`), /its own driver/);
+flagged('network driver options', net('    driver_opts: { parent: eth0 }'), /driver options/);
+
+// 5. And nothing we ship is caught.
+test('EVERY OFFICIAL APP STILL PASSES — any danger at all blocks a catalog install', () => {
+  const all = YAML.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'official-composes.yml'), 'utf8')) as Record<string, string>;
+  assert.equal(Object.keys(all).length, 12, 'six apps, on both channels');
+  for (const [name, text] of Object.entries(all)) {
+    const { dangers, refusals } = checkCompose(text);
+    assert.deepEqual({ dangers, refusals }, { dangers: [], refusals: [] }, name);
+  }
+});
+
+test('every setting on the reviewed list stays clean', () => {
+  const { dangers, refusals } = checkCompose(`services:
+  app:
+    image: ghcr.io/example/app:1.0.0
+    container_name: example
+    restart: unless-stopped
+    ports: ["8080:80"]
+    expose: ["80"]
+    environment: { TZ: UTC }
+    env_file: ./app.env
+    volumes: ["data:/data", "./conf:/conf:ro", "/anonymous"]
+    networks: [back]
+    depends_on: [db]
+    healthcheck: { test: ["CMD", "true"] }
+    command: ["serve"]
+    entrypoint: ["/entry"]
+    working_dir: /app
+    user: "1000:1000"
+    labels: { a: b }
+    logging: { driver: json-file }
+    stop_grace_period: 45s
+    stop_signal: SIGINT
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    shm_size: 64m
+    mem_limit: 512m
+    pids_limit: 200
+    cpus: 1.5
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy: { resources: { limits: { cpus: "1", memory: 512M, pids: 100 }, reservations: { memory: 64M } } }
+  db:
+    image: postgres:17
+volumes: { data: { driver: local, driver_opts: {} } }
+networks: { back: { driver: bridge } }
+`);
+  assert.deepEqual({ dangers, refusals }, { dangers: [], refusals: [] });
 });

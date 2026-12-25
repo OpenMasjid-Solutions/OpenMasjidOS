@@ -806,24 +806,28 @@ address, then remove the second hostname in Cloudflare when it suits you.
 ## App compose consent gate
 
 Before any app's `docker-compose.yml` runs, it is parsed and risk-checked
-(`packages/core/src/apps/compose-validate.ts`): privileged mode, host namespaces
-(`network_mode`/`pid`/`ipc`/`userns_mode`/`cgroup`/`uts: host` **and**
-`container:`/`service:` joins), Docker-socket / sensitive host bind mounts (incl.
-`..` escapes and `local`-driver named-volume binds), `cap_add`, `devices`,
-`security_opt: …unconfined`, `group_add` of root/docker, `extends`/`include`, and
-`build:` contexts. Variables (`${VAR}`) in security-sensitive fields fail closed.
-The check also flags `volumes_from` (which can inherit the core's own mounts),
-`env_file` pointing outside the app's own directory, and top-level
-`secrets:`/`configs:` with a host `file:` source.
+(`packages/core/src/apps/compose-validate.ts`). It works from a list of settings known
+to be safe, not a list of dangerous ones: **any service setting that is not on it is
+flagged** — privileged mode, host namespaces, `cap_add`, `devices`, `gpus`, `runtime`,
+`use_api_socket`, `provider`, `post_start`, `extends`, `build`, `volumes_from`, and
+whatever Compose adds next. Of the allowed ones, `security_opt` may only be
+`no-new-privileges:true` and `deploy` may only set cpu, memory and process limits.
+
+It also flags every bind mount of a folder on the server (the app's own folder is the
+only exception, so `/srv` and `/mnt` count), any volume or network driver other than
+Docker's default and any driver options, joining a network that already exists
+(including the machine's own `host` network), `env_file` and `secrets:`/`configs:` files
+outside the app's own directory, and `include`. A variable (`${VAR}` or `$VAR`) in the
+image name or in any of those places fails closed.
 
 The result has **two** classes, and the difference matters:
 
-- **Dangers** — catalog and community installs are hard-blocked on any of them; the
-  opt-in 3rd-party (custom) installer allows one through only with an explicit
+- **Dangers** — a catalog install or update is hard-blocked on any of them; the opt-in
+  3rd-party installers (community and custom) allow one through only with an explicit
   "I understand the risk" acknowledgement.
-- **Refusals** — **never acknowledgeable, on any path.** Currently: a top-level volume
-  that uses `external:` or `name:` to attach to an `omos-*` volume, i.e. **another app's
-  data or the platform's own**. There is no "I understand the risk" for these, because
+- **Refusals** — **never acknowledgeable, on any path.** Currently: attaching to an
+  `omos-*` or `openmasjid*` volume or network, i.e. **another app's data or private
+  network, or the platform's own**. There is no "I understand the risk" for these, because
   there is no legitimate reason for one app to mount another's database.
 
 The gate runs on install (catalog, community and custom), on **update** — a refreshed

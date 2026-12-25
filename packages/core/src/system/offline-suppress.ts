@@ -15,6 +15,11 @@ export function suppressOfflineAlert(id: string, ms = 120_000): void {
   suppressedUntil.set(id, Date.now() + ms);
 }
 
+/** The downtime was not the brief one that was expected: let the monitor say so. */
+export function allowOfflineAlert(id: string): void {
+  suppressedUntil.delete(id);
+}
+
 /** Is the offline alert currently suppressed for this app? (Self-expiring.) */
 export function isOfflineSuppressed(id: string): boolean {
   const t = suppressedUntil.get(id);

@@ -506,6 +506,47 @@ test('deleting WhatsApp closes the outage too, before the gateway app goes', () 
   assert.ok(runtime > 0 && incident > runtime && incident < remove);
 });
 
+test('A RATE-LIMITED GATEWAY (429) IS NOT A SIGNED-OUT PHONE — nothing is paused, nobody is told to relink', async () => {
+  // The status row's 429 came back as "problem", which the monitor read as the phone having
+  // been signed out: two of those, and the queue was held and the admin sent to relink a
+  // phone that was working.
+  let status = 429;
+  const gw = await stubGateway((method, url) =>
+    url.endsWith('/chats?limit=1') ? { status: 429 } : method === 'GET' && url === '/api/sessions/:id' ? { status } : undefined,
+  );
+  try {
+    store.recordLinkedPhone(LINKED);
+    for (status of [429, 409, 500]) {
+      await mon.checkWhatsAppHealthNow();
+      await mon.checkWhatsAppHealthNow(); // two agreeing ticks are what acts
+      assert.equal(mon.whatsAppHealth().down, false, `a ${status} was read as an outage`);
+      assert.equal(wa.isQueuePaused(), false, `a ${status} paused the queue`);
+    }
+  } finally {
+    await gw.close();
+  }
+});
+
+test('…but a gateway that SAYS the session failed is still an outage', async () => {
+  const gw = await stubGateway((method, url) =>
+    url.endsWith('/chats?limit=1')
+      ? { status: 429 }
+      : method === 'GET' && url === '/api/sessions/:id'
+        ? { status: 200, body: { id: SESSION_ID, status: 'failed' } }
+        : undefined,
+  );
+  try {
+    store.recordLinkedPhone(LINKED);
+    await mon.checkWhatsAppHealthNow();
+    await mon.checkWhatsAppHealthNow();
+    assert.equal(mon.whatsAppHealth().down, true);
+  } finally {
+    mon.clearWhatsAppIncident();
+    wa.releaseQueue();
+    await gw.close();
+  }
+});
+
 test('A FULL OR READ-ONLY CARD CANNOT STOP AN OUTAGE BEING HANDLED — saving the link state never throws', async () => {
   // save() threw between pausing the queue and telling the admin; every later tick then saw
   // `down` and returned. Paused, with nobody told.

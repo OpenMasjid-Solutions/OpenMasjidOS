@@ -338,3 +338,29 @@ test('no user-facing aria-label is hardcoded English', () => {
     assert.deepEqual(hard, [], `${f.join('/')}: aria-labels must go through t()`);
   }
 });
+
+test('SHARING ONE COMMUNITY APP ONLINE IS NOT CARRIED OVER TO THE NEXT', () => {
+  // The tick stayed set when the dialog was closed and opened for another app, which was
+  // then installed on the public internet without the admin having asked for it.
+  const src = readUi('routes', 'StoreCustom.tsx');
+  const open = src.slice(src.indexOf('function openConfirm('), src.indexOf('function confirmInstall('));
+  assert.match(open, /setExpose\(false\)/);
+});
+
+test('a signed-out tab still asking is not logged as an error, and everything else is', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.ts'), 'utf8');
+  assert.match(src, /if \(error\.code === 'UNAUTHORIZED'\) log\.debug\(line\);\s*else log\.error\(line\);/);
+});
+
+test('NEITHER LISTENER SETS A FASTIFY OPTION THAT IS GOING AWAY', async () => {
+  // Fastify warned FSTDEP022 at every start, and drops the top-level spelling in its next
+  // major version, where long app-link paths would quietly become 404s.
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.ts'), 'utf8');
+  assert.equal(src.match(/routerOptions: \{ maxParamLength: 5000 \}/g)?.length, 2);
+  assert.equal(src.match(/maxParamLength/g)?.length, 2);
+  const app = (await import('fastify')).default({ routerOptions: { maxParamLength: 5000 } });
+  app.get('/:id', async (r) => ({ n: (r.params as { id: string }).id.length }));
+  const res = await app.inject(`/${'a'.repeat(4000)}`);
+  assert.equal(res.statusCode, 200, 'the option is honoured there');
+  await app.close();
+});

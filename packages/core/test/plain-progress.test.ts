@@ -120,11 +120,12 @@ test("AN APP UPDATE'S WINDOW NEVER SHOWS COMPOSE'S OUTPUT — not even when the 
   const unpublish = publishes();
   try {
     const lines: string[] = [];
-    const { result, info } = await logged(() => updateCatalogApp('hello', (l) => lines.push(l)));
-    assert.equal(result, 'unchanged', lines.join(' | '));
+    const { result, info } = await logged(() => updateCatalogApp('hello', (l) => lines.push(l)).catch((err: Error) => err));
+    // This `docker` refuses every start, the previous version's included, so it stopped part-way.
+    assert.ok(result instanceof Error, lines.join(' | '));
     // The plain lines stay, and say what happened.
     assert.ok(lines.includes('Downloading the new version…'));
-    assert.ok(lines.includes('The update could not start. The previous version may still be running.'), lines.join(' | '));
+    assert.ok(lines.includes('The update could not start, so the previous version is being put back…'), lines.join(' | '));
     for (const l of lines) assert.doesNotMatch(l, RAW, `compose's own output reached the window: "${l}"`);
     assert.ok(info.includes('compose pull omos-hello:  app Pulling'), info.join(' | '));
     assert.ok(info.includes('compose up omos-hello: Error response from daemon: port is already allocated'), info.join(' | '));

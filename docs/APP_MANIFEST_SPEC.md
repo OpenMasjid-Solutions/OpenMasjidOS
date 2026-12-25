@@ -101,9 +101,17 @@ masjid name). **No platform profile is ever injected** — the platform holds no
   (`amd64`+`arm64`) image — the masjid's host pulls it without authentication.
 - **Publish the web-UI port** with a non-privileged default host port (≥ 1024).
 - **Reference settings as `${KEY}`** via an `environment:` block; use **named volumes** for data.
-- **Least privilege** — no `privileged: true`, `network_mode: host`, `pid/ipc: host`, `cap_add`,
-  host devices, or Docker-socket / sensitive host-path mounts. The platform risk-checks composes and
-  the catalog build refuses dangerous ones.
+- **Least privilege** — a catalog app may only use the service settings on the platform's reviewed
+  list: `image`, `container_name`, `restart`, `ports`, `expose`, `environment`, `env_file`, `volumes`,
+  `networks`, `depends_on`, `healthcheck`, `command`, `entrypoint`, `working_dir`, `user`, `labels`,
+  `logging`, `stop_grace_period`, `stop_signal`, `init`, `read_only`, `tmpfs`, `shm_size`, `mem_limit`,
+  `pids_limit`, `cpus`, `cap_drop`, `security_opt` (only `no-new-privileges:true`) and `deploy` (only
+  `resources.limits` / `resources.reservations` of `cpus`, `memory`, `pids`). Anything else —
+  `privileged`, `network_mode`, `cap_add`, `devices`, `gpus`, … — blocks the install.
+- **Own your storage and network** — named volumes with the default driver and no `driver_opts`; no
+  folder of the server (`/srv` and `/mnt` included); no `external:` or renamed volume or network.
+- **No variables where the platform has to check** — `image`, `volumes`, `env_file`, and the name or
+  driver of a volume or network must be written out. `${KEY}` belongs in `environment:` and `ports:`.
 
 The full per-app repo layout, image-publishing, and `registry.yaml` steps are documented in
 **OpenMasjidAPPS** — start there.

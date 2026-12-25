@@ -152,6 +152,7 @@ function CommunityTab() {
     setNeedsAck(false);
     setInstallError('');
     setPortRemap({});
+    setExpose(false); // a tick for one app is not a tick for the next
     check.reset();
     check.mutate({ compose: app.compose }); // surface port conflicts before install
   }

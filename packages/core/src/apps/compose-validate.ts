@@ -6,6 +6,14 @@
  *   - parse failure  → hard error, nothing runs.
  *   - dangerous keys → list of human-readable warnings; the caller requires an
  *                      explicit "I understand the risk" acknowledgement.
+ *
+ * It is an ALLOW-LIST wherever it can be: a service key, a volume or network driver or a
+ * host path we have not reviewed is a danger. It used to list the dangerous ones instead,
+ * and Compose kept growing new ones (`use_api_socket`, `post_start`, `provider`, `gpus`)
+ * that no list had heard of.
+ *
+ * The rules are a contract shared with OpenMasjidAPPS `scripts/validate-compose.mjs`, so
+ * that "passes the catalog build" means "installs here". Change both together.
  */
 import path from 'node:path';
 import YAML from 'yaml';
@@ -25,69 +33,40 @@ export interface ComposeCheck {
   services: string[];
 }
 
-// Sensitive host directories. We flag a bind mount whose source equals OR is
-// UNDER any of these (ancestor match), so e.g. /etc/cron.d and /root/.ssh are
-// caught — not just the exact roots (the old exact-match was trivially bypassed).
-const SENSITIVE_ROOTS = [
-  '/etc',
-  '/root',
-  '/home',
-  '/var',
-  '/run',
-  '/proc',
-  '/sys',
-  '/dev',
-  '/boot',
-  '/usr',
-  '/bin',
-  '/sbin',
-  '/lib',
-  '/lib64',
-  // The platform's own data dir on the host: app config/.env/secrets and the
-  // admin credential store live here, so a stack must never bind-mount it
-  // (security audit — symlink-into-the-sandbox planting).
-  '/opt/openmasjid',
-];
+/** The only service settings we vouch for. Everything the official apps use, plus the
+ *  ordinary ones that cannot reach outside the container. `security_opt`, `deploy`,
+ *  `volumes`, `env_file` and `image` are allowed as KEYS and have their values checked. */
+const SAFE_SERVICE_KEYS = new Set([
+  'image', 'container_name', 'restart', 'ports', 'expose', 'environment', 'env_file', 'volumes',
+  'networks', 'depends_on', 'healthcheck', 'command', 'entrypoint', 'working_dir', 'user', 'labels',
+  'logging', 'stop_grace_period', 'stop_signal', 'init', 'read_only', 'tmpfs', 'shm_size',
+  'mem_limit', 'pids_limit', 'cpus', 'cap_drop', 'security_opt', 'deploy',
+]);
 
-/** Pull the host-side source from a string or long-form volume entry, or null
- *  for named volumes / anonymous volumes / tmpfs (which aren't host binds). */
-function bindSource(v: unknown): string | null {
-  if (typeof v === 'string') {
-    if (!v.includes(':')) return null; // anonymous volume (container path), not a host bind
-    return v.split(':')[0];
-  }
-  if (v && typeof v === 'object') {
-    const obj = v as { type?: unknown; source?: unknown };
-    // `type` decides whether `source` is a HOST path, so it decides whether any host-path
-    // check runs at all — which makes it the highest-value field in this file to get wrong.
-    //
-    // It WAS wrong: the test used to be `obj.type !== 'bind'`, so a long-form mount written
-    //
-    //     - type: ${CACHE_MODE:-bind}
-    //       source: /var/run/docker.sock
-    //       target: /var/run/docker.sock
-    //
-    // was classified as a non-bind volume and returned early — `checkHostPath` never ran and
-    // `checkCompose` returned NO dangers and NO refusals. Compose interpolates BEFORE it
-    // validates the schema (verified with `docker compose config`: with an EMPTY .env the
-    // `:-bind` default renders `type: bind`), so at runtime it is a real bind mount of the
-    // Docker socket. The app installed on the ordinary one-click path with no risk dialog and
-    // held host root. `source: /` behaved identically.
-    //
-    // So: only a LITERAL non-bind type may skip the check. An interpolated one is unknowable,
-    // and unknowable means assume the dangerous reading — the same fail-closed rule
-    // `hasInterpolation` already applies everywhere else in this file.
-    //
-    // Note the asymmetry that has to be preserved: a genuine `type: volume` must stay CLEAN,
-    // because `trpc/routers/store.ts` hard-blocks on any danger at all, so treating ordinary
-    // named volumes as suspicious would refuse to install real catalog apps.
-    if (typeof obj.type === 'string' && !hasInterpolation(obj.type) && obj.type.trim() !== 'bind') {
-      return null; // volume / tmpfs / npipe, stated literally
-    }
-    return typeof obj.source === 'string' ? obj.source : null;
-  }
-  return null;
-}
+/** What the best-known unsafe settings do, in words. Only the wording depends on this
+ *  table: a key that is not in it is flagged just the same. */
+const UNSAFE_KEY_REASONS: Record<string, string> = {
+  build: 'builds its image from a "build" context we can\'t inspect — it should use a pre-built, pinned image',
+  cap_add: 'adds extra Linux capabilities',
+  cgroup: 'changes its cgroup isolation',
+  device_cgroup_rules: 'sets device cgroup rules (direct host device access)',
+  devices: 'passes host devices into the container',
+  extends: 'uses "extends", which merges settings we can\'t check',
+  gpus: 'asks for direct access to the graphics hardware',
+  group_add: 'joins extra user groups, which can include the machine\'s own',
+  ipc: 'changes its IPC isolation (it can share the machine\'s or another container\'s memory)',
+  network_mode: 'sets its own network mode, which can mean host networking or another container\'s network',
+  pid: 'changes its process isolation (it can see the machine\'s or another container\'s processes)',
+  post_start: 'runs extra commands after it starts, which can have full access to this machine',
+  pre_stop: 'runs extra commands before it stops, which can have full access to this machine',
+  privileged: 'asks for privileged mode (full access to this machine)',
+  provider: 'runs a program on the server itself instead of a container',
+  runtime: 'chooses its own container runtime',
+  use_api_socket: 'asks for the Docker socket — that grants control of every container on the machine',
+  userns_mode: 'changes its user-namespace isolation',
+  uts: 'can read or change the machine\'s hostname',
+  volumes_from: 'copies another container\'s mounts — it can inherit the platform\'s Docker socket and data folder',
+};
 
 /**
  * True if a value contains a docker-compose interpolation reference (`${VAR}`,
@@ -102,17 +81,16 @@ function hasInterpolation(v: unknown): boolean {
   return /\$(\{|[A-Za-z_])/.test(v.replace(/\$\$/g, ''));
 }
 
-/** Normalise to an array — compose accepts a scalar OR a list for several
- *  fields (cap_add, devices, security_opt, group_add…), and a scalar form was
- *  slipping past array-only checks. */
+/** Normalise to an array — compose accepts a scalar OR a list for several fields, and a
+ *  scalar form was slipping past array-only checks. */
 function toArr(v: unknown): unknown[] {
   return Array.isArray(v) ? v : v == null ? [] : [v];
 }
 
 /** Docker Compose coerces several spellings of a boolean field to `true`
  *  (compose-go's toBoolean: true/yes/on/1/y, case-insensitive, plus the number
- *  1). A strict `=== true` check missed `privileged: yes|on|1|"true"`, which
- *  still starts the container privileged — so match the real coercion here. */
+ *  1). A strict `=== true` check missed `external: yes|on|1|"true"` — so match
+ *  the real coercion here. */
 function isTruthyFlag(v: unknown): boolean {
   if (v === true) return true;
   if (typeof v === 'number') return v !== 0;
@@ -124,7 +102,7 @@ function isTruthyFlag(v: unknown): boolean {
  *  from the host into the container (non-swarm `docker compose`), so a `file:`
  *  pointing at the Docker socket, /etc/shadow, the platform data dir, etc. is an
  *  arbitrary host-file read. Check each file source exactly like a bind mount.
- *  (Relative, in-folder paths are allowed by checkHostPath's early return.) */
+ *  (Relative, in-folder paths are fine there.) */
 function checkFileSources(section: string, defs: unknown, dangers: string[]): void {
   if (!defs || typeof defs !== 'object') return;
   for (const [name, def] of Object.entries(defs as Record<string, unknown>)) {
@@ -139,106 +117,79 @@ function checkFileSources(section: string, defs: unknown, dangers: string[]): vo
   }
 }
 
-/** Flag a host path (from a service bind mount or a local-driver bind volume) if
- *  it is sensitive, the whole filesystem, the Docker socket, or escapes via "..". */
+/** `~` (compose expands it to root's home), an absolute path, or one that climbs out. */
+function leavesAppFolder(p: string): boolean {
+  return /^[~/]/.test(p) || /(^|\/)\.\.(\/|$)/.test(p);
+}
+
+/** Flag any host path that is not a relative one inside the app's own folder. There is no
+ *  list of "sensitive" folders any more: `/srv` and `/mnt` hold a masjid's own files, and
+ *  a list is only ever as good as what someone thought of. */
 function checkHostPath(label: string, raw: string, dangers: string[]): void {
-  let norm = String(raw).trim().replace(/\/+$/, '') || '/';
+  const src = raw.trim();
+  if (!leavesAppFolder(src)) return; // a named volume, or a path inside the app folder
   // The ".." test runs BEFORE normalisation on purpose: we want to REFUSE a path
   // containing "..", not silently resolve it into something that looks clean.
-  if (/(^|\/)\.\.(\/|$)/.test(norm)) {
+  if (/(^|\/)\.\.(\/|$)/.test(src)) {
     dangers.push(`${label} mounts a path that escapes the app folder (it contains "..").`);
     return;
   }
-  // `docker compose` expands a leading `~` to the invoking user's home BEFORE the
-  // daemon ever sees the path — verified with `docker compose config`, which
-  // rewrote `~/.ssh` to an absolute home path. The core runs as ROOT, so `~/.ssh`
-  // is `/root/.ssh`: exactly what the /root entry below exists to stop. Without
-  // this the string simply failed the `startsWith('/')` test and was waved
-  // through as a relative in-app path.
-  if (/^~/.test(norm)) {
-    dangers.push(`${label} mounts a path in the server's own home folder (${norm}).`);
+  if (src.startsWith('~')) {
+    dangers.push(`${label} mounts a path in the server's own home folder (${src}).`);
     return;
   }
-  if (!norm.startsWith('/')) return; // relative path inside the app folder / named volume
-  // Collapse duplicate separators and "." segments before ANY comparison below.
-  // `//run` is the same directory as `/run` to the kernel but not to `startsWith`,
-  // and that one extra slash was enough to mount the Docker socket's directory
-  // with zero warnings.
-  norm = path.posix.normalize(norm).replace(/\/+$/, '') || '/';
-  if (norm.endsWith('docker.sock') || norm === '/var/run/docker.sock') {
+  // So `//run` and `/./etc` are named as what they are.
+  const norm = path.posix.normalize(src).replace(/\/+$/, '') || '/';
+  if (norm.endsWith('docker.sock')) {
     dangers.push(`${label} mounts the Docker socket — that grants control of every container on the machine.`);
-    return;
-  }
-  if (norm === '/') {
+  } else if (norm === '/') {
     dangers.push(`${label} mounts the entire host filesystem.`);
-    return;
-  }
-  for (const root of SENSITIVE_ROOTS) {
-    if (norm === root || norm.startsWith(root + '/')) {
-      dangers.push(`${label} mounts a sensitive host path: ${norm}`);
-      return;
-    }
-    // …and a mount that CONTAINS a sensitive root is just as bad: the list holds
-    // the platform's own data dir, so mounting its parent (`/opt`) handed an app
-    // every platform secret and every app's .env while matching nothing above.
-    if (root.startsWith(norm + '/')) {
-      dangers.push(`${label} mounts a host folder that contains sensitive data: ${norm}`);
-      return;
-    }
+  } else {
+    dangers.push(`${label} mounts a folder of the server itself, outside the app's own storage: ${norm}`);
   }
 }
 
 function checkVolume(name: string, v: unknown, dangers: string[]): void {
-  // A variable anywhere in a mount can't be statically verified — fail closed.
-  if (typeof v === 'string' && hasInterpolation(v)) {
+  // FIRST, and anywhere in the mount, in either spelling: compose fills variables in before
+  // it reads the file, so `type: ${M:-bind}` or `source: ${S:-/}` can turn into anything.
+  if (hasInterpolation(typeof v === 'string' ? v : JSON.stringify(v))) {
     dangers.push(`"${name}" uses a variable in a volume mount, so we can't check it's safe.`);
     return;
   }
-  // The same rule for the LONG form's own fields. `bindSource` now treats an interpolated
-  // `type` as possibly-bind so the host path is still inspected, but that only helps when the
-  // source is an absolute path we recognise; an interpolated type with a named or relative
-  // source would otherwise slip through unexamined. Checked here so the whole mount, in
-  // either spelling, is subject to one rule.
-  if (v && typeof v === 'object' && !Array.isArray(v)) {
-    const o = v as { type?: unknown; source?: unknown; target?: unknown };
-    if (hasInterpolation(o.type) || hasInterpolation(o.source) || hasInterpolation(o.target)) {
-      dangers.push(`"${name}" uses a variable in a volume mount, so we can't check it's safe.`);
-      return;
-    }
-  }
-  const raw = bindSource(v);
-  if (!raw) return;
-  if (hasInterpolation(raw)) {
-    dangers.push(`"${name}" uses a variable in a volume mount, so we can't check it's safe.`);
+  if (typeof v === 'string') {
+    // Without a ":" it is an anonymous volume at a container path, not a host path.
+    if (v.includes(':')) checkHostPath(`"${name}"`, v.split(':')[0], dangers);
     return;
   }
-  checkHostPath(`"${name}"`, raw, dangers);
+  if (!v || typeof v !== 'object') return;
+  const { type, source } = v as { type?: unknown; source?: unknown };
+  if (type !== undefined && !['bind', 'volume', 'tmpfs'].includes(String(type))) {
+    dangers.push(`"${name}" uses a kind of mount we can't check (${String(type)}).`);
+    return;
+  }
+  if (typeof source === 'string') checkHostPath(`"${name}"`, source, dangers);
 }
 
 /**
- * Docker's built-in `local` driver can turn a "named" volume into a bind to an
- * arbitrary host path via driver_opts (o: bind / type: none / device: /etc). The
- * service mount then looks like an ordinary named volume and slips past
- * checkVolume, so we must inspect the top-level `volumes:` map directly. Without
- * this a community/custom stack could mount host / or /etc with no risk warning.
+ * Only Docker's own default drivers, with no options. The `local` volume driver's options
+ * are the arguments of a `mount` command run as root — `type: none` + `device: /` is the
+ * whole host, and so are `overlay` and `proc` — and a `macvlan` network puts the app
+ * straight on the masjid's network. Checking the options one by one was walked past with
+ * `type: ${C:-none}`, so there is nothing to check now: any option at all is a danger.
  */
-function checkNamedVolumes(volumes: unknown, dangers: string[]): void {
-  if (!volumes || typeof volumes !== 'object') return;
-  for (const [name, def] of Object.entries(volumes as Record<string, unknown>)) {
+function checkDrivers(kind: 'Volume' | 'Network', defs: unknown, dangers: string[]): void {
+  if (!defs || typeof defs !== 'object') return;
+  const standard = kind === 'Volume' ? 'local' : 'bridge';
+  const reach = kind === 'Volume' ? "the server's own folders" : "the server's own network";
+  for (const [name, def] of Object.entries(defs as Record<string, unknown>)) {
     if (!def || typeof def !== 'object') continue;
-    const opts = (def as { driver_opts?: unknown }).driver_opts;
-    if (!opts || typeof opts !== 'object') continue;
-    const o = String((opts as Record<string, unknown>).o ?? '');
-    const type = String((opts as Record<string, unknown>).type ?? '');
-    const device = (opts as Record<string, unknown>).device;
-    const looksLikeBind =
-      /bind/i.test(o) || type === 'none' || (typeof device === 'string' && device.startsWith('/'));
-    if (!looksLikeBind) continue;
-    if (hasInterpolation(device)) {
-      dangers.push(`Volume "${name}" uses a variable for its host path, so we can't check it's safe.`);
-      continue;
+    const { driver, driver_opts: opts } = def as { driver?: unknown; driver_opts?: unknown };
+    if (driver != null && driver !== standard) {
+      dangers.push(`${kind} "${name}" uses its own driver (${String(driver)}), which can reach ${reach}.`);
     }
-    if (typeof device === 'string') checkHostPath(`Volume "${name}"`, device, dangers);
+    if (opts != null && (typeof opts !== 'object' || Object.keys(opts).length > 0)) {
+      dangers.push(`${kind} "${name}" sets driver options, which can reach ${reach}.`);
+    }
   }
 }
 
@@ -257,7 +208,7 @@ const RESERVED_NAMESPACE_RE = /^(omos|openmasjid)[-_]/i;
  * So a stack could declare
  *     services: { x: { volumes: ["omos-students_data:/steal"] } }
  *     volumes:  { omos-students_data: { external: true } }
- * and read another app's database, because bindSource()/checkHostPath() only ever
+ * and read another app's database, because checkHostPath() only ever
  * look at HOST paths and a named volume returns early. Cross-app data access has
  * no legitimate use, so a target inside the reserved `omos-` namespace is a HARD
  * REFUSAL; any other pre-existing/renamed volume is merely unverifiable, so it
@@ -332,12 +283,10 @@ function checkExternalVolumes(volumes: unknown, dangers: string[], refusals: str
  * Fabric broker's manifest-grant authorization. Same isolation class as the
  * volume case above, so the same verdict: reserved namespace is a hard REFUSAL.
  *
- * Deliberately NOT flagged: a non-reserved external network. It has legitimate
- * advanced uses (joining an existing homelab network), and — unlike a volume —
- * making it a `danger` would make it hard-blocking on the catalog path
- * (`store.ts` refuses ANY danger with no acknowledge route), which could brick
- * install/update/restore for a shipped app. Revisit only with the live
- * catalog.json audited.
+ * Any OTHER existing network is a danger. It used to be left alone for homelab networks,
+ * which also waved through the network named `host` — the machine's own, exactly what
+ * `network_mode: host` is flagged for. No official app declares a network at all, so
+ * hard-blocking this on the catalog path costs nothing.
  */
 function checkExternalNetworks(networks: unknown, dangers: string[], refusals: string[]): void {
   if (!networks || typeof networks !== 'object') return;
@@ -351,8 +300,25 @@ function checkExternalNetworks(networks: unknown, dangers: string[], refusals: s
     }
     if (RESERVED_NAMESPACE_RE.test(target)) {
       refusals.push(`Network "${key}" joins another OpenMasjid app's private network (${target}).`);
+      continue;
     }
+    dangers.push(
+      target.toLowerCase() === 'host'
+        ? `Network "${key}" uses host networking (shares the machine's network directly).`
+        : `Network "${key}" joins an existing Docker network on this machine (${target}), so it can reach whatever is on it.`,
+    );
   }
+}
+
+/** `deploy:` holding nothing but cpu, memory and process limits. */
+function isPlainResourceLimits(deploy: unknown): boolean {
+  const only = (v: unknown, keys: string[]): boolean =>
+    v == null || (typeof v === 'object' && !Array.isArray(v) && Object.keys(v).every((k) => keys.includes(k)));
+  if (!only(deploy, ['resources'])) return false;
+  const res = (deploy as { resources?: unknown }).resources;
+  if (!only(res, ['limits', 'reservations'])) return false;
+  const { limits, reservations } = (res ?? {}) as { limits?: unknown; reservations?: unknown };
+  return [limits, reservations].every((r) => only(r, ['cpus', 'memory', 'pids']));
 }
 
 export function checkCompose(text: string): ComposeCheck {
@@ -390,130 +356,51 @@ export function checkCompose(text: string): ComposeCheck {
   for (const [name, svc] of Object.entries(services)) {
     if (!svc || typeof svc !== 'object') continue;
 
-    if ('extends' in svc) {
-      dangers.push(`"${name}" uses "extends", which merges settings we can't check.`);
+    for (const [key, value] of Object.entries(svc)) {
+      if (SAFE_SERVICE_KEYS.has(key)) continue;
+      const reason = UNSAFE_KEY_REASONS[key] ?? `uses "${key}", which isn't one of the settings we know to be safe`;
+      dangers.push(`"${name}" ${reason}${value !== null && typeof value !== 'object' ? ` (${key}: ${String(value)})` : ''}.`);
     }
-    // A `build:` context produces an image we never see — only pre-built, pinned
-    // images can be vouched for (like include/extends, the built image could carry
-    // anything). Catalog apps must ship a published image, not build on the box.
-    if ('build' in svc) {
-      dangers.push(`"${name}" builds its image from a "build" context we can't inspect — use a pre-built, pinned image instead.`);
-    }
-    // Sensitive flags hidden behind a variable can't be verified statically.
-    for (const field of ['privileged', 'network_mode', 'pid', 'ipc', 'userns_mode', 'cgroup', 'uts'] as const) {
-      if (hasInterpolation((svc as Record<string, unknown>)[field])) {
-        dangers.push(`"${name}" uses a variable for "${field}", a security-sensitive setting we can't verify.`);
-      }
-    }
-
-    if (isTruthyFlag(svc.privileged)) {
-      dangers.push(`"${name}" runs in privileged mode (full access to this machine).`);
-    }
-    if (svc.network_mode === 'host') {
-      dangers.push(`"${name}" uses host networking (shares the machine's network directly).`);
-    }
-    if (svc.pid === 'host') {
-      dangers.push(`"${name}" shares the host process space.`);
-    }
-    if (svc.ipc === 'host') {
-      dangers.push(`"${name}" shares the host IPC namespace.`);
-    }
-    if (svc.userns_mode === 'host') {
-      dangers.push(`"${name}" disables user-namespace isolation (userns_mode: host).`);
-    }
-    if (svc.cgroup === 'host') {
-      dangers.push(`"${name}" shares the host cgroup namespace.`);
-    }
-    if (svc.uts === 'host') {
-      dangers.push(`"${name}" shares the host UTS namespace (can read/alter the machine's hostname).`);
-    }
-    // network_mode/pid/ipc can also JOIN another container's or service's
-    // namespace (`container:<name>` / `service:<name>`) — e.g. joining the core's
-    // own namespace for lateral movement. Flag those too, not just ":host".
-    for (const field of ['network_mode', 'pid', 'ipc'] as const) {
-      const v = (svc as Record<string, unknown>)[field];
-      if (typeof v === 'string' && /^\s*(container|service):/i.test(v)) {
-        dangers.push(`"${name}" joins another container's namespace (${field}: ${v.trim()}).`);
-      }
+    if (hasInterpolation(svc.image)) {
+      dangers.push(`"${name}" uses a variable in its image name, so we can't check what it would download.`);
     }
     // `network_mode: <a bare docker network name>` is the SERVICE-LEVEL way to join an
     // existing network, and it bypasses `checkExternalNetworks` entirely because it needs no
     // top-level `networks:` entry to inspect. Verified against real Docker: a service with
     // `network_mode: omos-victim_default` joined that network and resolved the other
     // container by name — so it can reach an app's UNPUBLISHED ports directly, with no host
-    // port, no proxy, and none of the Fabric broker's manifest-grant authorization.
-    //
-    // Same isolation class as the external-network case, so the same verdict: the reserved
-    // namespace is a hard REFUSAL, and a non-reserved network is deliberately left alone for
-    // the reasons given on `checkExternalNetworks` (legitimate homelab use, and any danger
-    // hard-blocks the catalog path).
-    if (typeof svc.network_mode === 'string') {
-      const mode = svc.network_mode.trim();
-      const isKeyword = /^(host|none|bridge|default)$/i.test(mode) || /^(container|service):/i.test(mode);
-      if (!isKeyword && RESERVED_NAMESPACE_RE.test(mode)) {
-        refusals.push(`"${name}" joins another OpenMasjid app's private network (network_mode: ${mode}).`);
+    // port, no proxy, and none of the Fabric broker's manifest-grant authorization. Same
+    // isolation class as the external-network case, so the same verdict: a hard REFUSAL.
+    if (typeof svc.network_mode === 'string' && RESERVED_NAMESPACE_RE.test(svc.network_mode.trim())) {
+      refusals.push(`"${name}" joins another OpenMasjid app's private network (network_mode: ${svc.network_mode.trim()}).`);
+    }
+    // One value only. `label:disable`, `seccomp=<file>` and `apparmor=unconfined` all weaken
+    // the sandbox, and only the last contains the word we used to look for.
+    for (const opt of toArr(svc.security_opt)) {
+      if (opt !== 'no-new-privileges:true') {
+        dangers.push(`"${name}" changes the container's security settings (security_opt: ${String(opt)}).`);
       }
     }
-    const caps = toArr(svc.cap_add);
-    if (caps.length > 0) {
-      dangers.push(`"${name}" adds extra Linux capabilities: ${caps.map(String).join(', ')}.`);
+    if (svc.deploy != null && !isPlainResourceLimits(svc.deploy)) {
+      dangers.push(`"${name}" uses "deploy" for more than memory and processor limits, which can include the machine's devices.`);
     }
-    if (toArr(svc.devices).length > 0) {
-      dangers.push(`"${name}" passes host devices into the container.`);
-    }
-    if (toArr(svc.device_cgroup_rules).length > 0) {
-      dangers.push(`"${name}" sets device cgroup rules (direct host device access).`);
-    }
-    // These two match on VALUE CONTENT, so a `${VAR}` token slips past the
-    // literal check and only turns dangerous after `docker compose` interpolates
-    // the user-controlled .env (e.g. security_opt: ["${X}"], X=seccomp=unconfined).
-    // Fail closed on any interpolation here, mirroring the namespace fields above.
-    if (toArr(svc.group_add).some((g) => hasInterpolation(g))) {
-      dangers.push(`"${name}" uses a variable in "group_add", which we can't verify is safe.`);
-    }
-    if (toArr(svc.group_add).map(String).some((g) => /^(0|root|docker)$/i.test(g.trim()))) {
-      dangers.push(`"${name}" joins a privileged host group (group_add: root/docker).`);
-    }
-    if (toArr(svc.security_opt).some((s) => hasInterpolation(s))) {
-      dangers.push(`"${name}" uses a variable in "security_opt", a security-sensitive setting we can't verify.`);
-    }
-    if (toArr(svc.security_opt).map(String).some((s) => /unconfined/i.test(s))) {
-      dangers.push(`"${name}" weakens kernel sandboxing (security_opt: unconfined).`);
-    }
-    // `volumes_from` copies ALL of another container's mounts into this one. If it
-    // names the core (`container:openmasjid-core`) the app inherits the mounted
-    // Docker socket + the whole /data dir — full host root + every secret. No
-    // legitimate OpenMasjid app needs it, so flag any occurrence.
-    if (toArr(svc.volumes_from).length > 0) {
-      dangers.push(`"${name}" uses "volumes_from", which copies another container's mounts — it can inherit the platform's Docker socket and data folder.`);
-    }
-    // `env_file` is read by `docker compose` itself, relative to the compose
-    // file's directory (the app folder). An absolute path or one containing ".."
-    // escapes that folder and can read another app's .env (its Fabric secret) or
-    // the platform's config secrets (e.g. the Cloudflare token) straight into
-    // this container's environment. In-folder relative files are fine.
+    // `env_file` is read by `docker compose` itself, relative to the compose file's
+    // directory (the app folder). A path that leaves it can read another app's .env (its
+    // Fabric secret) or the platform's config secrets (e.g. the Cloudflare token) straight
+    // into this container's environment. In-folder relative files are fine.
     for (const ef of toArr(svc.env_file)) {
-      const p =
-        typeof ef === 'string'
-          ? ef
-          : ef && typeof ef === 'object'
-            ? String((ef as { path?: unknown }).path ?? '')
-            : '';
-      if (!p) continue;
+      const p = String((ef && typeof ef === 'object' ? (ef as { path?: unknown }).path : ef) ?? '').trim();
       if (hasInterpolation(p)) {
         dangers.push(`"${name}" uses a variable in "env_file", so we can't check it's safe.`);
-        continue;
-      }
-      const norm = p.trim();
-      if (norm.startsWith('/') || /(^|\/)\.\.(\/|$)/.test(norm)) {
-        dangers.push(`"${name}" reads an env file outside its own folder (${norm}) — that could expose another app's or the platform's secrets.`);
+      } else if (leavesAppFolder(p)) {
+        dangers.push(`"${name}" reads an env file outside its own folder (${p}) — that could expose another app's or the platform's secrets.`);
       }
     }
     for (const v of toArr(svc.volumes)) checkVolume(name, v, dangers);
   }
 
-  // Top-level named volumes can be host binds via the local driver (see above).
-  checkNamedVolumes(parsed.volumes, dangers);
+  checkDrivers('Volume', parsed.volumes, dangers);
+  checkDrivers('Network', parsed.networks, dangers);
   // …or point straight at ANOTHER APP's Docker volume via external:/name:.
   checkExternalVolumes(parsed.volumes, dangers, refusals);
   // The same attachment trick on networks — joins another app's private L2.

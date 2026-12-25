@@ -13,6 +13,43 @@ sysadmin. One `## <version>` heading per release, then short bullets.
 > docs, dependencies. At release time it is rewritten into a `## X.Y.Z` section holding only
 > what a masjid would notice (CLAUDE.md §18).
 
+### Security
+
+- **The check every app's setup file goes through before it runs is now an allow-list**
+  (`apps/compose-validate.ts`). It listed dangerous settings, so ones it had never heard of passed
+  with no warning, and several gave an app full control of the machine: `use_api_socket`,
+  `post_start`/`pre_stop` hooks with `privileged: true`, `provider`, `runtime`, `gpus`,
+  `label_file`, `security_opt: label:disable`, the external network named `host`, `macvlan`
+  networks, and volume `driver_opts` written with variables (`type: ${C:-none}`) or as `overlay`
+  or `proc`. Now any service setting that is not on a reviewed list is flagged, along with any
+  driver or driver option, any folder of the server (`/srv` and `/mnt` were let through), any
+  existing network, an `env_file` under `~`, and a variable in the image name. All twelve official
+  app setup files (Stable and Development) pass unchanged and are now a test fixture.
+  - What a masjid may notice: a community or custom app that uses one of these asks for the "I
+    understand the risk" tick where it did not before; one already installed keeps running, but a
+    restore holds it until someone agrees on the dashboard, and it is no longer restarted
+    automatically when the machine's address changes.
+  - OpenMasjidAPPS `scripts/validate-compose.mjs` must carry the same rules.
+
+### Fixes
+
+- **An app whose update will not start is running again afterwards.** Docker removes the old
+  container before it starts the new one, and only the old FILES were put back, so the app stayed
+  down while the window said "Nothing was changed" and the offline alert was held back. The previous
+  version is now started again. If it will not start either, the update ends as stopped part-way,
+  says the app is not running, and lets the alert through. An app that was off, or is held for
+  review, is left off.
+- **A backup of any size can be restored if the disk has room.** The upload stopped at 2 GiB and
+  the restore at 8 GiB unpacked, with nothing said when such a backup was made. The free space on
+  the disk is the only limit now, and the refusal says so.
+- **"Share over the internet" no longer carries over from one community app to the next.** The tick
+  stayed set when the install window was closed and opened for a different app.
+- A WhatsApp gateway that is only rate-limiting the platform (HTTP 429), starting (409) or failing
+  (5xx) is no longer read as "the phone was signed out", which paused the queue and asked for the
+  phone to be linked again.
+- A signed-out browser tab still asking for live stats is logged at debug, not as an error.
+- Fastify's `maxParamLength` moved to `routerOptions`, ending the FSTDEP022 warning at every start.
+
 ### CI
 
 - `cla.yml`'s header now documents the repository Actions policy it depends on ("CLA Assistant:
