@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { QueryClient, QueryClientProvider, QueryCache, MutationCache } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
@@ -9,7 +9,18 @@ import { makeTrpcClient } from './lib/trpcClient';
 import { clearCsrf } from './lib/session';
 import { SceneBackground } from './components/SceneBackground';
 import { ToastProvider } from './components/ToastProvider';
+import { Toaster } from './console/Toast';
 import { Root } from './Root';
+// After design-system.css (main.tsx), whose reset it builds on. The Naskh face is only
+// downloaded by a page that has Arabic or Urdu on it (unicode-range).
+import '@fontsource-variable/noto-naskh-arabic';
+import './styles/console.css';
+
+// Every console component on one page, for whoever is building with them. Development
+// only: a build drops the import, and the page needs no core and no sign-in.
+const ConsoleKit = import.meta.env.DEV
+  ? lazy(() => import('./console/ConsoleKit').then((m) => ({ default: m.ConsoleKit })))
+  : null;
 
 // True when a tRPC error means "not signed in" (expired session, or a missing/
 // stale dashboard key). We read a couple of shapes the client may expose.
@@ -69,9 +80,16 @@ export function App() {
           <SceneBackground />
           <ToastProvider>
             <BrowserRouter>
-              <Root />
+              {ConsoleKit && window.location.pathname === '/console-kit' ? (
+                <Suspense>
+                  <ConsoleKit />
+                </Suspense>
+              ) : (
+                <Root />
+              )}
             </BrowserRouter>
           </ToastProvider>
+          <Toaster />
         </MotionConfig>
       </QueryClientProvider>
     </trpc.Provider>

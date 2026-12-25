@@ -26,8 +26,8 @@
  * `@theme inline` is load-bearing. Without `inline`, Tailwind emits each value
  * as a variable on :root and bakes it into the utility, which would FREEZE the
  * theme at build time: `bg-background` would be a fixed dark hex, light mode
- * would not switch it, and a user-chosen accent (applyAccent writes
- * --color-btn inline on <html> at runtime) could never reach it. With `inline`,
+ * would not switch it, and a user-chosen accent (applyAccent sets data-accent
+ * on <html> at runtime) could never reach it. With `inline`,
  * Tailwind emits no variable and the utility carries the var() reference
  * straight through — `.bg-background { background-color: var(--background) }` —
  * so data-theme and the runtime accent both keep working exactly as today.
@@ -54,8 +54,8 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--shadcn-accent);
+  --color-accent-foreground: var(--shadcn-accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);

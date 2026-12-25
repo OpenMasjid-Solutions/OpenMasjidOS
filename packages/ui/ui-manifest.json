@@ -32,9 +32,9 @@
     "radius": "var(--radius-button)",
     "defaultScheme": "dark",
     "accent": {
-      "light": "#0284C7",
+      "light": "#0B6580",
       "dark": "#22D3EE",
-      "runtime": "applyAccent writes --color-primary, --color-btn and --color-on-primary inline on <html>, which beats the stylesheet. Never assume the stylesheet value is the live one."
+      "runtime": "applyAccent sets data-accent on <html>; the [data-accent] rules in tokens.css set --accent, --accent-fill and --on-accent together, per theme. Read the token, never these two values."
     },
     "semanticTokens": [
       "background",
@@ -49,8 +49,8 @@
       "secondary-foreground",
       "muted",
       "muted-foreground",
-      "accent",
-      "accent-foreground",
+      "shadcn-accent",
+      "shadcn-accent-foreground",
       "destructive",
       "destructive-foreground",
       "border",

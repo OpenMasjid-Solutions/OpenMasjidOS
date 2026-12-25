@@ -1,191 +1,231 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 /* Copyright (C) 2026 OpenMasjid-Solutions */
 /*
- * tokens.css — OpenMasjidOS Design Tokens
+ * tokens.css — OpenMasjidOS design tokens.
  *
- * All color, shadow, radius, glass, glow, and motion tokens are CSS custom
- * properties. Switching theme = toggling data-theme="dark|light" on <html>.
- * Never hardcode hex in components — reference a token. WCAG AA in both themes.
+ * Theme = data-theme="dark|light" on <html>. Accent = data-accent="cyan|teal|sky|violet|gold"
+ * on <html> (lib/prefs.ts). Components use these variables only: no raw colour outside this
+ * file and wallpapers.css. test/theme-tokens.test.ts measures every text pair for WCAG AA.
  */
+@import "./wallpapers.css";
 
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --color-surface: #030D1A;
-  --color-surface-raised: #0A1828;
-  --color-surface-overlay: #0F2040;
-  --color-surface-hover: rgba(34, 211, 238, 0.07);
-  --color-surface-shimmer: #0D2035;
+  /* Surfaces, darkest to lightest */
+  --bg: #131416;            /* page, rail, tables, bordered cards */
+  --surface-1: #1c1e21;     /* inputs, panel cards, idle chips */
+  --surface-2: #282b2f;     /* top bar, active tab, tags, tiles */
+  --surface-3: #30343a;     /* active segment inside a segmented control */
+  --row-hover: #1a1c1f;
+  --row-selected: color-mix(in srgb, var(--accent) 11%, var(--bg));
 
-  --color-primary: #22D3EE;
-  --color-primary-hover: #67E8F9;
-  --color-primary-muted: #155E75;
-  --color-primary-subtle: rgba(34, 211, 238, 0.12);
+  /* Lines */
+  --line: #232528;          /* card borders, table rules, dividers */
+  --line-strong: #42474d;   /* outlined inputs, checkbox-adjacent boxes */
+  --control-line: #737c87;  /* checkbox and radio outline */
+  --grid-line: #2a2e32;     /* chart grid */
 
-  --color-accent: #F59E0B;
-  --color-gold: #F59E0B;
-  --color-gold-subtle: rgba(245, 158, 11, 0.1);
-  /* Subtle danger wash, same recipe as the primary/gold subtles above. Used
-     behind the "needs review" tag and panel on an app held after a restore.
-     `--color-danger-ink` is the TEXT colour on that wash, and is a separate
-     token because the two themes need different answers: measured on the wash
-     over each surface, dark's #F87171 reaches 4.99–6.19:1, while light's
-     #DC2626 only reaches 3.84–4.19:1 — under AA for the 10.9px bold tag. */
-  --color-danger-subtle: rgba(248, 113, 113, 0.12);
-  --color-danger-ink: #F87171;
+  /* Text */
+  --text-1: #f9fafa;        /* headings, table headers, values that matter */
+  --text-2: #dee0e3;        /* body, table cells */
+  --text-3: #b7bcc2;        /* secondary values, units */
+  --text-4: #8a929c;        /* hints, timestamps, offline rows */
+  --text-disabled: #5d646d;
 
-  --color-ink: #F4F7FB;
-  --color-ink-muted: #9FACC2;
-  --color-ink-faint: #5C6B83;
+  /* Status. Plain is for text and dots, -fill for thin bars and lines,
+     -solid for blocks that carry white text (health stages). */
+  --ok: #39cc64;       --ok-fill: #2fa252;
+  --warn: #f0a020;     --warn-fill: #e79613;
+  --bad: #f4757a;      --bad-fill: #ee6368;
+  --caution: #dfc116;
+  --off: #737c87;
+  --knob: #ffffff;          /* toggle knob */
 
-  --color-border: rgba(148, 175, 210, 0.14);
+  /* Data series, fixed order, one per app or metric. Checked for colour-blind separation
+     on this surface. The reference console's own blue/purple pair fails that check. */
+  --cat-1: #3987e5; --cat-2: #199e70; --cat-3: #c98500; --cat-4: #9085e9; --cat-5: #d95926;
+  --cat-other: #50565e;
 
-  --color-success: #34D399;
-  --color-warning: #FBBF24;
-  --color-danger: #F87171;
-  /* Ink for a FILLED danger button. `.btn--danger` hardcoded #fff, which on this
-     theme's #F87171 measures 2.77:1 — well under AA, on the Remove-app button and
-     the "Start anyway" consent button, i.e. the two highest-stakes clicks in the
-     product. Same shape as the accent `onPrimary` fix: a light-on-light fill needs
-     dark ink. #00131c reaches 6.84:1 here; light keeps #FFFFFF at 4.83:1. */
-  --color-on-danger: #00131c;
-
-  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.5);
-  --shadow-modal: 0 8px 40px rgba(0, 0, 0, 0.7);
-
-  --radius-card: 1rem;
-  --radius-button: 0.625rem;
-
-  --glass-blur: 12px;
-  --glass-blur-inset: 7px;
-  --glass-blur-strong: 18px;
-  --glass-saturate: 165%;
-  --glass-saturate-strong: 200%;
-  --glass-bg: rgba(10, 24, 40, 0.55);
-  --glass-bg-raised: rgba(15, 32, 64, 0.68);
-  --glass-bg-inset: rgba(3, 13, 26, 0.45);
-  --glass-tint: rgba(34, 211, 238, 0.06);
-  --glass-highlight: rgba(186, 230, 253, 0.22);
-  --glass-border: rgba(125, 200, 232, 0.14);
-  --glass-glow: rgba(34, 211, 238, 0.10);
-  --glint: rgba(255, 255, 255, 0.10);
-  --glint-strong: rgba(255, 255, 255, 0.20);
-  --glass-shadow:
-    inset 0 1px 0 0 var(--glass-highlight),
-    0 8px 28px -8px rgba(0, 0, 0, 0.6),
-    0 0 0 1px var(--glass-border);
-  --glass-shadow-raised:
-    inset 0 1px 0 0 var(--glass-highlight),
-    0 16px 48px -12px rgba(0, 0, 0, 0.7),
-    0 0 28px -6px var(--glass-glow),
-    0 0 0 1px var(--glass-border);
-
-  --glow-primary: 0 0 0 1px var(--color-primary-subtle), 0 12px 32px -8px rgba(34, 211, 238, 0.35);
-  --glow-strength: 0.40;
-
-  /* Room a page leaves at its end so nothing is trapped under the floating dock. */
-  --dock-clearance: calc(8rem + env(safe-area-inset-bottom, 0px));
-
-  --color-btn: #22D3EE;
-  --color-btn-hover: #67E8F9;
-  --color-on-primary: #00131c;
-
-  --scene-base: #020912;
-  /* Full-screen wallpaper gradient — the actual "wallpaper" you see behind the
-     glass. Per-wallpaper overrides live in the [data-wallpaper] blocks below. */
-  --scene-gradient: linear-gradient(150deg, #0c3a4d 0%, #082230 48%, #020a12 100%);
-  --aurora-cyan: rgba(34, 211, 238, 0.30);
-  --aurora-navy: rgba(15, 32, 64, 0.60);
-  --aurora-gold: rgba(245, 158, 11, 0.14);
-  --aurora-blur: 48px;
-  --scene-vignette: rgba(0, 0, 0, 0.45);
-  --pattern-opacity: 0.5;
-
-  --geometric-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='%2322D3EE' stroke-width='0.5' opacity='0.15'%3E%3Cpolygon points='30,4 34.5,21 51,15 39,28 56,30 39,32 51,45 34.5,39 30,56 25.5,39 9,45 21,32 4,30 21,28 9,15 25.5,21'/%3E%3Crect x='19' y='19' width='22' height='22' transform='rotate(45 30 30)'/%3E%3Cpolygon points='0,0 4.5,8 11,2 5,13 16,9 9,17 18,16 12,24 0,22'/%3E%3Cpolygon points='60,0 55.5,8 49,2 55,13 44,9 51,17 42,16 48,24 60,22'/%3E%3Cpolygon points='0,60 4.5,52 11,58 5,47 16,51 9,43 18,44 12,36 0,38'/%3E%3Cpolygon points='60,60 55.5,52 49,58 55,47 44,51 51,43 42,44 48,36 60,38'/%3E%3Cline x1='0' y1='30' x2='60' y2='30'/%3E%3Cline x1='30' y1='0' x2='30' y2='60'/%3E%3Cline x1='0' y1='0' x2='60' y2='60'/%3E%3Cline x1='60' y1='0' x2='0' y2='60'/%3E%3C/g%3E%3C/svg%3E");
+  --shadow-panel: -12px 0 32px rgb(0 0 0 / .45);
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / .55);
+  --scrim: rgb(0 0 0 / .6);
+  --accent-soft-mix: 16%;
 }
 
 [data-theme="light"] {
   color-scheme: light;
-
-  --color-surface: #F0F9FF;
-  --color-surface-raised: #FFFFFF;
-  --color-surface-overlay: #E0F2FE;
-  --color-surface-hover: rgba(2, 132, 199, 0.06);
-  --color-surface-shimmer: #BAE6FD;
-
-  --color-primary: #0284C7;
-  --color-primary-hover: #0369A1;
-  --color-primary-muted: #BAE6FD;
-  --color-primary-subtle: rgba(2, 132, 199, 0.1);
-
-  --color-accent: #D97706;
-  --color-gold: #D97706;
-  --color-gold-subtle: rgba(217, 119, 6, 0.08);
-  --color-danger-subtle: rgba(220, 38, 38, 0.09);
-  /* Red-700, not --color-danger's red-600: 5.14–5.61:1 on the wash. */
-  --color-danger-ink: #B91C1C;
-
-  --color-ink: #0C4A6E;
-  --color-ink-muted: #475569;
-  --color-ink-faint: #94A3B8;
-
-  --color-border: rgba(2, 132, 199, 0.12);
-
-  --color-success: #16A34A;
-  --color-warning: #D97706;
-  --color-danger: #DC2626;
-  /* White already passes here (4.83:1) — this theme's danger is dark enough. */
-  --color-on-danger: #FFFFFF;
-
-  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.08);
-  --shadow-modal: 0 8px 40px rgba(0, 0, 0, 0.15);
-
-  --radius-card: 1rem;
-  --radius-button: 0.625rem;
-
-  --glass-blur: 12px;
-  --glass-blur-inset: 7px;
-  --glass-blur-strong: 18px;
-  --glass-saturate: 140%;
-  --glass-saturate-strong: 175%;
-  --glass-bg: rgba(255, 255, 255, 0.55);
-  --glass-bg-raised: rgba(255, 255, 255, 0.72);
-  --glass-bg-inset: rgba(240, 249, 255, 0.60);
-  --glass-tint: rgba(2, 132, 199, 0.04);
-  --glass-highlight: rgba(255, 255, 255, 0.90);
-  --glass-border: rgba(2, 132, 199, 0.16);
-  --glass-glow: rgba(2, 132, 199, 0.08);
-  --glint: rgba(255, 255, 255, 0.32);
-  --glint-strong: rgba(255, 255, 255, 0.55);
-  --glass-shadow:
-    inset 0 1px 0 0 var(--glass-highlight),
-    0 8px 28px -10px rgba(13, 38, 76, 0.18),
-    0 0 0 1px var(--glass-border);
-  --glass-shadow-raised:
-    inset 0 1px 0 0 var(--glass-highlight),
-    0 16px 48px -14px rgba(13, 38, 76, 0.22),
-    0 0 28px -8px var(--glass-glow),
-    0 0 0 1px var(--glass-border);
-
-  --glow-primary: 0 0 0 1px var(--color-primary-subtle), 0 12px 32px -8px rgba(2, 132, 199, 0.22);
-  --glow-strength: 0.22;
-
-  --color-btn: #0369A1;
-  --color-btn-hover: #075985;
-  --color-on-primary: #FFFFFF;
-
-  --scene-base: #EAF6FF;
-  --scene-gradient: linear-gradient(150deg, #dbeafe 0%, #eef6ff 50%, #f0f9ff 100%);
-  --aurora-cyan: rgba(2, 132, 199, 0.14);
-  --aurora-navy: rgba(186, 230, 253, 0.42);
-  --aurora-gold: rgba(217, 119, 6, 0.07);
-  --aurora-blur: 56px;
-  --scene-vignette: rgba(2, 40, 70, 0.06);
-  --pattern-opacity: 0.4;
-
-  --geometric-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='%230284C7' stroke-width='0.5' opacity='0.1'%3E%3Cpolygon points='30,4 34.5,21 51,15 39,28 56,30 39,32 51,45 34.5,39 30,56 25.5,39 9,45 21,32 4,30 21,28 9,15 25.5,21'/%3E%3Crect x='19' y='19' width='22' height='22' transform='rotate(45 30 30)'/%3E%3Cpolygon points='0,0 4.5,8 11,2 5,13 16,9 9,17 18,16 12,24 0,22'/%3E%3Cpolygon points='60,0 55.5,8 49,2 55,13 44,9 51,17 42,16 48,24 60,22'/%3E%3Cpolygon points='0,60 4.5,52 11,58 5,47 16,51 9,43 18,44 12,36 0,38'/%3E%3Cpolygon points='60,60 55.5,52 49,58 55,47 44,51 51,43 42,44 48,36 60,38'/%3E%3Cline x1='0' y1='30' x2='60' y2='30'/%3E%3Cline x1='30' y1='0' x2='30' y2='60'/%3E%3Cline x1='0' y1='0' x2='60' y2='60'/%3E%3Cline x1='60' y1='0' x2='0' y2='60'/%3E%3C/g%3E%3C/svg%3E");
+  --bg: #ffffff;
+  --surface-1: #f4f5f6;
+  --surface-2: #e9ebee;
+  --surface-3: #ffffff;
+  --row-hover: #f7f8f9;
+  --row-selected: color-mix(in srgb, var(--accent) 9%, var(--bg));
+  --line: #e4e6e9;
+  --line-strong: #c3c8ce;
+  --control-line: #8a929c;
+  --grid-line: #eceef0;
+  --text-1: #14171a;
+  --text-2: #2b3036;
+  --text-3: #50565e;
+  --text-4: #666d76;
+  --text-disabled: #a2a8b0;
+  --ok: #167a3a;       --ok-fill: #2fa252;
+  --warn: #9a5b00;     --warn-fill: #e79613;
+  --bad: #c1272d;      --bad-fill: #e0484e;
+  --caution: #dfc116;
+  --off: #8a929c;
+  --cat-1: #2a78d6; --cat-2: #1baf7a; --cat-3: #eda100; --cat-4: #4a3aa7; --cat-5: #eb6834;
+  --cat-other: #b7bcc2;
+  --shadow-panel: -12px 0 32px rgb(20 23 26 / .12);
+  --shadow-pop: 0 12px 32px rgb(20 23 26 / .18);
+  --scrim: rgb(20 23 26 / .45);
+  --accent-soft-mix: 9%;
 }
+
+/*
+ * Accent: the five choices in Settings > Appearance.
+ *   --accent       text, icons, outlines, toggles
+ *   --accent-fill  solid buttons, always with --on-accent as the text on them
+ * Light needs darker versions: the bright ones can't be read on white. Its rules name both
+ * attributes, so they win wherever they sit.
+ */
+:root,
+[data-theme="dark"],
+[data-accent="cyan"] { --accent: #22d3ee; --accent-fill: #22d3ee; --on-accent: #00131c; }
+[data-accent="teal"] { --accent: #2dd4bf; --accent-fill: #2dd4bf; --on-accent: #00201b; }
+[data-accent="sky"] { --accent: #38bdf8; --accent-fill: #38bdf8; --on-accent: #001524; }
+[data-accent="violet"] { --accent: #a78bfa; --accent-fill: #a78bfa; --on-accent: #140a2e; }
+[data-accent="gold"] { --accent: #fbbf24; --accent-fill: #fbbf24; --on-accent: #241800; }
+
+[data-theme="light"] { --accent: #0b6580; --accent-fill: #0b6580; --on-accent: #ffffff; }
+[data-theme="light"][data-accent="teal"] { --accent: #0c6860; --accent-fill: #0c6860; }
+[data-theme="light"][data-accent="sky"] { --accent: #0369a1; --accent-fill: #0369a1; }
+[data-theme="light"][data-accent="violet"] { --accent: #6d28d9; --accent-fill: #6d28d9; }
+[data-theme="light"][data-accent="gold"] { --accent: #855505; --accent-fill: #855505; }
+
+/* Mixed from the accent, per theme so a pane with its own data-theme mixes its own. */
+:root,
+[data-theme="dark"],
+[data-theme="light"] {
+  --accent-soft: color-mix(in srgb, var(--accent) var(--accent-soft-mix), var(--bg)); /* selected chips and badges */
+  --accent-dim: color-mix(in srgb, var(--accent) 38%, var(--bg));                     /* the unlit part of a ring */
+}
+
+:root {
+  /* Blocks with white text on them, same in both themes */
+  --ok-solid: #1f7f3e; --warn-solid: #a5650a; --bad-solid: #b8383e; --on-solid: #ffffff;
+
+  /* Type */
+  --font: 'Inter Variable', Inter, 'Noto Naskh Arabic Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --fs-micro: 10px;   /* tile captions, axis labels */
+  --fs-mini: 11px;    /* filter section titles, badges */
+  --fs-small: 12px;   /* hints, timestamps */
+  --fs-body: 13px;    /* everything by default */
+  --fs-title: 14px;   /* card and panel titles */
+  --fs-app: 16px;     /* active app name in the top bar */
+  --fs-page: 20px;    /* sign-in and empty states only */
+
+  /* Layout */
+  --topbar-h: 50px;
+  --rail-w: 50px;
+  --rail-pitch: 44px;
+  --filter-w: 276px;
+  --settings-nav-w: 220px;
+  --panel-w: 400px;
+  --row-h: 33px;
+  --row-h-dense: 24px;
+  --control-h: 32px;
+  --gap: 8px;
+  --pad: 12px;
+
+  /* Shape */
+  --r-xs: 3px;  /* checkbox, status blocks */
+  --r-sm: 4px;  /* inputs, buttons, tags, bordered cards */
+  --r-md: 8px;  /* panel cards, tiles, popovers */
+
+  /* Motion */
+  --t-fast: 120ms;
+  --t-panel: 220ms;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+@media (pointer: coarse) {
+  :root { --row-h: 44px; --row-h-dense: 36px; --control-h: 40px; }
+}
+
+/*
+ * Old names, kept so pages that have not moved to the console yet pick up the new look.
+ * The last work package deletes this block. Written per theme, not only on :root, so a
+ * light pane inside a dark page (routes/DesignSystem.tsx) resolves its own colours.
+ */
+:root,
+[data-theme="dark"],
+[data-theme="light"] {
+  --color-surface: var(--bg);
+  --color-surface-raised: var(--surface-1);
+  --color-surface-overlay: var(--surface-1);
+  --color-surface-hover: var(--row-hover);
+  --color-surface-shimmer: var(--surface-2);
+  --color-border: var(--line);
+  --color-ink: var(--text-1);
+  --color-ink-muted: var(--text-3);
+  --color-ink-faint: var(--text-4);
+  --color-primary: var(--accent);
+  --color-primary-hover: var(--accent);
+  --color-primary-muted: var(--accent-dim);
+  --color-primary-subtle: var(--accent-soft);
+  --color-accent: var(--accent);
+  --color-btn: var(--accent-fill);
+  --color-btn-hover: var(--accent-fill);
+  --color-on-primary: var(--on-accent);
+  --color-success: var(--ok);
+  --color-warning: var(--warn);
+  --color-danger: var(--bad);
+  --color-gold: var(--warn);
+  --color-gold-subtle: var(--accent-soft);
+  --radius-card: var(--r-sm);
+  --radius-button: var(--r-sm);
+  --font-display: var(--font);
+  --font-sans: var(--font);
+  --glass-bg: var(--bg);
+  --glass-bg-raised: var(--surface-1);
+  --glass-bg-inset: var(--surface-1);
+  --glass-border: var(--line-strong); /* the spec says --line, but it is the only edge an old text field has */
+  --glass-blur: 0px;
+  --glass-blur-strong: 0px;
+  --glass-blur-inset: 0px;
+  --glass-saturate: 100%;
+  --glass-saturate-strong: 100%;
+  --glass-shadow: none;
+  --glass-shadow-raised: none;
+  --glass-highlight: transparent;
+  --glass-glow: none;
+  --glass-tint: transparent;
+  --glint: transparent;
+  --glint-strong: transparent;
+  --glow-primary: none;
+  --glow-strength: 0;
+  --lift-y: 0px;
+  --tilt-max: 0deg;
+  --pattern-opacity: 0;
+  --dur-micro: var(--t-fast);
+  --dur-settle: var(--t-panel);
+  --ease-settle: var(--ease);
+
+  /* Not in the spec's list, but in use: the "needs review" wash and its ink, the ink on a
+     filled danger button, and the room every page leaves under the floating dock. */
+  --color-danger-subtle: color-mix(in srgb, var(--bad-fill) 12%, var(--bg));
+  --color-danger-ink: var(--bad);
+  --color-on-danger: var(--bg);
+  --dock-clearance: calc(8rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* The old switch when it is off. Its track was the colour of the panel it sits on. Goes with
+   the aliases above. */
+:root .toggle:not(.is-on) { background: var(--control-line); }
 
 /*
  * shadcn semantic bridge — shared by both themes.
@@ -197,23 +237,20 @@
  * have. Every entry is a `var()` indirection — NO literal colour is defined
  * here, so `tokens.css` above stays the single source of truth for values.
  *
- * It lives in ONE un-themed block on purpose: each entry points at a token that
- * already flips with `data-theme`, so the indirection resolves per-theme at use
- * time. Duplicating it per theme would be two places to forget.
+ * One block, whose selector names both themes: each entry points at a token that
+ * already flips with `data-theme`, so there is no second copy to forget.
  *
- * The names are deliberately UNPREFIXED (`--primary`, `--accent`, `--border`)
- * while ours are `--color-*`. That is what keeps them from colliding: we have a
- * `--color-accent` meaning decorative gold, while shadcn's `accent` means the
- * subtle background a row takes on hover. Both can exist because the names
- * differ — but be aware that Tailwind's `bg-accent` utility means shadcn's
- * sense, NOT our gold. Reach for `--color-gold` when you want gold.
+ * The names are UNPREFIXED (`--primary`, `--border`) while the old aliases above are
+ * `--color-*`, so the two can coexist. The one exception is shadcn's `accent`: it means
+ * the subtle background a row takes on hover, and `--accent` above is the colour the
+ * admin picked. So it is `--shadcn-accent` here, and index.css maps `bg-accent` to it;
+ * sharing the name would paint every highlighted menu row in solid cyan.
  *
- * `--primary` maps to `--color-btn`, not `--color-primary`: shadcn's `primary`
- * is the filled-button colour, and those two tokens are the same hex in dark but
- * differ in light (#0369A1 vs #0284C7). `applyAccent` writes `--color-btn`
- * inline at runtime, so a user-chosen accent flows through this bridge already.
+ * `--primary` is the filled button, so it follows `--color-btn`.
  */
-:root {
+:root,
+[data-theme="dark"],
+[data-theme="light"] {
   --background: var(--color-surface);
   --foreground: var(--color-ink);
   --card: var(--color-surface-raised);
@@ -226,179 +263,18 @@
   --secondary-foreground: var(--color-ink);
   --muted: var(--color-surface-raised);
   --muted-foreground: var(--color-ink-muted);
-  --accent: var(--color-surface-hover);
-  --accent-foreground: var(--color-ink);
+  --shadcn-accent: var(--surface-2);
+  --shadcn-accent-foreground: var(--color-ink);
   --destructive: var(--color-danger);
   --destructive-foreground: var(--color-on-danger);
   --border: var(--color-border);
-  --input: var(--color-border);
+  --input: var(--control-line);
   --ring: var(--color-primary);
-  /* 0.625rem = 10px, the radius the design system already uses for buttons. */
   --radius: var(--radius-button);
   /* Type aliases so index.css can map Tailwind's --font-sans/--font-display
      without naming itself on both sides of the assignment. */
   --font-body: var(--font-sans);
   --font-heading: var(--font-display);
-}
-
-/* Motion bridge — shared by both themes. */
-:root,
-[data-theme="dark"],
-[data-theme="light"] {
-  --ease-settle: linear(0, 0.18, 0.45, 0.73, 0.92, 1.01, 1.02, 1);
-  --dur-micro: 140ms;
-  --dur-settle: 420ms;
-  --lift-y: -6px;
-  --tilt-max: 7deg;
-
-  /* Two bundled families (umbrelOS-like): Inter for UI/body, Space Grotesk for
-     display headings. Both self-hosted via @fontsource (no external CDN). */
-  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Space Grotesk Variable", "Space Grotesk", var(--font-sans);
-}
-
-/* Wallpapers — selectable in Settings (applied via data-wallpaper on <html>).
-   Tuned vivid so the liquid-glass refraction has rich colour to bend. */
-[data-wallpaper="aurora"] {
-  --scene-gradient: linear-gradient(150deg, #0c3a4d 0%, #082230 48%, #020a12 100%);
-}
-[data-wallpaper="ocean"] {
-  --scene-base: #061427;
-  --scene-gradient: linear-gradient(150deg, #0e4f8a 0%, #0a2750 50%, #04101f 100%);
-  --aurora-cyan: rgba(56, 189, 248, 0.42);
-  --aurora-navy: rgba(37, 99, 235, 0.42);
-  --aurora-gold: rgba(45, 212, 191, 0.20);
-}
-[data-wallpaper="twilight"] {
-  --scene-base: #0a0618;
-  --scene-gradient: linear-gradient(150deg, #5b2da6 0%, #2a1457 50%, #0a0618 100%);
-  --aurora-cyan: rgba(192, 132, 252, 0.42);
-  --aurora-navy: rgba(124, 58, 237, 0.40);
-  --aurora-gold: rgba(236, 72, 153, 0.22);
-}
-[data-wallpaper="berry"] {
-  --scene-base: #1a0518;
-  --scene-gradient: linear-gradient(150deg, #9d2370 0%, #4a1145 50%, #1a0518 100%);
-  --aurora-cyan: rgba(244, 114, 182, 0.40);
-  --aurora-navy: rgba(162, 28, 175, 0.42);
-  --aurora-gold: rgba(251, 113, 133, 0.22);
-}
-[data-wallpaper="sunset"] {
-  --scene-base: #190d08;
-  --scene-gradient: linear-gradient(150deg, #b8632a 0%, #7a2a3a 50%, #190d08 100%);
-  --aurora-cyan: rgba(251, 191, 36, 0.36);
-  --aurora-navy: rgba(244, 63, 94, 0.34);
-  --aurora-gold: rgba(251, 146, 60, 0.30);
-}
-[data-wallpaper="ember"] {
-  --scene-base: #190806;
-  --scene-gradient: linear-gradient(150deg, #b54a1e 0%, #7a1d1d 50%, #190806 100%);
-  --aurora-cyan: rgba(251, 146, 60, 0.40);
-  --aurora-navy: rgba(220, 38, 38, 0.40);
-  --aurora-gold: rgba(250, 204, 21, 0.24);
-}
-[data-wallpaper="forest"] {
-  --scene-base: #04140e;
-  --scene-gradient: linear-gradient(150deg, #1d7a3e 0%, #0f4023 50%, #04140e 100%);
-  --aurora-cyan: rgba(74, 222, 128, 0.38);
-  --aurora-navy: rgba(21, 128, 61, 0.42);
-  --aurora-gold: rgba(132, 204, 22, 0.22);
-}
-[data-wallpaper="night"] {
-  --scene-base: #02060f;
-  --scene-gradient: linear-gradient(150deg, #2a4a8a 0%, #16275a 50%, #02060f 100%);
-  --aurora-cyan: rgba(96, 165, 250, 0.30);
-  --aurora-navy: rgba(30, 58, 138, 0.55);
-  --aurora-gold: rgba(99, 102, 241, 0.16);
-}
-[data-wallpaper="graphite"] {
-  --scene-base: #0b0f17;
-  --scene-gradient: linear-gradient(150deg, #3a4757 0%, #232c39 50%, #0b0f17 100%);
-  --aurora-cyan: rgba(148, 163, 184, 0.20);
-  --aurora-navy: rgba(51, 65, 85, 0.50);
-  --aurora-gold: rgba(203, 213, 225, 0.10);
-}
-
-/* ── Light-theme wallpapers ───────────────────────────────────────────────────
- * This is what made light mode unreadable, and it was a cascade accident rather than
- * a colour choice. Every [data-wallpaper] block above is a DARK gradient, they come
- * after [data-theme="light"] with the SAME specificity, and `data-wallpaper` is always
- * set (prefs.ts defaults it to "aurora"). So light theme never got its own light
- * scene: it painted its glass — white at 55% alpha — over a near-black wallpaper,
- * which composites to mid-grey, then wrote #0C4A6E dark-blue ink on top. Well under
- * AA, on every screen at once, with nothing in the light-theme block itself wrong.
- *
- * Rather than force light theme onto a dark scene (and give up its adaptive ink), each
- * wallpaper gets a light counterpart that KEEPS ITS HUE and inverts the lightness:
- * ocean is still blue, forest still green, so the picker means the same thing in both
- * themes. Two-attribute selectors, so they win regardless of where they sit in the
- * file — order is what caused this, and relying on order again would only hide it.
- *
- * Adopted from OpenMasjidStudents, which ported this token file and then had to fix
- * exactly this. Both repos are AGPL-3.0, so the borrowing is clean (CLAUDE.md §3).
- * ─────────────────────────────────────────────────────────────────────────── */
-[data-theme="light"][data-wallpaper="aurora"] {
-  --scene-base: #EAF6FF;
-  --scene-gradient: linear-gradient(150deg, #cfeaf7 0%, #e3f2fb 50%, #f4fbff 100%);
-  --aurora-cyan: rgba(2, 132, 199, 0.16);
-  --aurora-navy: rgba(186, 230, 253, 0.50);
-  --aurora-gold: rgba(217, 119, 6, 0.08);
-}
-[data-theme="light"][data-wallpaper="ocean"] {
-  --scene-base: #E8F2FD;
-  --scene-gradient: linear-gradient(150deg, #c7dcf7 0%, #dceafc 50%, #f0f7ff 100%);
-  --aurora-cyan: rgba(56, 189, 248, 0.22);
-  --aurora-navy: rgba(37, 99, 235, 0.16);
-  --aurora-gold: rgba(45, 212, 191, 0.12);
-}
-[data-theme="light"][data-wallpaper="twilight"] {
-  --scene-base: #F2EDFC;
-  --scene-gradient: linear-gradient(150deg, #ded0f7 0%, #ebe2fb 50%, #f7f3ff 100%);
-  --aurora-cyan: rgba(147, 51, 234, 0.16);
-  --aurora-navy: rgba(124, 58, 237, 0.14);
-  --aurora-gold: rgba(236, 72, 153, 0.10);
-}
-[data-theme="light"][data-wallpaper="berry"] {
-  --scene-base: #FCEDF6;
-  --scene-gradient: linear-gradient(150deg, #f7d3e8 0%, #fae3f1 50%, #fff2f9 100%);
-  --aurora-cyan: rgba(219, 39, 119, 0.16);
-  --aurora-navy: rgba(162, 28, 175, 0.14);
-  --aurora-gold: rgba(251, 113, 133, 0.12);
-}
-[data-theme="light"][data-wallpaper="sunset"] {
-  --scene-base: #FFF1E8;
-  --scene-gradient: linear-gradient(150deg, #fbd9c0 0%, #fde8d8 50%, #fff6ef 100%);
-  --aurora-cyan: rgba(245, 158, 11, 0.20);
-  --aurora-navy: rgba(244, 63, 94, 0.14);
-  --aurora-gold: rgba(251, 146, 60, 0.18);
-}
-[data-theme="light"][data-wallpaper="ember"] {
-  --scene-base: #FFEDE8;
-  --scene-gradient: linear-gradient(150deg, #fbd2c4 0%, #fde3d8 50%, #fff4f0 100%);
-  --aurora-cyan: rgba(234, 88, 12, 0.20);
-  --aurora-navy: rgba(220, 38, 38, 0.14);
-  --aurora-gold: rgba(250, 204, 21, 0.16);
-}
-[data-theme="light"][data-wallpaper="forest"] {
-  --scene-base: #E9F7EE;
-  --scene-gradient: linear-gradient(150deg, #c8ecd5 0%, #ddf3e5 50%, #f1fbf5 100%);
-  --aurora-cyan: rgba(22, 163, 74, 0.18);
-  --aurora-navy: rgba(21, 128, 61, 0.14);
-  --aurora-gold: rgba(132, 204, 22, 0.14);
-}
-[data-theme="light"][data-wallpaper="night"] {
-  --scene-base: #EBF0FC;
-  --scene-gradient: linear-gradient(150deg, #cdd9f7 0%, #e0e8fb 50%, #f2f6ff 100%);
-  --aurora-cyan: rgba(59, 130, 246, 0.18);
-  --aurora-navy: rgba(30, 58, 138, 0.14);
-  --aurora-gold: rgba(99, 102, 241, 0.10);
-}
-[data-theme="light"][data-wallpaper="graphite"] {
-  --scene-base: #F1F3F6;
-  --scene-gradient: linear-gradient(150deg, #d8dee7 0%, #e6eaf0 50%, #f5f7fa 100%);
-  --aurora-cyan: rgba(100, 116, 139, 0.14);
-  --aurora-navy: rgba(51, 65, 85, 0.12);
-  --aurora-gold: rgba(148, 163, 184, 0.10);
 }
 
 /* Smooth theme transition.

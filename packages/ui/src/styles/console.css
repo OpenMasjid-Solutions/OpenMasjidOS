@@ -1,0 +1,298 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (C) 2026 OpenMasjid-Solutions */
+/*
+ * console.css — styles for the small console components in src/console/.
+ *
+ * Every class starts with `c-`: app.css still owns .btn, .input, .toggle, .tag, .card and
+ * .segmented until the older pages have moved. Colours, type, spacing, radius and motion
+ * come from tokens.css. The px left here are the drawn size of a glyph-like part (a dot, a
+ * checkbox, a switch) and the two column widths of a form.
+ */
+
+/* ── Base ──────────────────────────────────────────────── */
+/* The console's own type and colours, on a page root and on everything that is drawn at
+   the end of <body> instead (dialogs, menus, tooltips, toasts). */
+.console,
+.c-dialog,
+.c-menu,
+.c-tip,
+.c-toasts {
+  color: var(--text-2);
+  font: 400 var(--fs-body)/1.4 var(--font);
+  font-feature-settings: 'zero', 'tnum', 'cv11';
+}
+.console { background: var(--bg); }
+.console :focus-visible,
+.c-dialog :focus-visible,
+.c-menu :focus-visible,
+.c-toasts :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.c-icon { inline-size: 16px; block-size: 16px; flex: none; stroke-width: 1.5; }
+.c-icon--lg { inline-size: 28px; block-size: 28px; }
+
+/* ── Buttons ───────────────────────────────────────────── */
+.c-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  block-size: var(--control-h);
+  padding-inline: calc(var(--gap) * 1.75);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-sm);
+  color: var(--accent);
+  white-space: nowrap;
+  transition: background-color var(--t-fast);
+}
+.c-btn__body { display: inline-flex; align-items: center; gap: var(--gap); }
+.c-btn:hover:not(:disabled) { background: var(--accent-soft); }
+.c-btn--solid { background: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
+.c-btn--solid:hover:not(:disabled) { background: var(--accent-fill); filter: brightness(1.08); }
+.c-btn--quiet { border-color: var(--line-strong); color: var(--text-2); }
+.c-btn--quiet:hover:not(:disabled) { background: var(--surface-1); }
+.c-btn--danger { border-color: var(--bad); color: var(--bad); }
+.c-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--bad-fill) 12%, var(--bg)); }
+/* Solid danger exists only as the action of a confirm. */
+.c-dialog__acts .c-btn--danger { border-color: var(--bad-solid); background: var(--bad-solid); color: var(--on-solid); font-weight: 600; }
+.c-dialog__acts .c-btn--danger:hover:not(:disabled) { background: var(--bad-solid); filter: brightness(1.08); }
+.c-btn--sm { block-size: 26px; padding-inline: calc(var(--gap) * 1.25); font-size: var(--fs-small); }
+.c-btn:disabled { opacity: .45; cursor: default; }
+/* Busy keeps the label in place, unseen but still its name, so the width doesn't move. */
+.c-btn[aria-busy='true'] { opacity: 1; }
+.c-btn[aria-busy='true'] .c-btn__body { opacity: 0; }
+.c-spin {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  inline-size: 16px;
+  block-size: 16px;
+  border: 2px solid currentColor;
+  border-block-start-color: transparent;
+  border-radius: 50%;
+  animation: spin .7s linear infinite; /* keyframes in app.css */
+}
+.c-link { color: var(--accent); }
+.c-link:hover { text-decoration: underline; }
+.c-iconbtn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+}
+.c-iconbtn:hover:not(:disabled) { background: var(--surface-2); color: var(--text-1); }
+.c-iconbtn:disabled { color: var(--text-disabled); cursor: default; }
+
+/* ── Segmented control ─────────────────────────────────── */
+.c-seg { display: flex; block-size: var(--control-h); border-radius: var(--r-sm); background: var(--surface-1); }
+.c-seg button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap);
+  padding-inline: var(--pad);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.c-seg button:first-child { border-start-start-radius: inherit; border-end-start-radius: inherit; }
+.c-seg button:last-child { border-start-end-radius: inherit; border-end-end-radius: inherit; }
+.c-seg button[aria-pressed='true'] { background: var(--surface-2); color: var(--accent); }
+.c-seg--lead { border: 1px solid var(--accent); background: var(--surface-2); }
+.c-seg--lead button[aria-pressed='true'] { background: var(--surface-3); }
+.c-seg--line { inline-size: fit-content; border: 1px solid var(--line); background: none; }
+.c-seg--line button { padding-inline: calc(var(--gap) * 1.25); }
+.c-seg--line button + button { border-inline-start: 1px solid var(--line); }
+.c-seg--line button[aria-pressed='true'] { background: none; }
+
+/* ── Fields ────────────────────────────────────────────── */
+.c-input {
+  inline-size: 100%;
+  block-size: var(--control-h);
+  padding-inline: calc(var(--gap) * 1.25);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--surface-1);
+  color: var(--text-1);
+}
+.c-input::placeholder { color: var(--text-4); opacity: 1; }
+.c-input:focus-visible { outline-offset: -1px; }
+.c-input[aria-invalid='true'] { border-color: var(--bad); }
+.c-input:disabled { color: var(--text-disabled); cursor: default; }
+textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical; }
+.c-search { position: relative; display: block; inline-size: 100%; }
+.c-search .c-icon { position: absolute; inset-inline-start: var(--gap); inset-block: 0; margin-block: auto; color: var(--text-4); pointer-events: none; }
+.c-search .c-input { padding-inline-start: calc(var(--gap) * 4); }
+
+.c-check { display: inline-flex; align-items: center; gap: var(--gap); min-block-size: 28px; padding-inline: var(--gap); cursor: pointer; }
+.c-check input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  margin: 0;
+  border: 1px solid var(--control-line);
+  border-radius: var(--r-xs);
+  cursor: inherit;
+}
+.c-check input:checked { border-color: var(--accent-fill); background: var(--accent-fill); }
+.c-check input:checked::after {
+  content: '';
+  inline-size: 8px;
+  block-size: 4px;
+  border: solid var(--on-accent);
+  border-width: 0 0 2px 2px; /* a tick is drawn the same way round in every language */
+  transform: translateY(-1px) rotate(-45deg);
+}
+.c-radios { display: flex; flex-wrap: wrap; gap: var(--gap); }
+.c-check input[type='radio'] { border-radius: 50%; }
+.c-check input[type='radio']:checked { background: none; }
+.c-check input[type='radio']:checked::after { block-size: 8px; border: 0; border-radius: 50%; background: var(--accent-fill); transform: none; }
+.c-check:has(input:disabled) { color: var(--text-disabled); cursor: default; }
+
+.c-toggle {
+  appearance: none;
+  position: relative;
+  flex: none;
+  inline-size: 36px;
+  block-size: 18px;
+  margin: 0;
+  border-radius: 9px;
+  background: var(--control-line);
+  cursor: pointer;
+  transition: background-color var(--t-fast);
+}
+.c-toggle::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 1px;
+  inset-inline-start: 1px;
+  inline-size: 20px;
+  block-size: 16px;
+  border-radius: 8px;
+  background: var(--knob);
+  transition: inset-inline-start var(--t-fast) var(--ease);
+}
+.c-toggle:checked { background: var(--accent-fill); }
+.c-toggle:checked::after { inset-inline-start: 15px; }
+.c-toggle:disabled { opacity: .45; cursor: default; }
+
+/* ── Tags, badges, status ──────────────────────────────── */
+.c-tag { display: inline-flex; padding: var(--r-xs) calc(var(--gap) * .75); border-radius: var(--r-xs); background: var(--surface-2); color: var(--text-2); font-size: var(--fs-small); }
+.c-badge { display: inline-block; padding: calc(var(--gap) / 4) calc(var(--gap) * .75); border-radius: var(--r-xs); background: var(--surface-2); color: var(--text-3); font-size: var(--fs-micro); font-weight: 600; white-space: nowrap; }
+.c-badge--accent { background: var(--accent-soft); color: var(--accent); }
+.c-badge--warn { background: color-mix(in srgb, var(--warn-fill) 18%, var(--bg)); }
+.c-badge--bad { background: color-mix(in srgb, var(--bad-fill) 18%, var(--bg)); }
+
+.c-status { display: inline-flex; align-items: center; gap: var(--gap); }
+.c-dot { flex: none; inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--off); }
+.c-dot--ok { background: var(--ok); }
+.c-dot--attention { background: var(--warn-fill); box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn-fill) 18%, transparent); }
+.c-dot--offline { background: var(--bad-fill); }
+/* Not heard from is not the same as not in use, so it is a ring. */
+.c-dot--unknown { background: none; box-shadow: inset 0 0 0 1px var(--text-4); }
+
+.c-sev { display: inline-flex; gap: var(--r-xs); vertical-align: middle; }
+.c-sev i { inline-size: 8px; block-size: 4px; border-radius: 1px; background: var(--surface-2); }
+.c-sev--1 i.on { background: var(--ok); }
+.c-sev--2 i.on { background: var(--caution); }
+.c-sev--3 i.on { background: var(--warn-fill); }
+.c-sev--4 i.on { background: var(--bad-fill); }
+
+/* ── Cards, rows, notices ──────────────────────────────── */
+.c-card { min-inline-size: 0; padding: var(--pad); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.c-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); min-block-size: 24px; margin-block-end: var(--gap); }
+.c-card__title { color: var(--text-1); font-weight: 600; }
+.c-card--panel { padding: var(--pad) calc(var(--gap) * 2); border: 0; border-radius: var(--r-md); background: var(--surface-1); }
+.c-card--panel .c-input { border-color: var(--line); background: var(--bg); }
+.c-card--panel .c-input[aria-invalid='true'] { border-color: var(--bad); }
+
+.c-kv { display: flex; align-items: center; justify-content: space-between; gap: var(--pad); min-block-size: 28px; color: var(--text-1); }
+.c-card--panel .c-kv { min-block-size: 32px; }
+.c-kv__value { min-inline-size: 0; overflow-wrap: anywhere; color: var(--text-3); text-align: end; }
+.c-kv__value--ok { color: var(--ok); }
+.c-kv__value--attention { color: var(--warn); }
+.c-kv__value--offline { color: var(--bad); }
+.c-kv__value--idle, .c-kv__value--unknown { color: var(--text-4); }
+
+.c-notice { display: flex; align-items: center; gap: var(--gap); padding: var(--gap) var(--pad); border-radius: var(--r-sm); background: var(--surface-1); color: var(--text-2); }
+.c-notice > .c-icon { color: var(--accent); }
+.c-notice--warn > .c-icon { color: var(--warn); }
+.c-notice--bad > .c-icon { color: var(--bad); }
+.c-notice__text { flex: 1; min-inline-size: 0; }
+.c-details { color: var(--text-4); font-size: var(--fs-small); }
+.c-details summary { cursor: pointer; }
+.c-details pre { margin: 0; color: var(--text-2); font: var(--fs-small)/1.6 var(--mono); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ── Menu, tooltip, dialog, toast ──────────────────────── */
+/* Stacking follows app.css: dialogs 250, toasts 260, menus 300. */
+.c-menu { z-index: 300; min-inline-size: 200px; padding: calc(var(--gap) * .75); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow-pop); }
+.c-menu__item { display: flex; align-items: center; gap: calc(var(--gap) * 1.25); min-block-size: 32px; padding-inline: calc(var(--gap) * 1.25); border-radius: var(--r-sm); cursor: pointer; user-select: none; }
+.c-menu__item[data-highlighted] { background: var(--surface-2); outline: none; }
+/* Arrow keys move a real focus ring as well as the tint: the tint alone is 1.2 to 1. */
+.c-menu__item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.c-menu__item--danger { color: var(--bad); }
+.c-menu__item[data-disabled] { color: var(--text-disabled); cursor: default; }
+.c-menu__rule { block-size: 1px; margin-block: calc(var(--gap) * .75); background: var(--line); }
+
+.c-tip { z-index: 300; max-inline-size: 280px; padding: calc(var(--gap) * .75) calc(var(--gap) * 1.25); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-1); font-size: var(--fs-small); box-shadow: var(--shadow-pop); }
+
+.c-scrim { position: fixed; inset: 0; z-index: 250; display: grid; place-items: center; padding: calc(var(--gap) * 2); overflow-y: auto; background: var(--scrim); }
+.c-dialog { inline-size: min(440px, 100%); padding: calc(var(--gap) * 2.5); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow-pop); }
+.c-dialog:focus { outline: none; }
+.c-dialog__title { margin-block-end: var(--gap); color: var(--text-1); font-size: var(--fs-app); font-weight: 600; }
+.c-dialog__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--gap); margin-block-start: calc(var(--gap) * 2.5); }
+
+.c-toasts { position: fixed; inset-block-end: calc(var(--gap) * 2.5); inset-inline-end: calc(var(--gap) * 2.5); z-index: 260; display: grid; gap: var(--gap); max-inline-size: calc(100vw - var(--gap) * 5); }
+.c-toast { display: flex; align-items: center; gap: calc(var(--gap) * 1.25); padding: calc(var(--gap) * 1.25) calc(var(--gap) * 1.75); border-radius: var(--r-md); background: var(--surface-2); color: var(--text-1); box-shadow: var(--shadow-pop); }
+.c-toast > .c-icon { color: var(--ok); }
+.c-toast--bad > .c-icon { color: var(--bad); }
+
+/* ── Forms ─────────────────────────────────────────────── */
+.c-row { display: grid; grid-template-columns: 240px minmax(0, 480px); gap: 0 calc(var(--gap) * 2); }
+.c-row__label { display: flex; align-items: center; align-self: start; gap: calc(var(--gap) * .75); min-block-size: 40px; }
+.c-row__control { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--pad); min-block-size: 40px; padding-block: calc(var(--gap) / 2); }
+.c-row__note { flex-basis: 100%; margin-block-start: calc(var(--gap) / 2); color: var(--text-4); font-size: var(--fs-small); }
+.c-row__note--bad { color: var(--bad); }
+.c-info { display: inline-grid; color: var(--accent); }
+.c-savebar { position: sticky; inset-block-end: 0; z-index: 4; display: flex; justify-content: flex-end; gap: var(--gap); padding: var(--pad) calc(var(--gap) * 2); border-block-start: 1px solid var(--line); background: var(--bg); }
+
+/* ── Loading and empty ─────────────────────────────────── */
+.c-skel { display: grid; }
+.c-skel__row { display: flex; align-items: center; block-size: var(--row-h); }
+.c-skel__bar {
+  block-size: 12px;
+  border-radius: var(--r-xs);
+  background: linear-gradient(90deg, var(--surface-1), var(--surface-2), var(--surface-1)) 0 / 200% 100%;
+  animation: shimmer 1.4s linear infinite; /* keyframes in app.css */
+}
+.c-skel__row:nth-child(3n + 1) .c-skel__bar { inline-size: 70%; }
+.c-skel__row:nth-child(3n + 2) .c-skel__bar { inline-size: 55%; }
+.c-skel__row:nth-child(3n) .c-skel__bar { inline-size: 82%; }
+.c-skel__slow { color: var(--text-4); font-size: var(--fs-small); }
+.c-empty { display: grid; justify-items: center; gap: calc(var(--gap) * 1.25); padding: calc(var(--gap) * 6) calc(var(--gap) * 2); color: var(--text-3); text-align: center; }
+.c-empty__title { color: var(--text-1); font-size: var(--fs-title); font-weight: 600; }
+.c-empty__text { max-inline-size: 380px; }
+.c-empty__acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); }
+
+@media (max-width: 899.98px) {
+  .c-row { grid-template-columns: minmax(0, 1fr); }
+  .c-row__label { align-items: end; min-block-size: 28px; }
+}
+/* A finger needs 44px. Controls that would look wrong that tall keep their size and get
+   an unseen margin that takes the tap. */
+@media (pointer: coarse) {
+  .c-iconbtn { inline-size: 44px; block-size: 44px; }
+  .c-check, .c-menu__item { min-block-size: 44px; }
+  .c-btn--sm { block-size: var(--control-h); }
+  .c-btn::after { content: ''; position: absolute; inset: -3px 0; }
+  .c-toggle::before { content: ''; position: absolute; inset: -13px -4px; }
+  .c-info { position: relative; }
+  .c-info::after { content: ''; position: absolute; inset: -14px; }
+}

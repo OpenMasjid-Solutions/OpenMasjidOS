@@ -5,7 +5,7 @@
  * Because the shell only renders when authenticated, every route is guarded.
  */
 import { lazy, Suspense, useEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { trpc } from './lib/trpc';
 import { getCsrf } from './lib/session';
@@ -27,6 +27,9 @@ const AppDetail = lazy(() => import('./routes/AppDetail').then((m) => ({ default
 const Files = lazy(() => import('./routes/Files').then((m) => ({ default: m.Files })));
 const Settings = lazy(() => import('./routes/Settings').then((m) => ({ default: m.Settings })));
 const NotFound = lazy(() => import('./routes/NotFound').then((m) => ({ default: m.NotFound })));
+// Pages of the console redesign that are not built yet (console/Placeholders.tsx).
+const Soon = lazy(() => import('./console/Placeholders').then((m) => ({ default: m.Soon })));
+const AlertsForNow = lazy(() => import('./console/Placeholders').then((m) => ({ default: m.AlertsForNow })));
 // The primitive gallery. Lazy like every other non-Dashboard route, so it costs
 // nothing on the path a masjid actually uses.
 const DesignSystem = lazy(() => import('./routes/DesignSystem').then((m) => ({ default: m.DesignSystem })));
@@ -105,12 +108,18 @@ export function Root() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/store" element={<Store />} />
             <Route path="/store/custom" element={<StoreCustom />} />
+            <Route path="/topology" element={<Soon page="topology" />} />
+            <Route path="/devices" element={<Soon page="devices" />} />
+            <Route path="/apps" element={<Soon page="apps" />} />
             <Route path="/apps/:id" element={<AppDetail />} />
+            <Route path="/activity" element={<Soon page="activity" />} />
+            <Route path="/alerts" element={<AlertsForNow />} />
             <Route path="/files" element={<Files />} />
             <Route path="/settings" element={<Settings />} />
             {/* Each settings section has its own address, so the dashboard, an app's page
                 and an error message can all send someone straight to the right place
                 instead of to the top of a long page. */}
+            <Route path="/settings/alerts" element={<Navigate to="/alerts" replace />} />
             <Route path="/settings/:section" element={<Settings />} />
             <Route path="/design-system" element={<DesignSystem />} />
             <Route path="*" element={<NotFound />} />
