@@ -8,13 +8,21 @@
 import { log } from '../logger';
 import { gateMessage, type DropReason, type GateContext, type GateOutcome } from './gate';
 import { CHANNEL_LABEL, maskSender } from './channels';
+import { authoriseSender } from '../store/commands';
 import type { InboundMessage } from './types';
 
 export type CommandHandler = (outcome: GateOutcome) => void | Promise<void>;
 
-/** One line per stranger per ten minutes, so somebody hammering `!os` cannot fill the log. */
-const STRANGER_LOG_MS = 10 * 60_000;
-const strangers = new Map<string, number>();
+/** One line per sender per ten minutes, so somebody hammering `!os` cannot fill the log. */
+const LOG_AGAIN_MS = 10 * 60_000;
+const loggedAt = new Map<string, number>();
+
+function logOnce(key: string, now: number, line: string): void {
+  if (now - (loggedAt.get(key) ?? -Infinity) < LOG_AGAIN_MS) return;
+  if (loggedAt.size > 64) loggedAt.clear();
+  loggedAt.set(key, now);
+  log.warn(line);
+}
 
 /** Returns why the message was dropped, or null when it was acted on. Never throws. */
 export async function receiveMessage(
@@ -28,12 +36,16 @@ export async function receiveMessage(
     const who = outcome.senderId ? maskSender(msg.channel, outcome.senderId) : 'someone';
     if (outcome.drop === 'rate-limited') log.warn(`${tag}: too many commands from ${who}.`);
     if (outcome.drop === 'unknown-sender' && outcome.prefixed && outcome.senderId) {
-      const key = `${msg.channel}:${outcome.senderId}`;
-      if (ctx.now - (strangers.get(key) ?? 0) >= STRANGER_LOG_MS) {
-        if (strangers.size > 64) strangers.clear();
-        strangers.set(key, ctx.now);
-        log.warn(`${tag}: a command from ${who} was ignored — that account is not on your list.`);
-      }
+      logOnce(`${msg.channel}:${outcome.senderId}`, ctx.now, `${tag}: a command from ${who} was ignored — that account is not on your list.`);
+    }
+    // With this server's clock wrong, every message looks old or not sent yet, and Settings
+    // still says connected: this line is the only sign of why nothing is answered.
+    if ((outcome.drop === 'stale' || outcome.drop === 'future') && msg.senderId && authoriseSender(msg.senderId, msg.channel)) {
+      logOnce(
+        `${msg.channel}:time:${msg.senderId}`,
+        ctx.now,
+        `${tag}: a message from ${maskSender(msg.channel, msg.senderId)} was ignored because of when it was sent. If this keeps happening, check this server's clock.`,
+      );
     }
     // The only two drops that may answer; every other one is silent.
     if (!(outcome.drop === 'rate-limited' && outcome.notice) && outcome.drop !== 'pairing-code') return outcome.drop;
