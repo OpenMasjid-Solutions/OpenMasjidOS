@@ -233,7 +233,8 @@ interface SudoVars {
 
 /* ── enrolment ─────────────────────────────────────────────────────────── */
 
-function EnrolDialog({
+/** Also opened from Settings → Remote access, which needs two-step sign-in first. */
+export function EnrolDialog({
   open,
   active,
   onClose,
@@ -489,7 +490,7 @@ function SudoDialog({
 
 /* ── backup codes, shown once ──────────────────────────────────────────── */
 
-function BackupCodesDialog({
+export function BackupCodesDialog({
   codes,
   replacing,
   onDone,

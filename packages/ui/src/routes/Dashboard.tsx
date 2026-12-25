@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * Home: a live system-stats strip (tRPC subscription, seeded by a query for
- * instant first paint) above the installed-apps grid.
+ * Home: the installed apps first — opening one is what people come here for — then
+ * updates, then a one-line system status that opens to the live figures (tRPC
+ * subscription, seeded by a query for instant first paint).
  */
 import { useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { Cpu, MemoryStick, HardDrive, Thermometer, Clock, Boxes, AlertTriangle, Sparkles, Download, Beaker } from 'lucide-react';
+import { Cpu, MemoryStick, HardDrive, Thermometer, Clock, AlertTriangle, Sparkles, Download, Beaker, ChevronDown } from 'lucide-react';
 import { trpc } from '../lib/trpc';
 import { usePrefs } from '../lib/prefs';
 import { formatBytes, formatUptime, percent } from '../lib/format';
@@ -31,7 +32,6 @@ const MEMORY_ICON = <MemoryStick size={15} />;
 const DISK_ICON = <HardDrive size={15} />;
 const TEMP_ICON = <Thermometer size={15} />;
 const UPTIME_ICON = <Clock size={15} />;
-const APPS_ICON = <Boxes size={15} />;
 
 function greetingKey(): 'morning' | 'afternoon' | 'evening' {
   const h = new Date().getHours();
@@ -85,8 +85,7 @@ export function Dashboard() {
   // the WhatsApp gateway). They are reached from Settings, because opening them directly
   // is how the platform's session ownership and message pacing get broken — so they are
   // not cards here. They still count towards "apps running", which is a machine fact.
-  const allApps = appsQuery.data ?? [];
-  const apps = allApps.filter((a) => !a.managed);
+  const apps = (appsQuery.data ?? []).filter((a) => !a.managed);
 
   // Auto-check for a core update on load (and every ~6h while open) so a new
   // version surfaces right on the dashboard instead of going unnoticed.
@@ -98,6 +97,7 @@ export function Dashboard() {
   // meaningful on both channels and both banners can show together.
   const onDevChannel = updateQ.data?.channel === 'dev';
   const [updateOpen, setUpdateOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
 
   // App updates — same idea as the core check: surface them right on the dashboard.
   const appUpdatesQ = trpc.apps.updates.useQuery(undefined, { refetchInterval: 21_600_000 });
@@ -201,46 +201,6 @@ export function Dashboard() {
         <p className={cn('page-sub', underLoad && 'page-sub--warn')}>{tagline}</p>
       </header>
 
-      <motion.section className="stat-strip" variants={staggerContainer} initial="initial" animate="animate" aria-label={t('dashboard.statsTitle')}>
-        <StatCard
-          label={t('dashboard.stats.cpu')}
-          icon={CPU_ICON}
-          value={`${stats?.cpuPercent ?? 0}%`}
-          sub={cpuSub}
-          percent={stats?.cpuPercent ?? 0}
-        />
-        <StatCard
-          label={t('dashboard.stats.memory')}
-          icon={MEMORY_ICON}
-          value={formatBytes(stats?.memUsed ?? 0)}
-          sub={`/ ${formatBytes(stats?.memTotal ?? 0)}`}
-          percent={percent(stats?.memUsed ?? 0, stats?.memTotal ?? 0)}
-        />
-        <StatCard
-          label={t('dashboard.stats.disk')}
-          icon={DISK_ICON}
-          value={formatBytes(stats?.diskUsed ?? 0)}
-          sub={diskSub}
-          percent={diskPct}
-          warn={diskLow}
-        />
-        <StatCard
-          label={t('dashboard.stats.temp')}
-          icon={TEMP_ICON}
-          value={stats?.cpuTempC != null ? `${stats.cpuTempC}°C` : '—'}
-        />
-        <StatCard
-          label={t('dashboard.stats.uptime')}
-          icon={UPTIME_ICON}
-          value={formatUptime(stats?.uptimeSec ?? 0)}
-        />
-        <StatCard
-          label={t('dashboard.stats.apps')}
-          icon={APPS_ICON}
-          value={stats?.appsRunning ?? allApps.filter((a) => a.running).length}
-        />
-      </motion.section>
-
       {restoreReport && (
         <div className="warn-banner glass" role="status">
           <AlertTriangle size={22} />
@@ -268,44 +228,7 @@ export function Dashboard() {
         </div>
       )}
 
-      {onDevChannel && (
-        <div className="warn-banner glass" role="status" style={{ borderInlineStart: '3px solid var(--color-gold)' }}>
-          <Beaker size={22} style={{ color: 'var(--color-gold)' }} />
-          <div style={{ flex: 1 }}>
-            <div className="warn-banner__title">{t('dashboard.devChannelTitle')}</div>
-            <div className="warn-banner__body">{t('dashboard.devChannelBody')}</div>
-          </div>
-        </div>
-      )}
-
-      {updateReady && (
-        <div className="warn-banner warn-banner--update glass" role="status">
-          <Sparkles size={22} />
-          <div style={{ flex: 1 }}>
-            {/* A channel move is not "a new version" — the target can be an older
-                number, and calling it an upgrade when someone is going back to Stable
-                reads as a mistake. Name what is actually happening. */}
-            <div className="warn-banner__title">
-              {updateQ.data?.reason === 'channel'
-                ? t('dashboard.channelFixTitle', {
-                    channel:
-                      updateQ.data.channel === 'dev' ? t('settings.channelDev') : t('settings.channelStable'),
-                  })
-                : t('dashboard.updateTitle', { version: updateQ.data?.latest })}
-            </div>
-            <div className="warn-banner__body">
-              {updateQ.data?.reason === 'channel'
-                ? t('dashboard.channelFixBody', { version: updateQ.data.latest })
-                : t('dashboard.updateBody')}
-            </div>
-          </div>
-          <button className="btn btn--primary" onClick={() => setUpdateOpen(true)}>
-            <Download size={15} /> {t('settings.updateNow')}
-          </button>
-        </div>
-      )}
-
-      {/* An active WhatsApp outage. Above the update banners on purpose: an update is a
+      {/* An active WhatsApp outage. Above the apps, unlike the update banners: an update is a
           "when you get a moment", this is "your messages are not going out right now". */}
       {waDown && (
         <div className="warn-banner glass" role="status">
@@ -324,52 +247,6 @@ export function Dashboard() {
         </div>
       )}
 
-      {appUpdates.length > 0 && (
-        <div className="warn-banner warn-banner--update glass" role="status">
-          <Sparkles size={22} />
-          <div style={{ flex: 1 }}>
-            <div className="warn-banner__title">
-              {/* A pending channel move is not an "update available" — calling it one
-                  is how a row ended up reading "v0.66.1 → v0.66.0". Title by what the
-                  list actually is. */}
-              {appUpdates.every((u) => u.reason === 'channel')
-                ? t('dashboard.appPendingTitle', { count: appUpdates.length })
-                : t('dashboard.appUpdateTitle', { count: appUpdates.length })}
-            </div>
-            {/* Only once there is more than one to do — a single "Update all" sitting
-                above a single app's own button is two buttons for one action. */}
-            {versionUpdates.length > 1 && (
-              <button
-                className="btn btn--sm btn--primary"
-                style={{ marginBlockStart: '0.5rem' }}
-                onClick={() => openUpdateAll(versionUpdates)}
-              >
-                <Download size={14} /> {t('updateAll.button', { count: versionUpdates.length })}
-              </button>
-            )}
-            <div className="warn-banner__body" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.35rem' }}>
-              {appUpdates.map((u) => (
-                <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    {/* Word each row by WHY it's listed. An arrow means "newer", so it
-                        must only appear for a genuine version upgrade — never for a
-                        channel move, whose target can legitimately be older. */}
-                    {u.reason === 'channel'
-                      ? u.channel === 'dev'
-                        ? t('dashboard.appRowChannelToDev', { name: u.name, latest: u.latest })
-                        : t('dashboard.appRowChannelToStable', { name: u.name, latest: u.latest })
-                      : t('dashboard.appUpdateRow', { name: u.name, current: u.current, latest: u.latest })}
-                  </span>
-                  <button className="btn btn--sm btn--primary" onClick={() => openAppUpdate(u)}>
-                    <Download size={14} /> {t('settings.updateNow')}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
       {diskLow && (
         <div className="warn-banner glass" role="status">
           <AlertTriangle size={22} />
@@ -380,9 +257,24 @@ export function Dashboard() {
         </div>
       )}
 
+      {onDevChannel && (
+        <div className="warn-banner warn-banner--slim glass" role="status">
+          <Beaker size={16} />
+          <div>
+            <strong>{t('dashboard.devChannelTitle')}</strong> {t('dashboard.devChannelBody')}
+          </div>
+        </div>
+      )}
+
       <h2 className="section-title">{t('dashboard.installedApps')}</h2>
 
-      {apps.length === 0 ? (
+      {!appsQuery.data ? (
+        <div className="app-grid">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="skeleton" style={{ height: 96 }} />
+          ))}
+        </div>
+      ) : apps.length === 0 ? (
         <div className="glass panel">
           <div className="empty-state">
             <div className="empty-art">
@@ -406,6 +298,156 @@ export function Dashboard() {
           ))}
         </motion.div>
       )}
+
+      {/* Below the apps: the news that can wait, then the machine itself. What cannot wait
+          (a restore's leftovers, WhatsApp signed out, a full disk) stays above them. */}
+      <div style={{ marginBlockStart: '1.75rem' }}>
+        {updateReady && (
+          <div className="warn-banner warn-banner--update glass" role="status">
+            <Sparkles size={22} />
+            <div style={{ flex: 1 }}>
+              {/* A channel move is not "a new version" — the target can be an older
+                  number, and calling it an upgrade when someone is going back to Stable
+                  reads as a mistake. Name what is actually happening. */}
+              <div className="warn-banner__title">
+                {updateQ.data?.reason === 'channel'
+                  ? t('dashboard.channelFixTitle', {
+                      channel:
+                        updateQ.data.channel === 'dev' ? t('settings.channelDev') : t('settings.channelStable'),
+                    })
+                  : t('dashboard.updateTitle', { version: updateQ.data?.latest })}
+              </div>
+              <div className="warn-banner__body">
+                {updateQ.data?.reason === 'channel'
+                  ? t('dashboard.channelFixBody', { version: updateQ.data.latest })
+                  : t('dashboard.updateBody')}
+              </div>
+            </div>
+            <button className="btn btn--primary" onClick={() => setUpdateOpen(true)}>
+              <Download size={15} /> {t('settings.updateNow')}
+            </button>
+          </div>
+        )}
+
+        {appUpdates.length > 0 && (
+          <div className="warn-banner warn-banner--update glass" role="status">
+            <Sparkles size={22} />
+            <div style={{ flex: 1 }}>
+              <div className="warn-banner__title">
+                {/* A pending channel move is not an "update available" — calling it one
+                    is how a row ended up reading "v0.66.1 → v0.66.0". Title by what the
+                    list actually is. */}
+                {appUpdates.every((u) => u.reason === 'channel')
+                  ? t('dashboard.appPendingTitle', { count: appUpdates.length })
+                  : t('dashboard.appUpdateTitle', { count: appUpdates.length })}
+              </div>
+              {/* Only once there is more than one to do — a single "Update all" sitting
+                  above a single app's own button is two buttons for one action. */}
+              {versionUpdates.length > 1 && (
+                <button
+                  className="btn btn--sm btn--primary"
+                  style={{ marginBlockStart: '0.5rem' }}
+                  onClick={() => openUpdateAll(versionUpdates)}
+                >
+                  <Download size={14} /> {t('updateAll.button', { count: versionUpdates.length })}
+                </button>
+              )}
+              <div className="warn-banner__body" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.35rem' }}>
+                {appUpdates.map((u) => (
+                  <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      {/* Word each row by WHY it's listed. An arrow means "newer", so it
+                          must only appear for a genuine version upgrade — never for a
+                          channel move, whose target can legitimately be older. */}
+                      {u.reason === 'channel'
+                        ? u.channel === 'dev'
+                          ? t('dashboard.appRowChannelToDev', { name: u.name, latest: u.latest })
+                          : t('dashboard.appRowChannelToStable', { name: u.name, latest: u.latest })
+                        : t('dashboard.appUpdateRow', { name: u.name, current: u.current, latest: u.latest })}
+                    </span>
+                    <button className="btn btn--sm btn--primary" onClick={() => openAppUpdate(u)}>
+                      <Download size={14} /> {t('settings.updateNow')}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <section className="status-strip glass" aria-label={t('dashboard.statsTitle')}>
+        <button
+          type="button"
+          className="status-strip__summary"
+          aria-expanded={statsOpen}
+          aria-controls="system-status-details"
+          onClick={() => setStatsOpen((v) => !v)}
+        >
+          <span
+            className={cn('status-dot', !stats ? 'status-dot--idle' : (underLoad || diskLow) && 'status-dot--warn')}
+            aria-hidden="true"
+          />
+          <span className="status-strip__facts">
+            <strong>
+              {!stats
+                ? t('dashboard.status.checking')
+                : diskLow
+                  ? t('dashboard.status.diskLow')
+                  : underLoad
+                    ? t('dashboard.status.busy')
+                    : t('dashboard.status.healthy')}
+            </strong>
+            {stats && (
+              <>
+                <span>{t('dashboard.status.apps', { count: stats.appsRunning })}</span>
+                <span>{t('dashboard.status.storage', { percent: Math.round(diskPct) })}</span>
+                <span>{t('dashboard.status.uptime', { uptime: formatUptime(stats.uptimeSec) })}</span>
+              </>
+            )}
+          </span>
+          <span className="status-strip__more">
+            {t('dashboard.status.details')} <ChevronDown size={16} aria-hidden="true" />
+          </span>
+        </button>
+        <div id="system-status-details" className={cn('status-strip__details', statsOpen && 'is-open')}>
+          <div>
+            <div className="stat-strip">
+              <StatCard
+                label={t('dashboard.stats.cpu')}
+                icon={CPU_ICON}
+                value={`${stats?.cpuPercent ?? 0}%`}
+                sub={cpuSub}
+                percent={stats?.cpuPercent ?? 0}
+              />
+              <StatCard
+                label={t('dashboard.stats.memory')}
+                icon={MEMORY_ICON}
+                value={formatBytes(stats?.memUsed ?? 0)}
+                sub={`/ ${formatBytes(stats?.memTotal ?? 0)}`}
+                percent={percent(stats?.memUsed ?? 0, stats?.memTotal ?? 0)}
+              />
+              <StatCard
+                label={t('dashboard.stats.disk')}
+                icon={DISK_ICON}
+                value={formatBytes(stats?.diskUsed ?? 0)}
+                sub={diskSub}
+                percent={diskPct}
+                warn={diskLow}
+              />
+              {/* Many machines (most virtual ones) have no sensor to read. */}
+              {stats?.cpuTempC != null && (
+                <StatCard label={t('dashboard.stats.temp')} icon={TEMP_ICON} value={`${stats.cpuTempC}°C`} />
+              )}
+              <StatCard
+                label={t('dashboard.stats.uptime')}
+                icon={UPTIME_ICON}
+                value={formatUptime(stats?.uptimeSec ?? 0)}
+              />
+            </div>
+          </div>
+        </div>
+      </section>
 
       <UpdateModal open={updateOpen} onClose={() => setUpdateOpen(false)} currentVersion={updateQ.data?.current ?? ''} />
     </Page>

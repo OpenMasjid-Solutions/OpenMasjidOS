@@ -97,7 +97,7 @@ export type FrontDoorDecision =
   | { kind: 'lan-https' }
   /** A tunnel visitor on plain http://: 308 to the same path on the apps' (configured) hostname. */
   | { kind: 'upgrade'; to: string }
-  /** Refused, with the refusal recorded for "Recently turned away" under `reason`. */
+  /** Refused, with the refusal recorded for "Blocked requests" under `reason`. */
   | { kind: 'refuse'; reason: 'lan-only-route' | 'plain-http-no-host' };
 
 /**
@@ -352,7 +352,7 @@ export function registerHandoffOnlyGuard(server: FastifyInstance): void {
       req.raw.socket.destroy();
       return;
     }
-    // Its own reason, so "Recently turned away" names the misconfiguration (a Cloudflare
+    // Its own reason, so "Blocked requests" names the misconfiguration (a Cloudflare
     // hostname pointed at this port) instead of calling it "Local network only".
     return refuseOverTunnel(req, reply, 'wrong-port');
   });
@@ -454,7 +454,7 @@ export function registerDashboardRequestLimits(server: FastifyInstance): void {
  * AN ALLOW-LIST, NOT "EVERYTHING THAT IS NOT AN APP". The difference matters for
  * two reasons. It keeps the surface published to the internet to what was
  * actually decided rather than whatever happens to be registered. And it leaves
- * every other address still refused — so "Recently turned away" goes on being
+ * every other address still refused — so "Blocked requests" goes on being
  * the diagnostic it was, instead of every wrong address silently getting the
  * admin sign-in page.
  *

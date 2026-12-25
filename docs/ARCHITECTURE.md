@@ -901,7 +901,7 @@ worker-script fetch at a bare address, which gets the self-removing worker (*Wha
 sees*, below) from `answerBareWorkerFetch(req, reply, { record })`. Both its callers — the
 ingress for a routed app, the not-found handler for everything else — pass whether the request
 came through the tunnel, so one from the office gets the same answer but is not written into
-*Recently turned away*: Settings presents that list as what arrived through the internet link.
+*Blocked requests*: Settings presents that list as what arrived through the internet link.
 (An earlier cut gave `refuseOverTunnel` itself a `record` option for this one caller; once the
 answer stopped being a 404, the option went.)
 
@@ -957,7 +957,7 @@ need the second factor, but "off by default" would be a sentence in Settings rat
 fact. `cf-ray` is set at Cloudflare's edge and never sent by a browser on the masjid's
 network, so this refuses exactly the misrouted traffic. It is the second hook on that
 listener, straight after the request-target guard and before any plugin, and it records the
-refusal as `wrong-port`, so *Recently turned away* names the misconfiguration (a Cloudflare
+refusal as `wrong-port`, so *Blocked requests* names the misconfiguration (a Cloudflare
 hostname pointed at 443) rather than calling it "Local network only".
 
 ### Remote sessions, and a second factor that can be replaced

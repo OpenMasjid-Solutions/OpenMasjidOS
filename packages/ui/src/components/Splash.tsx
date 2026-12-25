@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * First-load splash: a brief, skippable geometric assembly (<1s) honoring
- * CLAUDE.md §14. Also used as the auth-loading screen.
+ * First-load splash: the mark, for a moment, skippable (CLAUDE.md §14). Also used as the
+ * auth-loading screen.
  */
 import { motion } from 'motion/react';
 import { MasjidMark } from './Glyphs';
@@ -12,7 +12,7 @@ export function Splash({ onSkip }: { onSkip?: () => void }) {
     <motion.div
       className="auth-wrap"
       initial={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
+      exit={{ opacity: 0, transition: { duration: 0.15 } }}
       onClick={onSkip}
       style={{ cursor: onSkip ? 'pointer' : 'default' }}
     >

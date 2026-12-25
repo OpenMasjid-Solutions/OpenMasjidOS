@@ -207,7 +207,7 @@ Who is answered, and how, over HTTP:
   `/<path>/` in either direction, so an app may treat either one as its root.
 - **On the masjid's network, through the front door** (`http://<server>/<path>/`): a shared app is
   proxied as before, the two bare-address rules included — though a worker fetch answered there is
-  not recorded, because "Recently turned away" lists what came in from outside
+  not recorded, because "Blocked requests" lists what came in from outside
   (`answerBareWorkerFetch` records only a request that looks like the tunnel's). The tunnel's cookie
   and response filtering below does not apply. An app that is not shared is not served there: the
   front door redirects the request to the HTTPS dashboard, as it does any address it does not
@@ -233,7 +233,7 @@ either cookie name), another app's token, a token whose session was signed out o
 from outside (*the access token*, below), a forged one, and the app's own token while remote
 administration is off. Over HTTP the 404 differs from an empty address's only by its six-character
 reference, so a stranger cannot tell an installed private app from nothing. The reason exists only
-on the inside: in the record ("Recently turned away" in Settings → Remote access, which the
+on the inside: in the record ("Blocked requests" in Settings → Remote access, which the
 not-found handler fills through `declinedReason` → `notFoundReason`) and in the core's log line for
 it. The WebSocket path keeps the same parity, and two review findings are why: a declined app
 socket is now offered to `claimUpgrade` exactly as an address with nothing at it is, instead of

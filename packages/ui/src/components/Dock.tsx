@@ -3,8 +3,8 @@
 /**
  * The floating bottom dock (umbrelOS-style, our own implementation). Primary
  * nav + pinned apps + open/minimized windows. Drag an app card here to pin it;
- * drag pinned apps to push them around and reorder; hover any item for its name,
- * or a live window's preview. The dock lives in AppShell, so it (and minimized
+ * drag pinned apps to push them around and reorder; every item shows its name, and a
+ * live window previews on hover. The dock lives in AppShell, so it (and minimized
  * windows) persist across every route.
  *
  * Reorder uses native HTML5 drag (reliable + works through the dock's transform)
@@ -27,6 +27,9 @@ import { MasjidMark } from './Glyphs';
 
 const APP_MIME = 'application/omos-app';
 const reorderSpring = { type: 'spring' as const, stiffness: 600, damping: 38 };
+
+/** An app's name, short enough for a tab: in this dock, "OpenMasjid" says nothing. */
+const shortName = (name: string): string => name.replace(/^OpenMasjid\s+/, '');
 
 function sameOrder(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
@@ -82,7 +85,7 @@ export function Dock() {
         prefsStore.pin(appId);
       }}
     >
-      <DockLink to="/" end icon={<MasjidMark size={22} />} label={t('nav.dashboard')} />
+      <DockLink to="/" end icon={<MasjidMark size={20} />} label={t('nav.dashboard')} />
       <DockLink
         to="/store"
         icon={<StoreIcon size={20} />}
@@ -126,12 +129,12 @@ export function Dock() {
           >
             {app.icon ? (
               <span className="app-initial" style={{ background: 'transparent' }}>
-                <img src={app.icon} alt="" style={{ width: '100%', height: '100%', borderRadius: '0.85rem', objectFit: 'cover' }} />
+                <img src={app.icon} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               </span>
             ) : (
               <span className="app-initial">{appInitial(app.name)}</span>
             )}
-            <span className="dock-pop"><span className="dock-tip glass-raised">{app.name}</span></span>
+            <span className="dock-label">{shortName(app.name)}</span>
           </button>
         </motion.div>
       ))}
@@ -146,6 +149,7 @@ export function Dock() {
           onClick={() => restore(w.id)}
         >
           <AppWindow size={20} />
+          <span className="dock-label">{w.title}</span>
           {w.minimized && <span className="dock-dot" aria-hidden="true" />}
           <span className="dock-pop">
             <span className="dock-preview glass-raised">
@@ -188,12 +192,11 @@ function DockLink({
       to={to}
       end={end}
       className={({ isActive }) => cn('dock-item', isActive && 'is-active')}
-      aria-label={label}
       onMouseEnter={onPrefetch}
       onFocus={onPrefetch}
     >
       {icon}
-      <span className="dock-pop"><span className="dock-tip glass-raised">{label}</span></span>
+      <span className="dock-label">{label}</span>
     </NavLink>
   );
 }

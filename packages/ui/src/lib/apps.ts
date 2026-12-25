@@ -96,6 +96,14 @@ export function openApp(app: OpenableApp & { id: string; fabric?: boolean }): bo
   return true;
 }
 
+/** Open a running app; one that is off, or has no web page, goes to its own page instead. */
+export function launchApp(
+  app: OpenableApp & { id: string; fabric?: boolean; running: boolean },
+  navigate: (path: string) => void,
+): void {
+  if (!app.running || !openApp(app)) navigate(`/apps/${encodeURIComponent(app.id)}`);
+}
+
 /**
  * From outside: ask the platform for the app's one-use address, then send a new tab
  * there. It signs that tab in to that one app, with a token for that app alone — never

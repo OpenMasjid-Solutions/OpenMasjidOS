@@ -430,7 +430,7 @@ async function main() {
     //     so nothing starts serving the admin UI over unencrypted HTTP on the
     //     masjid's own network;
     //   - tunnel traffic with the feature off still 404s AND still records a
-    //     refusal, so "Recently turned away" keeps working.
+    //     refusal, so "Blocked requests" keeps working.
     /** 308 a browser to the HTTPS dashboard. Shared, because two places need it
      *  and they must not drift. */
     const toHttps = (req: FastifyRequest, reply: FastifyReply) => {

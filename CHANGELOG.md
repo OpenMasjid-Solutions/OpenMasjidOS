@@ -42,6 +42,23 @@ sysadmin. One `## <version>` heading per release, then short bullets.
     working; an account you add later is only for the apps you tick. **With more than one account,
     open Settings → Payments once and untick the apps that should not use each one.**
 
+### Dashboard
+
+- **Your apps come first.** They are right under the greeting now. The hardware cards are one line
+  below them (*Healthy · 5 apps running · 34% storage used · Uptime 6h 51m*) that opens for the
+  details; Temperature is left out where the machine cannot measure it. While the apps load it no
+  longer says "No apps installed yet".
+- **Every dock item shows its name**, on phones too, the dock is centred, and pages leave room so
+  nothing is stuck behind it. Messages appear at the top, clear of the dock. The welcome animation
+  is much shorter.
+- **App Store: an app you have has an Open button** instead of a dead "Already installed".
+- **Settings → Remote access is calmer.** A working tunnel is one line, with the address, token and
+  guide behind *Edit tunnel*. Two-step sign-in can be set up from that page. *Recently turned away*
+  is now *Blocked requests*, folded away, with the technical parts under *Technical details*.
+- **From outside, the tunnel's switch, address and Remove are locked** and say *Change at the
+  masjid*, as the token box already did. Turning managing-from-outside off still works from there.
+  Only the screen changed; the server's rules are the same.
+
 ### Fixes
 
 - **A chargeback warning is no longer lost if it cannot be sent.** The dispute was marked as dealt

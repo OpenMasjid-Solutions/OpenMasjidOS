@@ -5,13 +5,13 @@
  * "3rd Party App" entry only appears when custom apps are enabled (CLAUDE.md §11).
  */
 import { useMemo, useState, useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { Search, Plus, RefreshCw, Check } from 'lucide-react';
+import { Search, Plus, RefreshCw, Check, ExternalLink } from 'lucide-react';
 import { trpc } from '../lib/trpc';
 import { errorText } from '../lib/errors';
-import { appInitial } from '../lib/apps';
+import { appInitial, launchApp } from '../lib/apps';
 import { Page } from '../components/Page';
 import { Modal } from '../components/Modal';
 import { MasjidScene } from '../components/Glyphs';
@@ -25,6 +25,7 @@ export function Store() {
   const { t } = useTranslation();
   const { toast } = useToast();
   const utils = trpc.useUtils();
+  const navigate = useNavigate();
 
   // The server already caches the catalog ~5 min; match it here so reopening the
   // Store paints instantly instead of refetching + skeletoning. The Refresh
@@ -58,7 +59,7 @@ export function Store() {
     }
   }
 
-  const installedIds = new Set((installed.data ?? []).map((a) => a.id));
+  const installedById = new Map((installed.data ?? []).map((a) => [a.id, a]));
   const apps = catalog.data ?? [];
 
   // `?install=<id>` opens that app's install dialog on arrival. Settings sends the admin
@@ -72,7 +73,7 @@ export function Store() {
     const app = apps.find((a) => a.id === wanted);
     // Drop the parameter either way, so a refresh or a back-navigation doesn't reopen it.
     setSearchParams({}, { replace: true });
-    if (app && !installedIds.has(app.id)) startInstall(app);
+    if (app && !installedById.has(app.id)) startInstall(app);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run on arrival, not on every render
   }, [wanted, catalog.isLoading, installed.isLoading]);
 
@@ -133,7 +134,7 @@ export function Store() {
       ) : (
         <motion.div className="app-grid" variants={staggerContainer} initial="initial" animate="animate">
           {filtered.map((app) => {
-            const isInstalled = installedIds.has(app.id);
+            const mine = installedById.get(app.id);
             return (
               <motion.div
                 key={app.id}
@@ -151,10 +152,28 @@ export function Store() {
                 <div className="app-card__actions">
                   {app.comingSoon ? (
                     <span className="tag tag--custom" style={{ marginInlineStart: 'auto' }}>{t('store.comingSoon')}</span>
-                  ) : isInstalled ? (
-                    <span className="btn btn--sm" style={{ marginInlineStart: 'auto' }}>
-                      <Check size={15} /> {t('store.installedAlready')}
-                    </span>
+                  ) : mine ? (
+                    <>
+                      <span className="app-meta">
+                        <Check size={14} /> {t('store.installedAlready')}
+                      </span>
+                      {/* An engine the platform drives is not somewhere to go: it is reached
+                          from Settings, as the dashboard and dock already have it. */}
+                      {mine.managed ? (
+                        <Link to="/settings/whatsapp" className="btn btn--sm" style={{ marginInlineStart: 'auto' }}>
+                          {t('nav.settings')}
+                        </Link>
+                      ) : (
+                        <button
+                          className="btn btn--sm btn--primary"
+                          style={{ marginInlineStart: 'auto' }}
+                          aria-label={t('store.openApp', { name: app.name })}
+                          onClick={() => launchApp(mine, navigate)}
+                        >
+                          <ExternalLink size={14} /> {t('actions.open')}
+                        </button>
+                      )}
+                    </>
                   ) : (
                     <button className="btn btn--sm btn--primary" style={{ marginInlineStart: 'auto' }} disabled={installingId === app.id} onClick={() => startInstall(app)}>
                       {installingId === app.id ? t('store.installing') : t('actions.install')}

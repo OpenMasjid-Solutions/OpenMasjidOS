@@ -249,7 +249,7 @@ rules:
 | Empty states | `<MasjidScene />` | One per empty state, monochrome — it inherits `currentColor`, so set `--color-ink-faint` or `--color-primary-muted` on the wrapper |
 | App Store hero | Geometric star | Optional, one instance, paired with text |
 | Icons | Crescent, dome, minaret, mihrab | Only from the custom glyph set (see Section 7) |
-| Splash screen | Geometric pattern assembling | Exactly once on first load, < 1s, skip immediately on interaction |
+| Splash screen | Geometric pattern assembling | Once per tab, about a quarter of a second, skip immediately on interaction |
 
 ### Where Motifs Must NOT Appear
 
@@ -364,7 +364,7 @@ transition per component, which is how a UI ends up feeling like several differe
 | Button press | Scale to `0.97` | CSS, `--dur-micro` |
 | Modal open / close | Scale + fade | `springSoft` |
 | Skeleton shimmer | Gradient sweep | CSS keyframes, linear, looping |
-| Splash | Mark fades in, under 1s, skippable | `Splash.tsx` |
+| Splash | Mark shows for 250 ms, once per tab, skippable | `Splash.tsx` |
 
 ### What Not to Animate
 

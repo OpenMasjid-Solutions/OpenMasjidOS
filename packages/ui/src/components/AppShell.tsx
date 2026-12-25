@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * The authenticated desktop shell: top-right profile menu, the page content,
- * and the floating dock. Shows a brief, skippable first-load splash.
+ * The authenticated desktop shell: the top bar (brand at the start, clock and account at
+ * the end — the same header every OpenMasjid app has), the page content, and the floating
+ * dock. A fresh tab gets a flash of the mark, too brief to wait for.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
@@ -11,6 +12,7 @@ import { Dock } from './Dock';
 import { Splash } from './Splash';
 import { WindowManager } from './WindowManager';
 import { Clock } from './Clock';
+import { MasjidMark } from './Glyphs';
 import { AppearanceSync } from './AppearanceSync';
 import { WindowsProvider } from './Windows';
 import { usePrefs } from '../lib/prefs';
@@ -37,7 +39,7 @@ export function AppShell({ children, onSignedOut }: { children: ReactNode; onSig
     } catch {
       /* private mode — just shows each load */
     }
-    const id = setTimeout(() => setShowSplash(false), 900);
+    const id = setTimeout(() => setShowSplash(false), 250);
     return () => clearTimeout(id);
   }, [showSplash]);
 
@@ -56,10 +58,12 @@ export function AppShell({ children, onSignedOut }: { children: ReactNode; onSig
         </AnimatePresence>
 
         <div className="topbar">
-          <Clock />
-          <div style={{ marginInlineStart: 'auto' }}>
-            <ProfileMenu onSignedOut={onSignedOut} />
+          <div className="brand">
+            <MasjidMark size={26} />
+            <b>OpenMasjidOS</b>
           </div>
+          <Clock />
+          <ProfileMenu onSignedOut={onSignedOut} />
         </div>
         <main className="app-main">{children}</main>
         <WindowManager />

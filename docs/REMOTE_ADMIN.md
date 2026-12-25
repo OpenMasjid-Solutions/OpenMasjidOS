@@ -84,11 +84,11 @@ You need:
    look like a whole tunnel token. Please copy it again from Cloudflare — just the long part after
    “--token”.*
 2. **Two-step sign-in with an authenticator app.** Settings → Account → *Set up two-step
-   sign-in*. Google Authenticator, Authy, 1Password and most password managers all work. Keep the
+   sign-in*, or the button of the same name on the Remote access page. Google Authenticator, Authy, 1Password and most password managers all work. Keep the
    ten backup codes it shows somewhere safe and away from the computer: each works once, and they
    are your way in if the phone is lost.
 3. **To be at the masjid** for the first setup — nothing here can be reached from outside until
-   it is done — and to replace the tunnel token later.
+   it is done — and to change the tunnel itself later (its switch, address and token).
 
 ## Setting it up
 
@@ -103,19 +103,20 @@ If the switch is greyed out, the line under it says what is missing:
 
 | The line under the switch says | Do this |
 |---|---|
-| *Set up two-step sign-in first…* | Settings → Account → *Set up two-step sign-in* (the button under the line goes there). |
+| *Set up two-step sign-in first…* | Press the button under the line. It sets two-step sign-in up right there, and once you have saved the backup codes it asks whether to switch this on. |
 | *Turn on remote access above first…* | Switch *Remote access* on, at the top of the same page. |
 
 The dot beside the switch shows whether it is actually working. It stops working by itself,
 without the switch moving, the moment either of those stops being true: turn two-step sign-in
 off, or remote access off, and the dashboard closes to outside straight away.
 
-The *Save* on that page stores your apps' address and the tunnel token (leave the token box empty
+Once the tunnel is running, that page shows one line — *Tunnel is running · app.example.org* — and
+the address, the token and the setup guide are behind *Edit tunnel*. The *Save* there stores your apps' address and the tunnel token (leave the token box empty
 to keep the saved one). The address is sent only if you changed its box, so one you did not touch
 keeps what is stored, even if someone changed it on another device meanwhile. Everything is
 checked before anything is stored, so if it refuses, nothing has changed. It refuses a tunnel
 token that is not a whole one (*That doesn't look like a whole tunnel token…*), and, from outside,
-any new tunnel token: that box is greyed out there (*What only works at the masjid*).
+any new tunnel token: all of this is greyed out there (*What only works at the masjid*).
 
 ### 2. Sign in from outside
 
@@ -186,6 +187,10 @@ free one, such as `/donations-2`.
 
 ## What only works at the masjid
 
+- **Changing the tunnel itself**: the *Remote access* switch, *Your apps’ address* and *Remove
+  tunnel*. From outside they are greyed out and say *Change at the masjid* (the last two are under
+  *Tunnel details*): each could take this window and every shared app offline, and only someone at
+  the masjid could put it right.
 - **Replacing the tunnel token.** From outside the token box is greyed out and says *Replace the
   tunnel token at the masjid — a token that doesn’t work would cut you off from here.* Saving a
   token restarts the tunnel, which is the very connection your window uses, and a token for
@@ -225,20 +230,10 @@ outside.
 
 ## When the dashboard asks first, from outside
 
-From outside, a few controls would cut off the very connection you are using, and only someone at
-the masjid could switch them back on. So from outside they ask first. At the masjid they act
-straight away, as they always have: there, none of them cuts you off.
-
-| You press | It asks | What happens |
-|---|---|---|
-| *Remote access* off | *Turn off remote access?* | The tunnel stops: this window loses its connection and every shared app goes offline. |
-| *Manage OpenMasjidOS from outside* off | *Stop managing from outside?* | The dashboard closes to outside, this window included. Shared apps stay online. |
-| *Remove tunnel* | *Remove the tunnel?* | Remote access goes off and the tunnel's key is deleted: this window stops working and every shared app goes offline. It also switches *Manage OpenMasjidOS from outside* off, so with the next tunnel it has to be switched on again. |
-
-Each one ends: *Only someone at the masjid can turn it back on.* After turning remote access off
-or removing the tunnel, the answer cannot come back — it would come through the tunnel you have
-just stopped — so the dashboard says *Done — this window can’t reach the dashboard any more.
-Someone at the masjid can turn it back on.* That is the switch having worked.
+Turning *Manage OpenMasjidOS from outside* off closes the dashboard to outside, this window
+included; shared apps stay online. So from outside it asks first — *Stop managing from outside?* —
+and says *Only someone at the masjid can turn it back on.* At the masjid it acts straight away:
+there, it does not cut you off.
 
 **Turning two-step sign-in off** (Settings → Account) asks for your password and a code wherever
 you are. From outside, its dialog says what it does there — *You’re using the dashboard from
@@ -246,8 +241,8 @@ outside the masjid. Turning two-step sign-in off closes it to outside straight a
 too. Changing phones? Use “Use a different phone” instead; that keeps you signed in.* — and ends
 with the same line about the masjid.
 
-One change that would cut you off is not offered from outside at all — a new tunnel token — and
-another, moving OpenMasjidOS to a version that cannot be managed from outside, is refused when you
+The changes to the tunnel that could cut you off are not offered from outside at all, and another
+such change, moving OpenMasjidOS to a version that cannot be managed from outside, is refused when you
 try (*What only works at the masjid*).
 
 Switching remote access or managing from outside **off** shuts the door; it does not sign anyone
@@ -522,7 +517,7 @@ Nothing needs doing at the masjid, whichever of these the box ran.
 
 ## Troubleshooting
 
-### *Recently turned away*
+### *Blocked requests*
 
 A request that came through the tunnel and was not served gets the same answer whatever the reason
 — the page *There is no page at this address*, or the same short error for a request that was not
@@ -530,9 +525,10 @@ a page — so a stranger learns nothing about what is installed. The page shows 
 **Reference**. (One kind of request is answered differently, and also the same way whatever is
 installed: a background worker asked for at an app's bare address — the last row below.)
 
-Settings → Remote access → *Recently turned away* lists the same requests with the real reason:
-the address asked for (hostname included), the reference, whether it was a page or data,
-Cloudflare's own request id, the browser that asked, and how many times (`×3`). Ask whoever saw
+Settings → Remote access → *Blocked requests (…) — View log* lists the same requests with the real
+reason, how many times (`×3`), the address asked for (hostname included) and the reference. Under
+*Technical details* are whether it was a page or data, Cloudflare's own request id and the browser
+that asked. Ask whoever saw
 the error for the reference, and find it there. Only you see this list, at the masjid or signed in
 from outside, and it appears only once something has been turned away. It holds the 25 most recent
 different refusals, refreshes every 15 seconds while it is open, and is emptied when OpenMasjidOS
@@ -558,18 +554,18 @@ There are seven reasons. Each is shown in its own words:
   look at the line under *Remote access* in Settings → Remote access. *Tunnel is turned on but
   isn't connecting. Check that the tunnel token is the right one and that this machine is
   online.*, beside a red dot, means the tunnel's program on the box is not staying up — most often
-  because Cloudflare will not accept its token: paste the token again. *Tunnel is running.* only
+  because Cloudflare will not accept its token: paste the token again. *Tunnel is running* only
   says that program is up: with a token for a different tunnel it runs and still reaches nothing
   of yours, so also check in Cloudflare that your tunnel shows as connected. The error page also
   shows for a minute or so while OpenMasjidOS restarts after an update or a restore.
-- **The tunnel token box is greyed out.** You are using the dashboard from outside; replace it at
-  the masjid (*What only works at the masjid*).
+- **The tunnel’s switch, address, token box or *Remove tunnel* is greyed out.** You are using the
+  dashboard from outside; change it at the masjid (*What only works at the masjid*).
 - ***That doesn't look like a whole tunnel token…*** Part of the token was missed when it was
   copied. Copy it again from Cloudflare — the long string after `--token`, or the whole command
   around it. Nothing was saved. (A token missing only the `=` signs at its end is not refused:
   they are put back for you.)
 - ***There is no page at this address* instead of the sign-in page.** Find its reference in
-  *Recently turned away* (above).
+  *Blocked requests* (above).
 - **The switch is greyed out.** The line under it says why (*Setting it up*, step 1).
 - **Open does nothing** (or, from an app's card, shows that app's details instead). Your browser
   blocked the new tab: allow pop-ups for your apps' address.
@@ -599,8 +595,6 @@ There are seven reasons. Each is shown in its own words:
   Open.
 - ***That file is larger than 100 MB…*** or ***That backup is larger than 100 MB…*** — more than
   Cloudflare carries in one upload on its free plan. Upload or restore it at the masjid.
-- ***Done — this window can’t reach the dashboard any more…*** after turning remote access off or
-  removing the tunnel from outside — expected (*When the dashboard asks first, from outside*).
 - ***Nothing was changed. The messages above say why.*** at the end of an update — the update did
   not happen, and nothing needs undoing. The lines above it say why (*Updating from outside*). If
   they say *Please sign in again, then start the update once more.*, your sign-in had ended:
@@ -716,7 +710,7 @@ These are known and accepted, not overlooked.
   masjid; emailed codes can be switched back on after that.
 - **Safari before 16.4** asks you to sign in again after every reload or new tab from outside
   (*One address for everything*).
-- ***Recently turned away* lives in memory**: the 25 most recent different refusals, emptied when
+- ***Blocked requests* lives in memory**: the 25 most recent different refusals, emptied when
   OpenMasjidOS restarts.
 - **Files and the terminals are not held back during a restore.** Everything else that changes
   something waits for the restore to finish, but an upload, a rename or a deletion in Files, and
@@ -1650,7 +1644,7 @@ channel switch said *"Now updating OpenMasjidOS itself"* over an OS step that ch
   changes nothing and is accepted. Saving a token recreates the cloudflared container, which is the
   connection a remote request came through, and a token for another tunnel, or a stale one,
   connects nowhere useful, with no way back but the masjid. A reverse proxy at the masjid is at the
-  masjid, so its admin can change it. The apps' address can be changed from outside: Cloudflare,
+  masjid, so its admin can change it. The server accepts a changed apps' address from outside (Settings locks the field there): Cloudflare,
   not this setting, decides which hostname reaches the box, so a mistyped one breaks *Open* and the
   apps' public links until it is put right — from the same window — but never cuts the dashboard
   off.
@@ -1678,17 +1672,15 @@ channel switch said *"Now updating OpenMasjidOS itself"* over an OS step that ch
   on a refused token is not shown as running*) pins both.
 - **The UI sends the apps' address only when its field was edited** — sending whatever a field
   held put back a value from when the page loaded, undoing a change made on another device. After a
-  save that goes through, the field refills from what the server stored. From outside the token
-  field is disabled, with its hint. After a refused save the
+  save that goes through, the field refills from what the server stored. After a refused save the
   panel's status is refreshed, so the switch and the lines around it show what is stored; the
   text boxes keep what was typed, to be corrected.
-- **From outside**, turning remote access off, turning remote administration off and removing the
-  tunnel go through a `ConfirmDialog` (`isRemoteSession()`, from `auth.me` → `remote`); on the LAN
-  they stay one click, because there none of them cuts off the connection in use. Turning remote
-  access off and removing the tunnel stop cloudflared, so their answer never comes back — the
-  browser gets Cloudflare's own error page instead — and an error with no tRPC code there is shown
-  as done (*"Done — this window can’t reach the dashboard any more…"*) rather than as a raw error
-  with the dialog still armed. Turning remote administration on is always the explanatory dialog.
+- **From outside** the panel locks the tunnel's own controls: its switch, the apps' address, the
+  token, Save and Remove (`disabled={remote}`, `isRemoteSession()` from `auth.me` → `remote`).
+  Turning remote administration off stays available there, behind a `ConfirmDialog`; on the LAN it
+  is one click, because there it does not cut off the connection in use. These locks are the
+  screen's: the server still accepts an address, the switch and Remove from outside, and refuses
+  only a different token. Turning remote administration on is always the explanatory dialog.
 - **`setRemoteAdmin`** refuses to switch on without a second factor or the tunnel
   (PRECONDITION_FAILED). Switching it off clears the per-address lockout records
   and sweeps the sockets. **`clear`** turns both `enabled` and `remoteAdmin` off, so the setting
@@ -1699,7 +1691,7 @@ channel switch said *"Now updating OpenMasjidOS itself"* over an OS step that ch
   Showing only the switch would be a screen that lies. The door is four conditions:
   `settingsOpenTheDoor(cf)` (the tunnel and the switch each a literal `true`), `twoFactorActive()`
   and `isConfigured()`, all read afresh for every request.
-- **What *Recently turned away* records:** a shut door is `lan-only-route`;
+- **What *Blocked requests* records:** a shut door is `lan-only-route`;
   `registerHandoffOnlyGuard` records `wrong-port`, and the ingress and the front door's not-found
   handler `worker-at-bare-address` (through the tunnel only — judged by `isViaTunnel`, the header
   test, not the hand-over, so one asked for through a reverse proxy at the masjid that sends
@@ -2028,7 +2020,7 @@ TUN  ws /trpc                destroyed      TUN        ws /settings destroyed
 TUN  ws /%74rpc              destroyed
 ```
 
-Every refusal above was recorded for *Recently turned away*.
+Every refusal above was recorded for *Blocked requests*.
 
 **2. Every app's live connection over the tunnel was broken.** `@fastify/websocket` had been
 registered on the front door to carry the dashboard's socket. It routes *every* upgrade through
@@ -2120,7 +2112,7 @@ published:
   handle.
 - **Two apps could share an address**: an app could be given `/api`, and an install could take an
   address another app already had — hence `RESERVED_PATH_SEGMENTS` and `addressForNewApp`.
-- ***Recently turned away* said "Local network only" for two things an admin can fix** — a box
+- ***Blocked requests* said "Local network only" for two things an admin can fix** — a box
   with no dashboard address yet, and a tunnel hostname pointed at port 443. They are now
   `no-admin-host` and `wrong-port`, each with its own words.
 
@@ -2173,7 +2165,7 @@ A review of those fixes, still before the build was published, found five more:
 - **Closing an app's live connection closed only the browser's end.** The connection to the app
   stayed open, held by the core, until the app noticed for itself. Both ends close now
   (`closeTogether`, shared by the ingress and the per-app HTTPS proxy).
-- **A worker's script refused at the masjid was listed in *Recently turned away*** as though it
+- **A worker's script refused at the masjid was listed in *Blocked requests*** as though it
   had come in from outside. It is still refused there, but the list keeps only what came through
   the tunnel.
 - **A change to two-step sign-in made during a restore signed its maker out** from outside the
@@ -2321,7 +2313,7 @@ problems, all around updates and restores. Each was fixed in the same build:
   *Cloudflare tunnel started.* rather than claiming it is running; the installer's Update and
   Repair end with an `https://` address, where the `http://` one worked only through the redirect;
   the dashboard's restore report no longer says apps "started with" what was on the machine; and
-  *Recently turned away* says what is done with a worker asked for at a bare address.
+  *Blocked requests* says what is done with a worker asked for at a bare address.
 
 Each fix has a test in `packages/core/test/` — in `update-lock`, *A CORE UPDATE OR A RESTORE KEEPS
 ITS LOCK UNTIL THE CORE IS REPLACED — not just until it hands that job over* and *NO APP IS STARTED,

@@ -84,6 +84,9 @@
   --glow-primary: 0 0 0 1px var(--color-primary-subtle), 0 12px 32px -8px rgba(34, 211, 238, 0.35);
   --glow-strength: 0.40;
 
+  /* Room a page leaves at its end so nothing is trapped under the floating dock. */
+  --dock-clearance: calc(8rem + env(safe-area-inset-bottom, 0px));
+
   --color-btn: #22D3EE;
   --color-btn-hover: #67E8F9;
   --color-on-primary: #00131c;

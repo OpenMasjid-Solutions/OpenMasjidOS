@@ -322,7 +322,7 @@ test('WITH THE FEATURE OFF, tunnel traffic is refused exactly as before', async 
 });
 
 test('with the feature off, a refusal is still RECORDED', async () => {
-  // "Recently turned away" is the diagnostic an admin reads when a page 404s.
+  // "Blocked requests" is the diagnostic an admin reads when a page 404s.
   // A gate that refused silently would take it away for dashboard paths.
   setState({ tunnel: true, remoteAdmin: false, twoFactor: true });
   const app = await frontDoor();
@@ -1122,8 +1122,8 @@ test('THE DASHBOARD LISTENER ANSWERS CLOUDFLARE ONLY THROUGH THE GATE', async ()
     const direct = await dash.inject({ method: 'GET', url: '/trpc/auth.me', headers: { 'cf-ray': 'abc-LHR' } });
     assert.equal(direct.statusCode, 404, 'Cloudflare traffic was answered without the gate');
     assert.doesNotMatch(direct.body, /dashboard/);
-    // Recorded as what it is — a hostname pointed at the wrong port — so "Recently
-    // turned away" says what to fix instead of "Local network only".
+    // Recorded as what it is — a hostname pointed at the wrong port — so "Blocked
+    // requests" says what to fix instead of "Local network only".
     assert.ok(
       refusals.recentRefusals().some((r) => r.path === '/trpc/auth.me' && r.reason === 'wrong-port'),
       JSON.stringify(refusals.recentRefusals()),

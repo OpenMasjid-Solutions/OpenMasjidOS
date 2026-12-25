@@ -269,8 +269,8 @@ receive through the tunnel*.) The dashboard's own pages — `/store`, `/apps`, `
 Point the hostname at port **80**, the front door, never at the dashboard's own port (443).
 The front door's gate is what makes remote administration a switch. If a hostname is pointed
 at 443 by mistake, the dashboard refuses every request that arrives through Cloudflare without
-having been handed over by that gate — with the ordinary 404, listed under *Recently turned
-away* as reaching the dashboard's own port — rather than answering the internet with the
+having been handed over by that gate — with the ordinary 404, listed under *Blocked requests*
+as reaching the dashboard's own port — rather than answering the internet with the
 switch off.
 
 **Changing the address and the tunnel token.** Settings checks the tunnel token *before*
@@ -465,7 +465,7 @@ it, and the clash is logged.
   one at its next check, and the old one is gone. The answer is the same whether a shared app,
   a private one or nothing at all is at that address, and on the masjid's network too, so it
   says nothing about what is installed; such requests that came through the tunnel are listed
-  under *Recently turned away*, which is a list of what came in from outside. Everything else
+  under *Blocked requests*, which is a list of what came in from outside. Everything else
   at the bare address still reaches the app, as it always did — a payment provider posting to
   it included — but is sent with headers that keep it out of every cache, the browser's and
   Cloudflare's, so no stored copy can stand in for a worker's script later. Under `/<path>/` a
@@ -496,10 +496,10 @@ it, and the clash is logged.
 Everything refused through the tunnel is answered by one responder, whatever the reason: a 404 —
 a short "There is no page at this address" page for a browser asking for a page,
 `{"error":"Not found."}` otherwise — kept out of Cloudflare's cache, carrying a random
-six-character reference that encodes nothing (it is how you find that request under *Recently
-turned away*; the files every browser asks for on its own, such as `/robots.txt`, are not
+six-character reference that encodes nothing (it is how you find that request under *Blocked
+requests*; the files every browser asks for on its own, such as `/robots.txt`, are not
 recorded and carry none). A WebSocket that is refused is simply closed. The reason is recorded
-under *Recently turned away*, where only you can read it, and never in the answer. So, from
+under *Blocked requests*, where only you can read it, and never in the answer. So, from
 outside, a stranger **cannot** learn:
 
 - **which apps are installed.** An app you have not shared online is declined first, before

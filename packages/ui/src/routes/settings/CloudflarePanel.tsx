@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { useEffect, useRef, useState } from 'react';
-import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Check, ShieldCheck, Trash2, ExternalLink, Globe } from 'lucide-react';
+import { Check, ChevronDown, Pencil, X, ShieldCheck, Trash2, ExternalLink, Globe } from 'lucide-react';
 import { trpc } from '../../lib/trpc';
 import { Toggle } from '../../components/Toggle';
 import { Modal } from '../../components/Modal';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { BackupCodesDialog, EnrolDialog } from '../../components/TwoFactorPanel';
 import { isRemoteSession } from '../../lib/apps';
 import { useToast } from '../../components/ToastProvider';
 import { errorText } from '../../lib/errors';
@@ -27,62 +27,56 @@ function TunnelRefusals({ port }: { port: number }) {
   const q = trpc.cloudflare.refusals.useQuery(undefined, { refetchInterval: 15_000 });
   const rows = q.data ?? [];
   if (rows.length === 0) return null;
+  const total = rows.reduce((n, r) => n + r.count, 0);
   return (
-    <div className="glass-inset panel" style={{ marginBlockStart: '0.9rem' }}>
-      <div className="setting-row__title">{t('settings.cfRefusalsTitle')}</div>
-      <div className="setting-row__hint" style={{ marginBlockEnd: '0.5rem' }}>
-        {t('settings.cfRefusalsHint')}
-      </div>
+    <details className="cf-guide" style={{ marginBlockStart: '0.9rem', borderBlockStart: '1px solid var(--color-border)', paddingBlockStart: '0.8rem' }}>
+      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t('settings.cfRefusalsTitle', { total })}</summary>
+      <div className="setting-row__hint" style={{ marginBlock: '0.4rem 0.6rem' }}>{t('settings.cfRefusalsHint')}</div>
       {rows.map((r) => (
-        <div
-          key={r.ref}
-          className="setting-row__hint"
-          style={{ paddingBlock: '0.4rem', borderBlockStart: '1px solid var(--glass-border, rgba(255,255,255,0.08))' }}
-        >
-          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-            <code style={{ flex: '1 1 16rem', minWidth: 0, wordBreak: 'break-all' }}>
-              {r.host}
-              {r.path}
-            </code>
-            <span style={{ flex: '0 0 auto' }}>
-              {r.reason === 'plain-http-no-host'
-                ? t('settings.cfRefusalPlainHttp')
-                : r.reason === 'app-not-shared'
-                ? t('settings.cfRefusalAppNotShared')
-                : r.reason === 'wrong-port'
-                ? t('settings.cfRefusalWrongPort', { port })
-                : r.reason === 'worker-at-bare-address'
-                ? t('settings.cfRefusalWorker')
-                : r.reason === 'no-app-at-path'
-                ? t('settings.cfRefusalNoApp')
-                : r.reason === 'app-fabric-lan-only'
-                  ? t('settings.cfRefusalAppFabric')
-                  : t('settings.cfRefusalLanOnly')}
-              {r.count > 1 ? ` \u00d7${r.count}` : ''}
-            </span>
+        <div key={r.ref} style={{ paddingBlock: '0.6rem', borderBlockStart: '1px solid var(--color-border)', fontSize: '0.88rem' }}>
+          <div>
+            {r.reason === 'plain-http-no-host'
+              ? t('settings.cfRefusalPlainHttp')
+              : r.reason === 'app-not-shared'
+              ? t('settings.cfRefusalAppNotShared')
+              : r.reason === 'wrong-port'
+              ? t('settings.cfRefusalWrongPort', { port })
+              : r.reason === 'worker-at-bare-address'
+              ? t('settings.cfRefusalWorker')
+              : r.reason === 'no-app-at-path'
+              ? t('settings.cfRefusalNoApp')
+              : r.reason === 'app-fabric-lan-only'
+                ? t('settings.cfRefusalAppFabric')
+                : t('settings.cfRefusalLanOnly')}
+            {r.count > 1 ? ` \u00d7${r.count}` : ''}
           </div>
-          {/* The reference is what someone seeing the error can read back to you, and the
-              Cloudflare ray is what ties this to Cloudflare's own record of the request —
-              including which of its locations served it, which is the obvious suspect when
-              the same page works for one visitor and not another. */}
-          <div style={{ display: 'flex', gap: '0.9rem', flexWrap: 'wrap', opacity: 0.75, marginBlockStart: '0.15rem' }}>
-            <span>
-              {t('settings.cfRefusalRef')} <code>{r.ref}</code>
-            </span>
-            <span>{r.method}</span>
-            <span>{r.wantsHtml ? t('settings.cfRefusalPage') : t('settings.cfRefusalData')}</span>
-            {r.cfRay ? (
-              <span>
-                {t('settings.cfRefusalRay')} <code>{r.cfRay}</code>
-              </span>
-            ) : null}
+          <div className="setting-row__hint" style={{ overflowWrap: 'anywhere' }}>
+            {r.host}
+            {r.path}
           </div>
-          {r.agent ? (
-            <div style={{ opacity: 0.6, wordBreak: 'break-all', marginBlockStart: '0.1rem' }}>{r.agent}</div>
-          ) : null}
+          {/* The reference is what someone seeing the error can read back to you, so it stays in
+              view; the rest is for whoever is asked to help. The Cloudflare ray ties this to
+              Cloudflare's own record of the request — including which of its locations served
+              it, which is the obvious suspect when the same page works for one visitor and
+              not another. */}
+          <div className="setting-row__hint">
+            {t('settings.cfRefusalRef')} <code>{r.ref}</code>
+          </div>
+          <details className="setting-row__hint">
+            <summary style={{ cursor: 'pointer' }}>{t('settings.cfRefusalDetails')}</summary>
+            <div style={{ overflowWrap: 'anywhere', marginBlockStart: '0.2rem' }}>
+              {r.method} · {r.wantsHtml ? t('settings.cfRefusalPage') : t('settings.cfRefusalData')}
+              {r.cfRay ? (
+                <div>
+                  {t('settings.cfRefusalRay')} <code>{r.cfRay}</code>
+                </div>
+              ) : null}
+              {r.agent ? <div>{r.agent}</div> : null}
+            </div>
+          </details>
         </div>
       ))}
-    </div>
+    </details>
   );
 }
 
@@ -104,12 +98,17 @@ export function CloudflarePanel() {
   // page loaded put back an address another device had changed — every shared app's
   // public links with it.
   const [domainEdited, setDomainEdited] = useState(false);
-  // From outside, the actions below that close remote access close it on THIS window
-  // too, and only someone at the masjid can open it again: those get asked first.
-  // At the masjid they are reversible with the control beside them, so they do not
-  // (ConfirmDialog's own rule).
+  // From outside, the tunnel's own controls — its switch, address, token and Remove — are
+  // shown but locked: each can end the connection this window is using, and only someone at
+  // the masjid could undo that. Switching off managing from outside stays possible from
+  // there, as the way to shut the door in a hurry, and asks first. At the masjid it is
+  // reversible with the control beside it, so it does not (ConfirmDialog's own rule).
   const remote = isRemoteSession();
-  const [cutOff, setCutOff] = useState<null | 'tunnel' | 'remoteAdmin' | 'clear'>(null);
+  const [cutOff, setCutOff] = useState(false);
+  const [editing, setEditing] = useState(false);
+  // Two-step sign-in can be set up from here, as the first step of managing from outside.
+  const [enrolOpen, setEnrolOpen] = useState(false);
+  const [codes, setCodes] = useState<string[] | null>(null);
   const seeded = useRef(false);
   useEffect(() => {
     if (cf && !seeded.current) {
@@ -124,6 +123,7 @@ export function CloudflarePanel() {
       // Show what is stored now, as the server normalised it.
       setDomain(r.domain);
       setDomainEdited(false);
+      setEditing(false);
       refresh();
       // The shared-apps table and the setup guide print the apps' address too.
       utils.cloudflare.routes.invalidate();
@@ -133,27 +133,13 @@ export function CloudflarePanel() {
     // keep what was typed, so a mistyped address can be corrected rather than retyped.
     onError: (e) => { refresh(); toast(errorText(e, t('errors.generic')), 'error'); },
   });
-  // A cut-off confirmed from outside takes down the very connection its answer would come
-  // back on, so the answer never arrives: Cloudflare sends its own error page instead.
-  // That is the action having WORKED — say so, rather than toast a parse error and leave
-  // the dialog armed to do it again.
-  const cutOffEnded = (e: { data?: { code?: string } | null }) => {
-    if (!remote || cutOff === null || e.data?.code) return false;
-    setCutOff(null);
-    toast(t('settings.cfCutOffDone'), 'info');
-    return true;
-  };
   const setEnabled = trpc.cloudflare.setEnabled.useMutation({
-    onSuccess: () => { setCutOff(null); refresh(); },
-    onError: (e) => {
-      if (!cutOffEnded(e)) toast(errorText(e, t('errors.generic')), 'error');
-    },
+    onSuccess: refresh,
+    onError: (e) => toast(errorText(e, t('errors.generic')), 'error'),
   });
   const clear = trpc.cloudflare.clear.useMutation({
-    onSuccess: () => { setCutOff(null); setToken(''); refresh(); toast(t('settings.cfCleared'), 'success'); },
-    onError: (e) => {
-      if (!cutOffEnded(e)) toast(errorText(e, t('errors.generic')), 'error');
-    },
+    onSuccess: () => { setEditing(false); setToken(''); refresh(); toast(t('settings.cfCleared'), 'success'); },
+    onError: (e) => toast(errorText(e, t('errors.generic')), 'error'),
   });
   const setPath = trpc.cloudflare.setPath.useMutation({
     onSuccess: (r) => { utils.cloudflare.routes.invalidate(); toast(t('settings.cfPathSaved', { path: r.path }), 'success'); },
@@ -167,7 +153,7 @@ export function CloudflarePanel() {
     onSuccess: (r) => {
       refresh();
       setRemoteAdminAsk(false);
-      setCutOff(null);
+      setCutOff(false);
       toast(r.remoteAdminActive ? t('settings.cfRemoteAdminOn') : t('settings.cfRemoteAdminOff'), 'success');
     },
     onError: (e) => toast(errorText(e, t('errors.generic')), 'error'),
@@ -182,13 +168,20 @@ export function CloudflarePanel() {
 
   if (!cf) return null;
   const tokenSet = cf.hasToken;
+  // Set up, and either working or deliberately off: nothing here needs doing, so the token and
+  // address fold away behind "Edit tunnel". A tunnel that will not connect keeps them open —
+  // the token is what to check — and so does anything typed and not saved.
+  const settled = tokenSet && cf.domain !== '' && (cf.running || !cf.enabled);
+  const showSetup = editing || !settled || domainEdited || token !== '';
 
   return (
     <section className="glass-raised panel">
       <h2 className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
         <Globe size={18} /> {t('settings.remoteAccess')}
       </h2>
-      <p className="setting-row__hint" style={{ marginBlockEnd: '0.5rem' }}>{t('settings.remoteAccessHint')}</p>
+      {!settled && (
+        <p className="setting-row__hint" style={{ marginBlockEnd: '0.5rem' }}>{t('settings.remoteAccessHint')}</p>
+      )}
 
       <div className="setting-row">
         <div className="setting-row__text">
@@ -198,25 +191,50 @@ export function CloudflarePanel() {
           </div>
           <div className="setting-row__hint">
             {cf.running
-              ? t('settings.cfRunning')
+              ? cf.domain
+                ? t('settings.cfRunningAt', { domain: cf.domain })
+                : t('settings.cfRunning')
               : !cf.hasToken
                 ? t('settings.cfNoToken')
                 : cf.enabled
                   ? t('settings.cfNotConnecting')
                   : t('settings.cfStopped')}
           </div>
+          {remote && <div className="setting-row__hint">{t('settings.cfAtMasjid')}</div>}
         </div>
         <Toggle
           checked={cf.enabled}
-          onChange={(v) => (!v && remote ? setCutOff('tunnel') : setEnabled.mutate({ enabled: v }))}
+          disabled={remote || setEnabled.isPending}
+          onChange={(v) => setEnabled.mutate({ enabled: v })}
           label={t('settings.cfEnable')}
         />
       </div>
 
-      <div className="setting-row">
-        <div className="setting-row__text">
+      {settled && (
+        <button
+          className="btn btn--sm"
+          style={{ marginBlockStart: '0.7rem' }}
+          aria-expanded={showSetup}
+          aria-controls="cf-setup"
+          onClick={() => {
+            setEditing(!showSetup);
+            // Closing puts back what was typed and not saved.
+            setToken('');
+            setDomain(cf.domain);
+            setDomainEdited(false);
+          }}
+        >
+          {showSetup ? <X size={14} /> : remote ? <ChevronDown size={14} /> : <Pencil size={14} />}
+          {showSetup ? t('settings.cfEditClose') : remote ? t('settings.cfDetails') : t('settings.cfEdit')}
+        </button>
+      )}
+
+      {showSetup && (
+      <div id="cf-setup">
+      <div className="setting-row" style={{ flexWrap: 'wrap' }}>
+        <div className="setting-row__text" style={{ minWidth: '14rem' }}>
           <div className="setting-row__title">{t('settings.cfDomain')}</div>
-          <div className="setting-row__hint">{t('settings.cfDomainHint')}</div>
+          <div className="setting-row__hint">{remote ? t('settings.cfAtMasjid') : t('settings.cfDomainHint')}</div>
         </div>
         <input
           className="input glass-inset"
@@ -228,6 +246,7 @@ export function CloudflarePanel() {
             setDomain(e.target.value);
             setDomainEdited(true);
           }}
+          disabled={remote}
         />
       </div>
 
@@ -256,7 +275,7 @@ export function CloudflarePanel() {
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBlockStart: '0.6rem' }}>
         <button
           className="btn btn--primary"
-          disabled={save.isPending}
+          disabled={remote || save.isPending}
           onClick={() =>
             save.mutate({
               domain: domainEdited ? domain.trim() : undefined,
@@ -267,11 +286,44 @@ export function CloudflarePanel() {
           <Check size={15} /> {save.isPending ? t('settings.cfSaving') : t('settings.cfSave')}
         </button>
         {cf.hasToken && (
-          <button className="btn" disabled={clear.isPending} onClick={() => (remote ? setCutOff('clear') : clear.mutate())}>
+          <button className="btn" disabled={remote || clear.isPending} onClick={() => clear.mutate()}>
             <Trash2 size={15} /> {t('settings.cfClear')}
           </button>
         )}
+        {remote && <span className="setting-row__hint" style={{ alignSelf: 'center' }}>{t('settings.cfAtMasjid')}</span>}
       </div>
+
+      {/* Guided, step-by-step setup with the exact Cloudflare fields. */}
+      <details className="cf-guide" style={{ marginBlockStart: '0.9rem', borderBlockStart: '1px solid var(--color-border)', paddingBlockStart: '0.8rem' }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t('settings.cfGuideTitle')}</summary>
+        <ol style={{ margin: '0.6rem 0 0', paddingInlineStart: '1.2rem', display: 'flex', flexDirection: 'column', gap: '0.6rem', lineHeight: 1.55, color: 'var(--color-ink)' }}>
+          <li>
+            {t('settings.cfStep1')}{' '}
+            <a href="https://one.dash.cloudflare.com/" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-primary)', whiteSpace: 'nowrap' }}>
+              Cloudflare Zero Trust <ExternalLink size={12} style={{ verticalAlign: 'middle' }} />
+            </a>{' '}
+            {t('settings.cfStep1b')}
+          </li>
+          <li>{t('settings.cfStep2')}</li>
+          <li>
+            {t('settings.cfStep3')}
+            <ul style={{ margin: '0.35rem 0 0', paddingInlineStart: '1.1rem', color: 'var(--color-ink-muted)' }}>
+              <li>{t('settings.cfStep3Host')} <code>{routes.data?.host || domain || t('settings.cfHostnameUnset')}</code></li>
+              <li>{t('settings.cfStep3Service', { port: routes.data?.ingressPort ?? 80 })}</li>
+            </ul>
+          </li>
+          <li>{t('settings.cfStep4')}</li>
+        </ol>
+
+        <p
+          className="setting-row__hint"
+          style={{ marginBlockStart: '0.5rem', color: 'var(--color-gold, #F59E0B)', fontWeight: 600 }}
+        >
+          {t('settings.cfHttpWarn', { port: routes.data?.ingressPort ?? 80 })}
+        </p>
+      </details>
+      </div>
+      )}
 
       {/* Managing OpenMasjidOS itself from outside — a much bigger step than sharing
           an app, so it says what it means and refuses until two-step sign-in exists.
@@ -302,15 +354,15 @@ export function CloudflarePanel() {
             checked={cf.remoteAdmin}
             disabled={setRemoteAdmin.isPending || (!cf.remoteAdmin && cf.remoteAdminBlocked !== null)}
             onChange={(v) =>
-              v ? setRemoteAdminAsk(true) : remote ? setCutOff('remoteAdmin') : setRemoteAdmin.mutate({ enabled: false })
+              v ? setRemoteAdminAsk(true) : remote ? setCutOff(true) : setRemoteAdmin.mutate({ enabled: false })
             }
             label={t('settings.cfRemoteAdmin')}
           />
         </div>
         {cf.remoteAdminBlocked === 'no-two-factor' && (
-          <NavLink to="/settings/account" className="btn" style={{ marginBlockStart: '0.5rem' }}>
+          <button className="btn btn--primary" style={{ marginBlockStart: '0.5rem' }} onClick={() => setEnrolOpen(true)}>
             <ShieldCheck size={15} /> {t('settings.cfRemoteAdminSetUp2fa')}
-          </NavLink>
+          </button>
         )}
         {cf.remoteAdminActive && cf.domain && (
           <p className="setting-row__hint" style={{ marginBlockStart: '0.5rem' }}>
@@ -391,67 +443,41 @@ export function CloudflarePanel() {
         </div>
       )}
 
-      {/* Guided, step-by-step setup with the exact Cloudflare fields. */}
-      <details className="cf-guide" style={{ marginBlockStart: '0.9rem', borderBlockStart: '1px solid var(--color-border)', paddingBlockStart: '0.8rem' }}>
-        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t('settings.cfGuideTitle')}</summary>
-        <ol style={{ margin: '0.6rem 0 0', paddingInlineStart: '1.2rem', display: 'flex', flexDirection: 'column', gap: '0.6rem', lineHeight: 1.55, color: 'var(--color-ink)' }}>
-          <li>
-            {t('settings.cfStep1')}{' '}
-            <a href="https://one.dash.cloudflare.com/" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-primary)', whiteSpace: 'nowrap' }}>
-              Cloudflare Zero Trust <ExternalLink size={12} style={{ verticalAlign: 'middle' }} />
-            </a>{' '}
-            {t('settings.cfStep1b')}
-          </li>
-          <li>{t('settings.cfStep2')}</li>
-          <li>
-            {t('settings.cfStep3')}
-            <ul style={{ margin: '0.35rem 0 0', paddingInlineStart: '1.1rem', color: 'var(--color-ink-muted)' }}>
-              <li>{t('settings.cfStep3Host')} <code>{routes.data?.host || domain || t('settings.cfHostnameUnset')}</code></li>
-              <li>{t('settings.cfStep3Service', { port: routes.data?.ingressPort ?? 80 })}</li>
-            </ul>
-          </li>
-          <li>{t('settings.cfStep4')}</li>
-        </ol>
-
-        <p
-          className="setting-row__hint"
-          style={{ marginBlockStart: '0.5rem', color: 'var(--color-gold, #F59E0B)', fontWeight: 600 }}
-        >
-          {t('settings.cfHttpWarn', { port: routes.data?.ingressPort ?? 80 })}
-        </p>
-
-      </details>
       <TunnelRefusals port={routes.data?.ingressPort ?? 80} />
 
-      {/* From outside: turning remote access off, managing from outside off, or removing
-          the tunnel ends this window's connection, and only the masjid can undo it. */}
+      {/* From outside, turning managing from outside off ends this window's connection, and
+          only the masjid can undo it. */}
       <ConfirmDialog
-        open={cutOff !== null}
-        onClose={() => setCutOff(null)}
-        onConfirm={() =>
-          cutOff === 'tunnel'
-            ? setEnabled.mutate({ enabled: false })
-            : cutOff === 'remoteAdmin'
-              ? setRemoteAdmin.mutate({ enabled: false })
-              : clear.mutate()
-        }
-        title={
-          cutOff === 'tunnel'
-            ? t('settings.cfCutOffTunnelTitle')
-            : cutOff === 'remoteAdmin'
-              ? t('settings.cfCutOffAdminTitle')
-              : t('settings.cfCutOffClearTitle')
-        }
-        body={
-          cutOff === 'tunnel'
-            ? t('settings.cfCutOffTunnelBody')
-            : cutOff === 'remoteAdmin'
-              ? t('settings.cfCutOffAdminBody')
-              : t('settings.cfCutOffClearBody')
-        }
+        open={cutOff}
+        onClose={() => setCutOff(false)}
+        onConfirm={() => setRemoteAdmin.mutate({ enabled: false })}
+        title={t('settings.cfCutOffAdminTitle')}
+        body={t('settings.cfCutOffAdminBody')}
         cost={t('settings.cfCutOffCost')}
-        confirmLabel={cutOff === 'clear' ? t('settings.cfClear') : t('common.turnOff')}
-        pending={setEnabled.isPending || setRemoteAdmin.isPending || clear.isPending}
+        confirmLabel={t('common.turnOff')}
+        pending={setRemoteAdmin.isPending}
+      />
+
+      {/* Two-step sign-in, set up without leaving for Settings → Account. Once the backup codes
+          are kept, it goes on to the question the admin came for — still asked, never assumed. */}
+      <EnrolDialog
+        open={enrolOpen}
+        active={cf.twoFactor}
+        onClose={() => setEnrolOpen(false)}
+        onEnrolled={(c) => {
+          setEnrolOpen(false);
+          setCodes(c);
+          refresh();
+          utils.auth.twoFactor.status.invalidate();
+        }}
+      />
+      <BackupCodesDialog
+        codes={codes}
+        replacing={false}
+        onDone={() => {
+          setCodes(null);
+          if (cf.enabled && !cf.remoteAdmin) setRemoteAdminAsk(true);
+        }}
       />
 
       {/* Turning remote administration ON. A dialog rather than a toggle that just

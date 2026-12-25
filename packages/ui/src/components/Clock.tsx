@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * A small glass clock for the dashboard's top bar. Honors the user's 12/24-hour
+ * The small clock in the dashboard's top bar. Honors the user's 12/24-hour
  * and time-zone preferences (Settings → Customize). Display-only — never used
  * for prayer times (that's an app concern, CLAUDE.md §13).
  */
@@ -54,7 +54,7 @@ export function Clock() {
   }
 
   return (
-    <div className="clock-widget glass-raised" role="group" aria-label={t('common.clock')} onClick={onTap}>
+    <div className="clock-widget" role="group" aria-label={t('common.clock')} onClick={onTap}>
       <span className="clock-time">{time}</span>
       <span className="clock-date">{date}</span>
     </div>

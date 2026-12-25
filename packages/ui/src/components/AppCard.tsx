@@ -26,7 +26,7 @@ import {
 import { trpc } from '../lib/trpc';
 import { errorText } from '../lib/errors';
 import { usePrefs, prefsStore } from '../lib/prefs';
-import { openApp } from '../lib/apps';
+import { launchApp, openApp } from '../lib/apps';
 import { AppIcon } from './AppIcon';
 import { useToast } from './ToastProvider';
 import { Modal } from './Modal';
@@ -174,13 +174,7 @@ export const AppCard = memo(function AppCard({ app, webTerminal }: { app: Instal
 
   const tag = TAG[app.kind] ?? TAG.custom;
 
-  const launch = useCallback(() => {
-    if (app.running) {
-      if (!openApp(app)) navigate(`/apps/${encodeURIComponent(app.id)}`);
-    } else {
-      navigate(`/apps/${encodeURIComponent(app.id)}`);
-    }
-  }, [app, navigate]);
+  const launch = useCallback(() => launchApp(app, navigate), [app, navigate]);
 
 
   return (
