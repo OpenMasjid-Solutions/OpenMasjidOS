@@ -12,7 +12,9 @@ import { pipeline } from 'node:stream/promises';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { requestCsrfOk, requestUser } from './ws-auth';
 import { isAllowedOrigin } from '../util/origin';
-import { resolveFile, uploadPath, rawMime, FileError, NOFOLLOW_WRITE } from '../files/manager';
+import {
+  resolveFile, uploadPath, uploadTaken, placeUpload, fileTaken, rawMime, FileError, NOFOLLOW_WRITE,
+} from '../files/manager';
 import { log } from '../logger';
 
 function authed(req: FastifyRequest): boolean {
@@ -20,11 +22,12 @@ function authed(req: FastifyRequest): boolean {
 }
 
 /** 404 when it's missing, 403 for platform-owned state the explorer may not touch
- *  [OPENMASJIDOS-004], 400 for anything else malformed. */
+ *  [OPENMASJIDOS-004], 409 when the name is taken, 400 for anything else malformed. */
 function statusFor(err: unknown): number {
   if (!(err instanceof FileError)) return 400;
   if (err.code === 'NOT_FOUND') return 404;
   if (err.code === 'PROTECTED') return 403;
+  if (err.code === 'EXISTS') return 409;
   return 400;
 }
 
@@ -94,24 +97,27 @@ export function registerFiles(server: FastifyInstance): void {
     }
   });
 
-  // Upload a file into a directory (multipart).
+  // Upload a file into a directory (multipart). Replaces a file only with `overwrite=1`,
+  // which the dashboard sends once the admin has agreed; otherwise a taken name is a 409.
   server.post('/api/files/upload', async (req, reply) => {
     if (!isAllowedOrigin(req)) return reply.code(403).send({ error: 'Bad origin.' });
     if (!authed(req)) return reply.code(401).send({ error: 'Please sign in.' });
     if (!requestCsrfOk(req)) return reply.code(403).send({ error: 'This request came from an unexpected place.' });
-    const dir = (req.query as { path?: string }).path ?? '/';
+    const { path: dir = '/', overwrite } = req.query as { path?: string; overwrite?: string };
     let temp: string | null = null;
+    let file: Awaited<ReturnType<typeof req.file>>;
     try {
-      const file = await req.file();
+      file = await req.file();
       if (!file) return reply.code(400).send({ error: 'No file was uploaded.' });
       const dest = uploadPath(dir, file.filename);
+      if (overwrite !== '1' && uploadTaken(dest)) throw fileTaken();
       // Into a new file beside it, renamed over the old one only once whole: a failed or
       // cancelled upload left half a file, after O_TRUNC had already emptied the one it replaced.
-      // The rename replaces a symlink at `dest` itself, never what it points to.
+      // Replacing puts the new file in place of a symlink at `dest`, never what it points to.
       temp = path.join(path.dirname(dest), `.upload-${crypto.randomBytes(8).toString('hex')}.tmp`);
       await pipeline(file.file, fs.createWriteStream(temp, { flags: NOFOLLOW_WRITE }));
       if (file.file.truncated) return reply.code(413).send({ error: 'That file is too large.' });
-      fs.renameSync(temp, dest);
+      placeUpload(temp, dest, overwrite === '1');
       temp = null;
       return { ok: true };
     } catch (err) {
@@ -119,6 +125,8 @@ export function registerFiles(server: FastifyInstance): void {
       log.warn('A file upload failed.', err);
       return reply.code(500).send({ error: uploadFailure(err) });
     } finally {
+      // Whatever a refusal left unread, or the browser goes on waiting to send it.
+      file?.file.resume();
       try {
         if (temp) fs.rmSync(temp, { force: true });
       } catch {

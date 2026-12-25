@@ -22,10 +22,11 @@ import {
 } from 'lucide-react';
 import { trpc } from '../lib/trpc';
 import { errorText } from '../lib/errors';
-import { filesDownloadUrl, uploadFile, joinPath, fileKind, TooBigFromOutside } from '../lib/files';
+import { filesDownloadUrl, uploadFile, joinPath, fileKind, FileTaken, TooBigFromOutside } from '../lib/files';
 import { formatBytes } from '../lib/format';
 import { Page } from '../components/Page';
 import { Modal } from '../components/Modal';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { FileViewer } from '../components/FileViewer';
 import { useWindows } from '../components/Windows';
 import { useToast } from '../components/ToastProvider';
@@ -43,6 +44,8 @@ export function Files() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  /** An upload waiting to hear whether it may replace the file already there. */
+  const [replacing, setReplacing] = useState<{ name: string; answer: (yes: boolean) => void } | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -65,9 +68,28 @@ export function Files() {
   async function onUpload(files: FileList | null) {
     if (!files || files.length === 0) return;
     setBusy(true);
+    const mayReplace = async (name: string) => {
+      const yes = await new Promise<boolean>((answer) => setReplacing({ name, answer }));
+      setReplacing(null);
+      return yes;
+    };
     try {
-      for (const f of Array.from(files)) await uploadFile(path, f);
-      refresh();
+      // Asked before anything is sent, from a fresh listing: a large file refused at the end
+      // would have to be sent twice. The server refuses a taken name whatever this finds.
+      const { entries } = await utils.files.list.fetch({ path }, { staleTime: 0 });
+      const taken = new Set(entries.filter((e) => !e.isDir).map((e) => e.name));
+      for (const f of Array.from(files)) {
+        const replace = taken.has(f.name);
+        if (replace && !(await mayReplace(f.name))) continue;
+        try {
+          await uploadFile(path, f, replace);
+        } catch (e) {
+          // It appeared there in the meantime.
+          if (!(e instanceof FileTaken)) throw e;
+          if (await mayReplace(f.name)) await uploadFile(path, f, true);
+        }
+        refresh();
+      }
     } catch (e) {
       toast(e instanceof TooBigFromOutside ? t('files.tooBigRemote') : errorText(e, t('files.uploadError')), 'error');
     } finally {
@@ -269,6 +291,17 @@ export function Files() {
           </button>
         </div>
       </Modal>
+
+      <ConfirmDialog
+        open={replacing !== null}
+        onClose={() => replacing?.answer(false)}
+        onConfirm={() => replacing?.answer(true)}
+        title={t('files.replaceTitle', { name: replacing?.name ?? '' })}
+        body={t('files.replaceBody')}
+        cost={t('files.replaceCost')}
+        confirmLabel={t('files.replaceConfirm')}
+        cancelLabel={t('files.replaceKeep')}
+      />
 
       <Modal open={!!confirmDelete} onClose={() => setConfirmDelete(null)} title={t('files.delete')}>
         <p>{t('files.deleteConfirm', { name: confirmDelete ?? '' })}</p>

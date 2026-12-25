@@ -9,8 +9,9 @@
  * Secrets (secret key + webhook signing secret) live ONLY in stripe.json under the
  * config dir (chmod 600) — never in settings.json and never in the admin-facing
  * API (which returns a sanitized view: label + publishable key + "is set" flags).
- * The full keys leave the platform only over the secret-gated Fabric endpoint to
- * an installed app that holds the capability.
+ * The full keys leave the platform only over the secret-gated Fabric endpoint, to an
+ * installed app that holds the capability AND that the admin gave this account to
+ * (AppMeta.stripeAccounts).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -77,10 +78,20 @@ export function listAccountsInternal(): StripeAccount[] {
   return cache.accounts;
 }
 
-/** Full account incl. secrets — ONLY for the Fabric endpoint to hand an authed app. */
+/**
+ * Full account incl. secrets — ONLY for the Fabric endpoint, which must still check that
+ * the asking app was given it.
+ *
+ * The id decides; a label is only tried when no id matches, and only when exactly one
+ * account carries it. An id never changes and a label does, so taking whichever came first
+ * sent payments to an account that had merely been RENAMED to another one's id.
+ */
 export function getAccountFull(idOrLabel: string): StripeAccount | null {
   const k = idOrLabel.trim().toLowerCase();
-  return cache.accounts.find((a) => a.id === k || a.label.toLowerCase() === k) ?? null;
+  const byId = cache.accounts.find((a) => a.id === k);
+  if (byId) return byId;
+  const byLabel = cache.accounts.filter((a) => a.label.trim().toLowerCase() === k);
+  return byLabel.length === 1 ? byLabel[0]! : null;
 }
 
 export interface UpsertInput {

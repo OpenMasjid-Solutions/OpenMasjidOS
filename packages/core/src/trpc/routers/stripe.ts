@@ -3,13 +3,14 @@
 /**
  * Stripe account vault (Settings → Payments). Admin-only CRUD over named Stripe
  * accounts. `list` returns a sanitized view (no secret/webhook values); the full
- * keys are only ever handed to an installed app over the secret-gated Fabric
- * endpoint (api/fabric.ts → GET /api/fabric/stripe).
+ * keys are only ever handed to an installed app the admin gave that account to, over the
+ * secret-gated Fabric endpoint (api/fabric.ts → GET /api/fabric/stripe).
  */
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { router, protectedProcedure } from '../trpc';
 import { listAccountsPublic, listAccountsInternal, upsertAccount, removeAccount } from '../../store/stripe';
+import { listStripeApps, setStripeApps } from '../../apps/manager';
 
 // Cache the online/offline result briefly so opening Settings doesn't hammer
 // Stripe (or block on the network) on every render.
@@ -35,6 +36,9 @@ async function pingStripe(secretKey: string): Promise<boolean> {
 
 export const stripeRouter = router({
   list: protectedProcedure.query(() => listAccountsPublic()),
+
+  /** The apps that take card payments, each with the accounts it may use. */
+  apps: protectedProcedure.query(() => listStripeApps()),
 
   /** Per-account online/offline (green/red dot): is the secret key valid and is
    *  Stripe reachable? Cached ~60s. */
@@ -65,11 +69,15 @@ export const stripeRouter = router({
         // Webhook secret: omitted = keep existing; '' = clear it (it is optional).
         secretKey: z.string().trim().max(255).optional(),
         webhookSecret: z.string().trim().max(255).optional(),
+        // The apps that may use it. Omitted = unchanged; a new account starts with none.
+        apps: z.array(z.string().max(80)).max(200).optional(),
       }),
     )
     .mutation(({ input }) => {
       try {
+        const isNew = !listAccountsPublic().some((a) => a.id === input.id);
         const saved = upsertAccount(input);
+        if (isNew || input.apps) setStripeApps(saved.id, input.apps ?? []);
         // The dot must show the new key's answer now, not the old key's for up to a minute.
         statusCache.delete(saved.id);
         return saved;
@@ -82,6 +90,7 @@ export const stripeRouter = router({
     .input(z.object({ id: z.string().min(1) }))
     .mutation(({ input }) => {
       removeAccount(input.id);
+      setStripeApps(input.id, []);
       statusCache.delete(input.id);
       return { ok: true };
     }),

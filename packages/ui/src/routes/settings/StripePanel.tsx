@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Trash2, ExternalLink, CreditCard, Pencil } from 'lucide-react';
 import { trpc } from '../../lib/trpc';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { CheckboxField } from '../../components/CheckboxField';
 import { useWindows } from '../../components/Windows';
 import { useToast } from '../../components/ToastProvider';
 import { errorText } from '../../lib/errors';
@@ -18,8 +19,8 @@ interface StripeAccountPublic {
   hasWebhook: boolean;
 }
 
-/** Stripe account vault. The admin stores named accounts here once; apps with the
- *  Fabric `stripe` capability fetch them at runtime — no re-entering keys per app. */
+/** Stripe account vault. The admin stores named accounts here once and says which apps may
+ *  use each; those apps fetch the keys at runtime — no re-entering keys per app. */
 export function StripePanel() {
   const { t } = useTranslation();
   const { toast } = useToast();
@@ -28,7 +29,11 @@ export function StripePanel() {
   // Per-account online/offline (green/red dot). Re-checks ~every 60s.
   const stripeStatus = trpc.stripe.status.useQuery(undefined, { refetchInterval: 60_000 });
   const onlineById = new Map((stripeStatus.data ?? []).map((s) => [s.id, s.online]));
-  const refresh = () => utils.stripe.list.invalidate();
+  const apps = trpc.stripe.apps.useQuery();
+  const refresh = () => {
+    utils.stripe.list.invalidate();
+    utils.stripe.apps.invalidate();
+  };
   const windows = useWindows();
   /** The account pending removal, or null. Drives the confirmation dialog. */
   const [confirmRemove, setConfirmRemove] = useState<StripeAccountPublic | null>(null);
@@ -43,6 +48,7 @@ export function StripePanel() {
       node: (
         <StripeAccountForm
           account={account}
+          isFirst={list.length === 0}
           onClose={() => windows.close(id)}
           onSaved={() => { windows.close(id); refresh(); }}
         />
@@ -56,6 +62,10 @@ export function StripePanel() {
   });
 
   const list = accounts.data ?? [];
+  const usedBy = (id: string) => {
+    const names = (apps.data ?? []).filter((x) => x.accounts.includes(id)).map((x) => x.name);
+    return names.length > 0 ? t('settings.stripeUsedBy', { apps: names.join(', ') }) : t('settings.stripeUsedByNone');
+  };
   return (
     <section className="glass-raised panel">
       <h2 className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
@@ -90,6 +100,9 @@ export function StripePanel() {
               {a.publishableKey || '—'} · {a.hasSecret ? t('settings.stripeSecretSet') : t('settings.stripeSecretMissing')}
               {a.hasWebhook ? ` · ${t('settings.stripeWebhookSet')}` : ''}
             </div>
+            {(apps.data?.length ?? 0) > 0 && (
+              <div className="setting-row__hint">{usedBy(a.id)}</div>
+            )}
           </div>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
             <button className="btn btn--sm" onClick={() => openForm(a)}><Pencil size={14} /> {t('settings.stripeEdit')}</button>
@@ -126,7 +139,13 @@ export function StripePanel() {
   );
 }
 
-function StripeAccountForm({ account, onClose, onSaved }: { account: StripeAccountPublic | null; onClose: () => void; onSaved: () => void }) {
+function StripeAccountForm({ account, isFirst, onClose, onSaved }: {
+  account: StripeAccountPublic | null;
+  /** No account exists yet, so every payments app is waiting for this one. */
+  isFirst: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const { t } = useTranslation();
   const isEdit = account !== null;
   const [label, setLabel] = useState(account?.label ?? '');
@@ -134,6 +153,11 @@ function StripeAccountForm({ account, onClose, onSaved }: { account: StripeAccou
   const [secretKey, setSecretKey] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
   const [error, setError] = useState('');
+  const apps = trpc.stripe.apps.useQuery();
+  /** The admin's own ticks; null until they touch one. */
+  const [ticked, setTicked] = useState<string[] | null>(null);
+  const mayUse =
+    ticked ?? (apps.data ?? []).filter((x) => (account ? x.accounts.includes(account.id) : isFirst)).map((x) => x.id);
 
   const save = trpc.stripe.save.useMutation({
     onSuccess: onSaved,
@@ -148,6 +172,7 @@ function StripeAccountForm({ account, onClose, onSaved }: { account: StripeAccou
       publishableKey: publishableKey.trim(),
       secretKey: secretKey.trim() || undefined,
       webhookSecret: webhookSecret.trim() || undefined,
+      apps: apps.data ? mayUse : undefined,
     });
   }
 
@@ -202,10 +227,25 @@ function StripeAccountForm({ account, onClose, onSaved }: { account: StripeAccou
           </>
         )}
       </Field>
+      {(apps.data?.length ?? 0) > 0 && (
+        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="label">{t('settings.stripeApps')}</legend>
+          {apps.data!.map((x) => (
+            <CheckboxField
+              key={x.id}
+              checked={mayUse.includes(x.id)}
+              onChange={(on) => setTicked(on ? [...mayUse, x.id] : mayUse.filter((id) => id !== x.id))}
+            >
+              {x.name}
+            </CheckboxField>
+          ))}
+          <div className="setting-row__hint">{t('settings.stripeAppsHint')}</div>
+        </fieldset>
+      )}
       {error && <p className="form-error">{error}</p>}
       <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', marginBlockStart: '1rem' }}>
         <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-        <button className="btn btn--primary" disabled={save.isPending || !label.trim()} onClick={submit}>
+        <button className="btn btn--primary" disabled={save.isPending || apps.isLoading || !label.trim()} onClick={submit}>
           {save.isPending ? t('settings.stripeSaving') : t('settings.stripeSave')}
         </button>
       </div>

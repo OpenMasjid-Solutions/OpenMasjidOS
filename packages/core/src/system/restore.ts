@@ -17,7 +17,7 @@ import { CONFIG_DIR, DATA_DIR } from '../config';
 import { recreateCore } from '../docker/update';
 import { streamSpawn } from '../docker/compose';
 import { STILL_WORKING, withHeartbeat } from '../util/heartbeat';
-import { reupAllApps, reviewEveryApp, stopAllApps, invalidateFabricIndex, listMetaSummaries } from '../apps/manager';
+import { adoptStripeAccounts, reupAllApps, reviewEveryApp, stopAllApps, invalidateFabricIndex, listMetaSummaries } from '../apps/manager';
 import { reloadSettings } from '../settings/store';
 import { reloadEmailConfig } from '../store/email';
 import { reloadStripeConfig } from '../store/stripe';
@@ -637,6 +637,8 @@ async function restoreOnce(onLine: (s: string) => void, opts: RestoreOptions): P
       reloadCommandConfig();
       reloadAlertChannels();
     }
+    // A backup from before accounts were given to apps one by one is settled as an upgrade is.
+    if (moved > 0) adoptStripeAccounts();
 
     // Every restored app's compose is checked NOW, not after its data is back. The verdict
     // in a restored meta.json is the backup's, and until this ran, whatever started an app

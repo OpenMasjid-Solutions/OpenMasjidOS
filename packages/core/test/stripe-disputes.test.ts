@@ -183,7 +183,7 @@ test('first run absorbs settled history silently but still reports anything open
   const r = selectNewDisputes(fetched, undefined);
   assert.equal(r.firstRun, true);
   assert.deepEqual(r.toAlert.map((x) => x.id), ['dp_open'], 'only the one awaiting a reply alerts');
-  assert.deepEqual(r.seen.sort(), ['dp_closed', 'dp_lost', 'dp_open', 'dp_won'], 'all are recorded');
+  assert.deepEqual(r.seen.sort(), ['dp_closed', 'dp_lost', 'dp_won'], 'history is recorded; the open one only once it is delivered');
 });
 
 test('after the first run, every new dispute alerts regardless of status', () => {
@@ -199,7 +199,8 @@ test('a dispute is never alerted twice', () => {
   const fetched = [d('dp_1')];
   const first = selectNewDisputes(fetched, state);
   assert.deepEqual(first.toAlert.map((x) => x.id), ['dp_1']);
-  state = { seen: first.seen, initialised: true };
+  // The monitor adds an id once its alert has gone out.
+  state = { seen: ['dp_1', ...first.seen], initialised: true };
   for (let i = 0; i < 5; i++) {
     const again = selectNewDisputes(fetched, state);
     assert.deepEqual(again.toAlert, [], `poll ${i + 2} must be silent`);
@@ -209,8 +210,9 @@ test('a dispute is never alerted twice', () => {
 
 test('the seen list is bounded and keeps the newest ids', () => {
   // Stripe returns newest first, so the newest must survive the cap.
-  const many = Array.from({ length: 600 }, (_, i) => d(`dp_${i}`));
-  const r = selectNewDisputes(many, { seen: ['dp_ancient'], initialised: true });
+  const many = Array.from({ length: 600 }, (_, i) => d(`dp_${i}`, 'lost'));
+  // Settled ones on a first run: remembered without an alert.
+  const r = selectNewDisputes(many, { seen: ['dp_ancient'], initialised: false });
   assert.ok(r.seen.length <= 500, `capped, got ${r.seen.length}`);
   assert.ok(r.seen.includes('dp_0'), 'the newest id is kept');
   assert.equal(r.seen.includes('dp_ancient'), false, 'the oldest is dropped first');

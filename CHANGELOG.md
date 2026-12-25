@@ -30,9 +30,28 @@ sysadmin. One `## <version>` heading per release, then short bullets.
     restore holds it until someone agrees on the dashboard, and it is no longer restarted
     automatically when the machine's address changes.
   - OpenMasjidAPPS `scripts/validate-compose.mjs` must carry the same rules.
+- **The same check now also flags `container_name`, and labels that could pose as another app**: a
+  variable in a label's name, or a `com.docker.compose.*` / `com.openmasjid.*` label, on services
+  and on volumes, networks, secrets and configs. All official apps still pass. Many community apps
+  set `container_name`, so more of those will ask for the "I understand the risk" tick.
+- **A payments app can only read the Stripe accounts you gave it.** Any app that takes card payments
+  could read every account's secret key. You now choose the accounts when you install the app, or
+  under each account in Settings → Payments, and it cannot see or fetch any other. The apps need no
+  change.
+  - Apps already installed keep the accounts that exist when this update arrives, so donations go on
+    working; an account you add later is only for the apps you tick. **With more than one account,
+    open Settings → Payments once and untick the apps that should not use each one.**
 
 ### Fixes
 
+- **A chargeback warning is no longer lost if it cannot be sent.** The dispute was marked as dealt
+  with before the alert went out, so mail or a webhook that was down at that moment lost it for good.
+  It is marked only once the alert has gone out, and tried again at the next check until then.
+- **Renaming a Stripe account can no longer send payments to the wrong one.** An account was found by
+  its id or its name, whichever came first. The id always wins now, and a name two accounts share
+  matches neither.
+- **Uploading a file no longer silently replaces one with the same name.** Files asks first, for each
+  file, and the server refuses without that answer.
 - **An app whose update will not start is running again afterwards.** Docker removes the old
   container before it starts the new one, and only the old FILES were put back, so the app stayed
   down while the window said "Nothing was changed" and the offline alert was held back. The previous
@@ -49,6 +68,13 @@ sysadmin. One `## <version>` heading per release, then short bullets.
   phone to be linked again.
 - A signed-out browser tab still asking for live stats is logged at debug, not as an error.
 - Fastify's `maxParamLength` moved to `routerOptions`, ending the FSTDEP022 warning at every start.
+
+### Docs
+
+- The README, `docs/REMOTE_ADMIN.md` and `docs/SECURITY.md` said the tunnel never carries the
+  dashboard, that managing from outside was only on Development, and that it had an address of its
+  own. Since 0.51.2 it is on Stable too, off until an admin switches it on with two-step sign-in, at
+  the apps' own address.
 
 ### CI
 

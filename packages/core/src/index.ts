@@ -21,7 +21,7 @@ import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from '@trpc/server/a
 import { HOST, PORT, TLS_PORT, UI_DIR, CONFIG_DIR, APPS_DIR } from './config';
 import { VERSION } from './version';
 import { ensureCert, loadCert, setLiveServer } from './system/tls';
-import { restoreAppProxies } from './apps/manager';
+import { adoptStripeAccounts, restoreAppProxies } from './apps/manager';
 import { log } from './logger';
 import { ensureDir } from './util/json-store';
 import { appRouter, type AppRouter } from './trpc/router';
@@ -89,6 +89,8 @@ async function main() {
   // staging copy of a backup cut off by a restart (system/backup.ts): every app's data, unencrypted.
   removeRestoreLeftovers();
   removeBackupLeftovers();
+  // Before anything can ask for a key: apps installed before accounts were given to apps.
+  adoptStripeAccounts();
   // Config holds every platform secret (admin password hash, Stripe keys, the
   // Cloudflare tunnel token, the notification webhook). Lock the directory to
   // root-only, so even if an individual secret file is briefly created with the

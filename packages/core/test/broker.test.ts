@@ -27,6 +27,7 @@ function fab(p: Partial<FabricApp> & { id: string }): FabricApp {
     sso: false,
     notify: false,
     stripe: false,
+    stripeAccounts: [],
     domain: false,
     email: false,
     whatsapp: false,

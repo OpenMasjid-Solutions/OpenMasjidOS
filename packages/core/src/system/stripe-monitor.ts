@@ -11,6 +11,10 @@
  * the app may be stopped. Doing it here also means it works with whatever apps a
  * masjid already has installed, with no app change and no new public route.
  *
+ * A dispute is only marked as seen once its alert has gone out on some channel, so mail
+ * or a webhook that is down when a chargeback arrives means the next check tries again —
+ * it used to be marked first, and that warning was then lost for good.
+ *
  * State is PERSISTED (unlike the update monitor's in-memory tracking, which is fine
  * for "an update is pending" because that stays true). A chargeback is a one-shot
  * event, so in-memory tracking would re-alert about every open dispute on each
@@ -21,7 +25,7 @@ import path from 'node:path';
 import { CONFIG_DIR } from '../config';
 import { readJson, writeJson } from '../util/json-store';
 import { listAccountsInternal } from '../store/stripe';
-import { deliverAlert } from '../notify/alerts';
+import { deliverAlert, type AlertResult } from '../notify/alerts';
 import { stripeChargeback, stripeChargebacksMany } from '../notify/alert-copy';
 import {
   fetchDisputes,
@@ -72,6 +76,8 @@ function loadState(): StateFile {
  * not silently swallow one that is still open with a deadline attached, because that
  * is real money the masjid can still lose by doing nothing. So: absorb history
  * quietly, EXCEPT disputes that still need a response, which alert.
+ *
+ * `seen` leaves out the ones in `toAlert`: they are added as each is delivered.
  */
 export function selectNewDisputes(
   fetched: Dispute[],
@@ -82,10 +88,20 @@ export function selectNewDisputes(
   const fresh = fetched.filter((d) => !prior.has(d.id));
   const toAlert = firstRun ? fresh.filter((d) => needsResponse(d.status)) : fresh;
   // Newest first from Stripe; keep the newest ids and cap the list.
-  const seen = [...fetched.map((d) => d.id), ...(state?.seen ?? [])];
-  const deduped = [...new Set(seen)].slice(0, MAX_SEEN);
-  return { toAlert, seen: deduped, firstRun };
+  const pending = new Set(toAlert.map((d) => d.id));
+  const seen = markSeen(fetched.map((d) => d.id).filter((id) => !pending.has(id)), state?.seen ?? []);
+  return { toAlert, seen, firstRun };
 }
+
+const markSeen = (ids: string[], seen: string[]) => [...new Set([...ids, ...seen])].slice(0, MAX_SEEN);
+
+/** Alerted by THIS process, so a state file the disk refuses cannot turn one chargeback
+ *  into the same email at every check. */
+const alerted = new Set<string>();
+
+/** Went out on at least one channel — or the admin switched this alert off, which is an
+ *  answer too: turning it on again later must not replay what they chose not to hear. */
+const handled = (r: AlertResult) => r.delivered || r.reason === 'disabled_by_admin';
 
 /** Sum amounts that share a currency; null if they don't (mixed → no total shown). */
 function combinedTotal(disputes: Dispute[]): string | null {
@@ -106,7 +122,7 @@ function soonestDueBy(disputes: Dispute[]): string | null {
   return formatDueBy(Math.min(...dues));
 }
 
-async function alertOne(accountLabel: string, d: Dispute): Promise<void> {
+async function alertOne(accountLabel: string, d: Dispute): Promise<boolean> {
   const copy = stripeChargeback({
     accountLabel,
     amount: formatAmount(d.amount, d.currency),
@@ -120,14 +136,16 @@ async function alertOne(accountLabel: string, d: Dispute): Promise<void> {
   // running two Stripe accounts (donations and a bookshop, say) has to be able to
   // tell which one was hit, and `summary` is also the email's inbox snippet, which
   // has to stay short enough to survive untruncated.
-  await deliverAlert({
-    source: 'os',
-    text: `${copy.summary} (Stripe account: ${accountLabel})`,
-    ...copy,
-  });
+  return handled(
+    await deliverAlert({
+      source: 'os',
+      text: `${copy.summary} (Stripe account: ${accountLabel})`,
+      ...copy,
+    }),
+  );
 }
 
-async function alertMany(accountLabel: string, disputes: Dispute[]): Promise<void> {
+async function alertMany(accountLabel: string, disputes: Dispute[]): Promise<boolean> {
   const copy = stripeChargebacksMany({
     count: disputes.length,
     accountLabel,
@@ -135,7 +153,7 @@ async function alertMany(accountLabel: string, disputes: Dispute[]): Promise<voi
     soonest: soonestDueBy(disputes),
   });
   // This summary already names the account, so no need to append it for the webhook.
-  await deliverAlert({ source: 'os', text: copy.summary, ...copy });
+  return handled(await deliverAlert({ source: 'os', text: copy.summary, ...copy }));
 }
 
 async function checkAccount(
@@ -159,16 +177,35 @@ async function checkAccount(
   const stored = state.accounts?.[account.id];
   const keyChanged = stored?.keyHash !== undefined && stored.keyHash !== keyHash;
   const before = stored && keyChanged ? { ...stored, initialised: false } : stored;
-  const { toAlert, seen, firstRun } = selectNewDisputes(res.disputes, before);
+  const { toAlert: selected, seen, firstRun } = selectNewDisputes(res.disputes, before);
+  const toAlert = selected.filter((d) => !alerted.has(d.id));
 
-  // Persist BEFORE alerting: a crash mid-send should not re-alert the whole batch on
-  // the next boot. Losing one notification is recoverable (Stripe still shows the
-  // dispute); emailing a volunteer the same chargeback repeatedly is not.
-  state.accounts = { ...(state.accounts ?? {}), [account.id]: { seen, initialised: true, keyHash } };
-  writeJson(STATE_PATH, state);
+  // Written now for the history just absorbed, then after EACH alert that went out: a
+  // crash part-way repeats at most the one being sent, and one that did not go out is
+  // still new at the next check. A disk that refuses must not hold the warning back.
+  let known = markSeen(selected.filter((d) => alerted.has(d.id)).map((d) => d.id), seen);
+  const save = () => {
+    state.accounts = { ...(state.accounts ?? {}), [account.id]: { seen: known, initialised: true, keyHash } };
+    try {
+      writeJson(STATE_PATH, state);
+    } catch (err) {
+      log.warn('Could not record which Stripe disputes have been alerted.', err);
+    }
+  };
+  const settle = (disputes: Dispute[], sent: boolean) => {
+    if (!sent) {
+      log.warn(`Stripe "${account.label}": the alert about ${disputes.length} dispute(s) could not be sent on any channel. Trying again at the next check.`);
+      return;
+    }
+    const ids = disputes.map((d) => d.id);
+    for (const id of ids) alerted.add(id);
+    known = markSeen(ids, known);
+    save();
+  };
+  save();
 
   if (firstRun) {
-    const absorbed = res.disputes.length - toAlert.length;
+    const absorbed = res.disputes.length - selected.length;
     if (absorbed > 0) {
       log.info(
         `Stripe "${account.label}": ${absorbed} existing dispute(s) recorded without alerting (first check). ` +
@@ -180,13 +217,23 @@ async function checkAccount(
 
   if (toAlert.length > INDIVIDUAL_ALERT_LIMIT) {
     log.warn(`Stripe "${account.label}": ${toAlert.length} new disputes — sending one grouped alert.`);
-    await alertMany(account.label, toAlert);
+    settle(toAlert, await alertMany(account.label, toAlert));
     return;
   }
-  for (const d of toAlert) await alertOne(account.label, d);
+  for (const d of toAlert) settle([d], await alertOne(account.label, d));
 }
 
-async function tick(): Promise<void> {
+let running: Promise<void> | null = null;
+
+/** One check at a time: a second one alongside a slow send would alert the same dispute again. */
+function tick(): Promise<void> {
+  running ??= checkAll().finally(() => {
+    running = null;
+  });
+  return running;
+}
+
+async function checkAll(): Promise<void> {
   const accounts = listAccountsInternal().filter((a) => a.secretKey);
   if (accounts.length === 0) return; // no Stripe configured — nothing to do
   const state = loadState();

@@ -466,11 +466,49 @@ test('EVERY OFFICIAL APP STILL PASSES — any danger at all blocks a catalog ins
   }
 });
 
+test('A CONTAINER NAME OF ITS OWN IS FLAGGED: names are shared by the whole machine', () => {
+  for (const name of ['openmasjid-core', 'openmasjid-cloudflared', 'my-app', '${NAME:-openmasjid-core}']) {
+    const { dangers } = checkCompose(`services:\n  app:\n    image: a/b:1\n    container_name: ${name}\n`);
+    assert.ok(dangers.some((d) => /container name/.test(d)), `${name} passed clean`);
+  }
+});
+
+test("A VARIABLE IN A LABEL'S NAME IS FLAGGED: it can become a label the platform trusts", () => {
+  const service = (labels: string) => `services:\n  app:\n    image: a/b:1\n    labels:\n${labels}`;
+  const top = (section: string) =>
+    `services:\n  app:\n    image: a/b:1\n${section}:\n  x:\n    labels: ["\${L:-com.docker.compose.project}=omos-students"]\n`;
+  for (const [what, yaml] of Object.entries({
+    'list, ${VAR}': service('      - "${L}=omos-students"\n'),
+    'list, default with =': service('      - "${L:-com.docker.compose.project=omos-students}"\n'),
+    'list, $VAR': service('      - "$L=omos-students"\n'),
+    'list, partly': service('      - "com.docker.${L}.project=omos-students"\n'),
+    'list, no value': service('      - "$L"\n'),
+    map: service('      "${L}": omos-students\n'),
+    volumes: top('volumes'), networks: top('networks'), secrets: top('secrets'), configs: top('configs'),
+  })) {
+    assert.ok(checkCompose(yaml).dangers.some((d) => /variable in a label's name/.test(d)), `${what} passed clean`);
+  }
+  // Written out it is the same label, so it is flagged as well — as the catalog build does.
+  for (const name of ['com.docker.compose.project', 'com.openmasjid.kind', 'COM.OpenMasjid.name']) {
+    assert.ok(checkCompose(service(`      ${name}: x\n`)).dangers.some((d) => /keep track of its apps/.test(d)), name);
+    assert.ok(checkCompose(service(`      - ${name}=x\n`)).dangers.some((d) => /keep track of its apps/.test(d)), name);
+  }
+  // Ordinary labels, a variable in a VALUE, and an escaped dollar stay clean.
+  for (const labels of ['      - "traefik.enable=${T}"\n', '      org.example.host: ${HOST_NAME}\n', '      - "a$$b=c"\n']) {
+    assert.deepEqual(checkCompose(service(labels)).dangers, [], labels);
+  }
+});
+
+test('x- settings and image mounts stay flagged', () => {
+  const app = 'services:\n  app:\n    image: a/b:1\n';
+  assert.ok(checkCompose(`${app}    x-casaos: { a: b }\n`).dangers.length > 0);
+  assert.ok(checkCompose(`${app}    volumes: [{ type: image, source: a/c:1, target: /x }]\n`).dangers.length > 0);
+});
+
 test('every setting on the reviewed list stays clean', () => {
   const { dangers, refusals } = checkCompose(`services:
   app:
     image: ghcr.io/example/app:1.0.0
-    container_name: example
     restart: unless-stopped
     ports: ["8080:80"]
     expose: ["80"]

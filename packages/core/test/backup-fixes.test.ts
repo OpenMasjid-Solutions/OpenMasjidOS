@@ -34,6 +34,7 @@ const { runUpdate, recreateCore } = req('../src/docker/update') as typeof import
 const { networkInfo } = req('../src/system/system') as typeof import('../src/system/system');
 const { registerRestore } = req('../src/api/restore') as typeof import('../src/api/restore');
 const { registerFiles } = req('../src/api/files') as typeof import('../src/api/files');
+const files = req('../src/files/manager') as typeof import('../src/files/manager');
 
 const CONFIG = path.join(DATA, 'config');
 fs.mkdirSync(CONFIG, { recursive: true });
@@ -523,16 +524,16 @@ test('AN UPLOAD THAT DOES NOT FINISH LEAVES THE FILE IT WOULD HAVE REPLACED AS I
   fs.mkdirSync(path.join(DATA, 'Bulletins'), { recursive: true });
   const upload = (filename: string, body: string) => {
     const form = multipart(filename, body);
-    return app.inject({ method: 'POST', url: '/api/files/upload?path=/', headers: { ...signedIn(), ...form.headers }, payload: form.payload });
+    return app.inject({ method: 'POST', url: '/api/files/upload?path=/&overwrite=1', headers: { ...signedIn(), ...form.headers }, payload: form.payload });
   };
   try {
     // Over the size limit: refused — and the file it would have replaced was already emptied.
     let res = await upload('notes.txt', 'x'.repeat(200));
     assert.equal(res.statusCode, 413, res.body);
     assert.equal(fs.readFileSync(notes, 'utf8'), 'khutbah notes', 'a refused upload destroyed the file it would have replaced');
-    // A failure that is not the explorer's own is said in plain words: no raw error, no path.
+    // A folder is never replaced, agreed or not, and the answer has no raw error and no path.
     res = await upload('Bulletins', 'x');
-    assert.equal(res.statusCode, 500, res.body);
+    assert.equal(res.statusCode, 400, res.body);
     assert.equal((JSON.parse(res.body) as { error: string }).error, 'There is already a folder with that name here.');
     assert.deepEqual(fs.readdirSync(DATA).filter((n) => n.startsWith('.upload-')), [], 'a half-written upload was left behind');
     // And one that finishes replaces it.
@@ -542,6 +543,92 @@ test('AN UPLOAD THAT DOES NOT FINISH LEAVES THE FILE IT WOULD HAVE REPLACED AS I
   } finally {
     await app.close();
   }
+});
+
+test('AN UPLOAD NEVER REPLACES A FILE UNLESS THE ADMIN AGREED TO IT', async () => {
+  // A file with the same name was replaced without a word: last year's accounts, gone.
+  const app = await filesServer();
+  const accounts = path.join(DATA, 'accounts.xlsx');
+  fs.writeFileSync(accounts, 'last year');
+  const upload = (query: string) => {
+    const form = multipart('accounts.xlsx', 'this year');
+    return app.inject({ method: 'POST', url: `/api/files/upload?path=/${query}`, headers: { ...signedIn(), ...form.headers }, payload: form.payload });
+  };
+  try {
+    for (const query of ['', '&overwrite=', '&overwrite=0', '&overwrite=true', '&overwrite=1&overwrite=1']) {
+      const res = await upload(query);
+      assert.equal(res.statusCode, 409, `${query}: ${res.body}`);
+      assert.equal((JSON.parse(res.body) as { error: string }).error, 'A file with that name is already here.');
+      assert.equal(fs.readFileSync(accounts, 'utf8'), 'last year', `${query} replaced it`);
+    }
+    const agreed = await upload('&overwrite=1');
+    assert.equal(agreed.statusCode, 200, agreed.body);
+    assert.equal(fs.readFileSync(accounts, 'utf8'), 'this year');
+    // A free name needs no question.
+    fs.rmSync(accounts);
+    assert.equal((await upload('')).statusCode, 200);
+    assert.equal(fs.readFileSync(accounts, 'utf8'), 'this year');
+    assert.deepEqual(fs.readdirSync(DATA).filter((n) => n.startsWith('.upload-')), [], 'a temporary file was left behind');
+  } finally {
+    await app.close();
+  }
+});
+
+test('a file that appears while an upload is arriving is not replaced either', () => {
+  const temp = path.join(DATA, '.upload-race.tmp');
+  const dest = path.join(DATA, 'minutes.txt');
+  const realLink = fs.linkSync;
+  try {
+    for (const noHardLinks of [false, true]) {
+      if (noHardLinks) {
+        fs.linkSync = (() => {
+          throw Object.assign(new Error('not supported'), { code: 'EPERM' });
+        }) as typeof fs.linkSync;
+      }
+      fs.writeFileSync(temp, 'uploaded');
+      fs.writeFileSync(dest, 'just saved by someone else');
+      assert.throws(() => files.placeUpload(temp, dest, false), /already here/);
+      assert.equal(fs.readFileSync(dest, 'utf8'), 'just saved by someone else');
+      fs.rmSync(dest);
+      files.placeUpload(temp, dest, false);
+      assert.equal(fs.readFileSync(dest, 'utf8'), 'uploaded');
+      assert.equal(fs.existsSync(temp), false, 'the temporary name was left behind');
+      fs.rmSync(dest);
+    }
+  } finally {
+    fs.linkSync = realLink;
+  }
+});
+
+test('A REFUSED UPLOAD IS STILL READ TO ITS END, so the browser hears the answer', async () => {
+  // Larger than every buffer on the way: left unread, the request never finished sending.
+  const app = Fastify();
+  await app.register(fastifyMultipart);
+  registerFiles(app);
+  fs.writeFileSync(path.join(DATA, 'recording.mp3'), 'the only copy');
+  const url = await app.listen({ port: 0, host: '127.0.0.1' });
+  const form = multipart('recording.mp3', 'x'.repeat(24 * 1024 * 1024));
+  try {
+    const res = await fetch(`${url}/api/files/upload?path=/`, {
+      method: 'POST',
+      headers: { ...signedIn(), ...form.headers },
+      body: form.payload,
+      signal: AbortSignal.timeout(20_000),
+    });
+    assert.equal(res.status, 409);
+    assert.equal(fs.readFileSync(path.join(DATA, 'recording.mp3'), 'utf8'), 'the only copy');
+  } finally {
+    await app.close();
+  }
+});
+
+test('the Files page asks before it replaces, and only then says so to the server', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'ui', 'src', 'routes', 'Files.tsx'), 'utf8');
+  const upload = page.slice(page.indexOf('async function onUpload'), page.indexOf('function openEntry'));
+  assert.match(upload, /if \(replace && !\(await mayReplace\(f\.name\)\)\) continue;/);
+  assert.match(upload, /uploadFile\(path, f, replace\)/);
+  assert.match(upload, /if \(await mayReplace\(f\.name\)\) await uploadFile\(path, f, true\)/);
+  assert.match(page, /<ConfirmDialog\s+open=\{replacing !== null\}/);
 });
 
 test('A DOWNLOADED FILE KEEPS ITS NAME — not "Jumu%27ah%20notes.pdf"', async () => {

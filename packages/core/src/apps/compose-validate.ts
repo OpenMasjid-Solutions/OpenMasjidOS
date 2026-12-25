@@ -35,9 +35,10 @@ export interface ComposeCheck {
 
 /** The only service settings we vouch for. Everything the official apps use, plus the
  *  ordinary ones that cannot reach outside the container. `security_opt`, `deploy`,
- *  `volumes`, `env_file` and `image` are allowed as KEYS and have their values checked. */
+ *  `volumes`, `env_file`, `image` and `labels` are allowed as KEYS and have their values
+ *  checked. `container_name` is NOT here: names are shared by the whole machine. */
 const SAFE_SERVICE_KEYS = new Set([
-  'image', 'container_name', 'restart', 'ports', 'expose', 'environment', 'env_file', 'volumes',
+  'image', 'restart', 'ports', 'expose', 'environment', 'env_file', 'volumes',
   'networks', 'depends_on', 'healthcheck', 'command', 'entrypoint', 'working_dir', 'user', 'labels',
   'logging', 'stop_grace_period', 'stop_signal', 'init', 'read_only', 'tmpfs', 'shm_size',
   'mem_limit', 'pids_limit', 'cpus', 'cap_drop', 'security_opt', 'deploy',
@@ -48,6 +49,7 @@ const SAFE_SERVICE_KEYS = new Set([
 const UNSAFE_KEY_REASONS: Record<string, string> = {
   build: 'builds its image from a "build" context we can\'t inspect — it should use a pre-built, pinned image',
   cap_add: 'adds extra Linux capabilities',
+  container_name: 'sets its own container name, which can clash with OpenMasjidOS itself or another app',
   cgroup: 'changes its cgroup isolation',
   device_cgroup_rules: 'sets device cgroup rules (direct host device access)',
   devices: 'passes host devices into the container',
@@ -310,6 +312,24 @@ function checkExternalNetworks(networks: unknown, dangers: string[], refusals: s
   }
 }
 
+/** Labels Docker Compose and the platform find apps by (docker/discovery.ts). */
+const RESERVED_LABEL_RE = /^(com\.docker\.compose\.|com\.openmasjid\.)/i;
+
+/** Flag a label the platform finds apps by, and a label whose NAME holds a variable, which
+ *  could become one: compose fills in the `name=value` list form, names included. A
+ *  variable in a label's value stays fine. */
+function checkLabels(where: string, labels: unknown, dangers: string[]): void {
+  if (!labels || typeof labels !== 'object') return;
+  const names = Array.isArray(labels) ? labels.map((l) => String(l).split('=')[0]!.trim()) : Object.keys(labels);
+  for (const name of names) {
+    if (hasInterpolation(name)) {
+      dangers.push(`${where} uses a variable in a label's name (${name}), so we can't check what it would be.`);
+    } else if (RESERVED_LABEL_RE.test(name)) {
+      dangers.push(`${where} sets a label OpenMasjidOS uses to keep track of its apps (${name}).`);
+    }
+  }
+}
+
 /** `deploy:` holding nothing but cpu, memory and process limits. */
 function isPlainResourceLimits(deploy: unknown): boolean {
   const only = (v: unknown, keys: string[]): boolean =>
@@ -397,6 +417,15 @@ export function checkCompose(text: string): ComposeCheck {
       }
     }
     for (const v of toArr(svc.volumes)) checkVolume(name, v, dangers);
+    checkLabels(`"${name}"`, svc.labels, dangers);
+  }
+  for (const [section, defs] of [
+    ['Volume', parsed.volumes], ['Network', parsed.networks], ['Secret', parsed.secrets], ['Config', parsed.configs],
+  ] as const) {
+    if (!defs || typeof defs !== 'object') continue;
+    for (const [name, def] of Object.entries(defs as Record<string, { labels?: unknown } | null>)) {
+      checkLabels(`${section} "${name}"`, def?.labels, dangers);
+    }
   }
 
   checkDrivers('Volume', parsed.volumes, dangers);

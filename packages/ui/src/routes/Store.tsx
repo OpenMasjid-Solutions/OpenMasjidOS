@@ -19,6 +19,7 @@ import { useToast } from '../components/ToastProvider';
 import { staggerContainer, staggerItem } from '../lib/motion';
 import type { CatalogApp } from '../lib/types';
 import { ShareOnlineChoice } from '../components/ShareOnlineChoice';
+import { CheckboxField } from '../components/CheckboxField';
 
 export function Store() {
   const { t } = useTranslation();
@@ -204,7 +205,12 @@ function InstallModal({
   // A `stripe-account` field is a picker of the Stripe accounts configured in the
   // OS — the admin chooses one instead of re-typing keys (see Settings → Payments).
   const hasStripeField = fields.some((f) => f.type === 'stripe-account');
-  const stripeAccounts = trpc.stripe.list.useQuery(undefined, { enabled: hasStripeField });
+  const takesPayments = app.stripe === true;
+  const stripeAccounts = trpc.stripe.list.useQuery(undefined, { enabled: hasStripeField || takesPayments });
+  // Which accounts the app may use. One account needs no choosing, so it starts ticked;
+  // with several nothing is ticked, because only the admin knows which money goes where.
+  const [ticked, setTicked] = useState<string[] | null>(null);
+  const mayUse = ticked ?? (stripeAccounts.data?.length === 1 ? [stripeAccounts.data[0]!.id] : []);
   // Default each stripe-account field to the first configured account.
   useEffect(() => {
     const accts = stripeAccounts.data;
@@ -270,6 +276,21 @@ function InstallModal({
           )}
         </div>
       ))}
+      {takesPayments && !hasStripeField && (stripeAccounts.data?.length ?? 0) > 0 && (
+        <fieldset className="field" style={{ border: 0, padding: 0, marginInline: 0 }}>
+          <legend className="label">{t('store.stripeUse')}</legend>
+          {stripeAccounts.data!.map((a) => (
+            <CheckboxField
+              key={a.id}
+              checked={mayUse.includes(a.id)}
+              onChange={(on) => setTicked(on ? [...mayUse, a.id] : mayUse.filter((id) => id !== a.id))}
+            >
+              {a.label}
+            </CheckboxField>
+          ))}
+          <p className="setting-row__hint">{t('store.stripeUseHint')}</p>
+        </fieldset>
+      )}
       {wantsTunnel && (
         <ShareOnlineChoice
           id="store-expose"
@@ -286,7 +307,8 @@ function InstallModal({
       ) : (
         <button
           className="btn btn--primary btn--block"
-          onClick={() => install.mutate({ id: app.id, settings: values, expose })}
+          disabled={takesPayments && stripeAccounts.isLoading}
+          onClick={() => install.mutate({ id: app.id, settings: values, expose, stripeAccounts: hasStripeField ? [] : mayUse })}
         >
           {t('store.installCta')}
         </button>

@@ -250,6 +250,9 @@ point is to breach an app boundary. `ComposeCheck` therefore has two lists:
 Since v0.51.3 the dangers come from an **allow-list** of service settings, drivers and
 paths rather than a list of bad ones: Compose adds new ways to reach the host
 (`use_api_socket`, `post_start`, `provider`) faster than such a list is updated.
+`container_name` is not on it, because container names are shared by the whole machine, and a
+label may carry a variable in its value but not in its name, which compose fills in and which
+could otherwise become the project label `docker/discovery.ts` finds apps by.
 
 The gate also now re-runs on **update** (`updateCatalogApp`), which previously
 wrote and started a refreshed catalog compose without re-checking it — the one
@@ -294,6 +297,23 @@ Also open: the archive is unencrypted while containing personal data, payment
 keys, the tunnel token and the backup destination's own credentials. The UI now
 says so at destination-choice time; `rclone crypt` is the real fix.
 
+## Which Stripe account an app may use (v0.51.3)
+The `stripe` capability says an app takes card payments, not whose keys it may read. Every such app
+used to get every account's live secret key: the account came straight from the query string. Now the
+**admin** records it, per app, in `AppMeta.stripeAccounts`, and `api/fabric.ts` answers for those
+accounts alone. It is not in the manifest, because an author cannot know a masjid's accounts and an
+app must not set its own scope.
+
+- The account asked for is looked up FIRST and then checked by its id, so asking by label is no way
+  round it; and the id wins over a label, which can be edited to equal another account's id.
+- "Not yours" and "no such account" are the same 404, so names cannot be probed.
+- `setStripeApps` writes every payments app's list whenever an account is added or removed, so a
+  freed id is never inherited.
+- **Apps installed before this keep the accounts that existed then** (`adoptStripeAccounts`, at boot
+  and after a restore), written down once, so an account added later is never included. They choose
+  their account inside their own settings, which the platform cannot read, so any narrower default
+  could stop a live donations page. The admin narrows it in Settings → Payments.
+
 ## Chargeback alerts: why the platform polls Stripe
 A chargeback belongs to a Stripe **account**, and the Stripe vault exists precisely
 so several apps can share one account. That settles two questions at once.
@@ -324,7 +344,11 @@ calls `/v1/balance`.
 
 Two failure modes shaped the design. A failed poll records **nothing** — treating
 "couldn't reach Stripe" as "no disputes" would mark unseen chargebacks as seen and
-lose them for good. And state is **persisted**, unlike the update monitor's in-memory
+lose them for good. The same goes for the sending side: a dispute is recorded as seen only **after**
+its alert went out on some channel (or the admin has that alert switched off), so mail or a webhook
+that was down when it arrived means another try at the next check. It used to be recorded first, and
+that one warning was gone. The cost is that a crash between sending and recording can repeat one
+alert, which is the cheaper mistake. And state is **persisted**, unlike the update monitor's in-memory
 tracking: "an update is pending" stays true and is safe to recompute, whereas a
 chargeback is a one-shot event that would re-alert on every restart.
 
@@ -1536,7 +1560,7 @@ route hijacks its reply to do that, so it sets its own `cache-control: private, 
 `FIRST_REMOTE_ADMIN_VERSION` (`system/remote-admin.ts`) is `0.51.2-dev.16`, the first build
 with everything managing from outside needs (the hand-over, remote sessions, *Open*; dev.16
 itself wanted a second hostname, but no update from dev.17 can land on it — updates only go
-forward, and Stable is older), and `managesFromOutside(version)` is a
+forward), and `managesFromOutside(version)` is a
 semver `>=` against it (`util/version.ts`, so a release outranks its own prereleases and
 `0.51.2` passes). From outside, neither the dashboard's update nor its channel switch may move
 the box below it (a root terminal, behind its own switch, can do anything, this included).

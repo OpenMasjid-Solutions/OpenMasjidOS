@@ -31,6 +31,8 @@ interface ConfirmDialogProps {
   cost?: ReactNode;
   /** Destructive button label. Defaults to "Remove". */
   confirmLabel?: string;
+  /** The way out, when "Cancel" would not say what happens instead. */
+  cancelLabel?: string;
   /** True while the mutation is in flight. */
   pending?: boolean;
 }
@@ -43,6 +45,7 @@ export function ConfirmDialog({
   body,
   cost,
   confirmLabel,
+  cancelLabel,
   pending,
 }: ConfirmDialogProps) {
   const { t } = useTranslation();
@@ -64,7 +67,7 @@ export function ConfirmDialog({
       ) : (
         <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', marginBlockStart: '1.4rem' }}>
           <button className="btn" onClick={onClose}>
-            {t('common.cancel')}
+            {cancelLabel ?? t('common.cancel')}
           </button>
           <button className="btn btn--danger" onClick={onConfirm}>
             {confirmLabel ?? t('actions.remove')}

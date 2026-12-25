@@ -3,11 +3,12 @@
 
 # Managing OpenMasjidOS from outside the masjid
 
-**Status: Development channel only, off by default.** This file describes `0.51.2-dev.17`, where
-the dashboard is served from outside at the same address as your apps — the one Cloudflare
-hostname remote access already uses. `dev.16` asked for a second address for the dashboard alone;
-a box set up that way goes on working (*Updating from dev.13–dev.16*). Stable has never had this
-feature.
+**Status: available on Stable and Development since `0.51.2`. Off by default** — it does nothing
+until an admin switches it on, and it can only be switched on with two-step sign-in set up. The
+dashboard is served from outside at the same address as your apps — the one Cloudflare hostname
+remote access already uses. An early Development build, `0.51.2-dev.16`, asked for a second
+address for the dashboard alone; a box set up that way goes on working (*Updating from
+dev.13–dev.16*).
 
 The switch is Settings → Remote access → *Manage OpenMasjidOS from outside*. While it is on — and
 only while remote access is on and two-step sign-in is set up — the whole dashboard works from
@@ -140,8 +141,8 @@ Everything the dashboard does at the masjid, with the same screens and the same 
   nothing for about 100 seconds;
 - **Download a backup** and **Restore**, with a safety rule (*Restoring a backup from outside*);
 - **updating OpenMasjidOS** and your apps, and changing the update channel — as long as the
-  version it would move OpenMasjidOS to can itself be managed from outside, which today rules out
-  going back to Stable (*What only works at the masjid*). Each update's window says how it ended
+  version it would move OpenMasjidOS to can itself be managed from outside, as `0.51.2` and
+  everything after it can (*What only works at the masjid*). Each update's window says how it ended
   (*Updating from outside*);
 - the masjid logo, and every page of Settings — except replacing the tunnel token (*What only
   works at the masjid*).
@@ -191,17 +192,18 @@ free one, such as `/donations-2`.
   another tunnel connects to nothing of yours: this window and every shared app would go offline
   until someone at the masjid put it right. The server refuses a different token from outside
   too, whatever sends it; the token already in use is accepted, and changes nothing.
-- **Moving OpenMasjidOS to a version that cannot be managed from outside.** Today that means
-  going back to Stable, which has not had this feature yet: OpenMasjidOS would come back with no
-  dashboard at your apps' address, and only someone at the masjid could reach it again. So from
-  outside, choosing Stable as the update channel is refused before anything changes — *Stable
-  (version …) can't be managed from outside the masjid, so switching to it from here would cut
-  you off. Please make this change at the masjid. Nothing was changed.* — and so is installing
-  any such version: the update window says *Version … can't be managed from outside the masjid,
-  so installing it from here would cut you off.* and *Please do this at the masjid. Nothing was
-  changed.* If OpenMasjidOS cannot find out which version it would move to, it refuses from
-  outside too (*Couldn't check which version …*): try again in a little while. Once Stable has
-  this feature, switching to it works from outside like everything else.
+- **Moving OpenMasjidOS to a version that cannot be managed from outside**, which means anything
+  older than `0.51.2`: OpenMasjidOS would come back with no dashboard at your apps' address, and
+  only someone at the masjid could reach it again. Stable has had this feature since `0.51.2`, so
+  switching between Stable and Development works from outside like everything else. OpenMasjidOS
+  still checks first which version it would end up on. If that is an older one, changing the
+  update channel is refused before anything changes — *Stable (version …) can't be managed from
+  outside the masjid, so switching to it from here would cut you off. Please make this change at
+  the masjid. Nothing was changed.* — and so is installing it: the update window says *Version …
+  can't be managed from outside the masjid, so installing it from here would cut you off.* and
+  *Please do this at the masjid. Nothing was changed.* If it cannot find out which version it
+  would move to, it refuses from outside too (*Couldn't check which version …*): try again in a
+  little while.
 - **Setting up a new box** — creating the admin account, or restoring a backup onto a box that has
   none. Both are refused from outside.
 - **A restore that would lock you out** (*Restoring a backup from outside*).
@@ -698,12 +700,12 @@ These are known and accepted, not overlooked.
 - **Losing both the phone and every backup code** leaves no way to replace two-step sign-in from
   the dashboard. The installer's *Reset sign-in*, run on the machine itself, can turn it off
   (*If you lose your phone*).
-- **A move to Stable can be left half done from outside.** If Stable was chosen as the update
-  channel at the masjid and *Update all to Stable* is then run from outside, your apps move across
-  but OpenMasjidOS itself does not: that last step is refused, like any move to a version that
-  cannot be managed from outside (*What only works at the masjid*), and the window ends with
-  *OpenMasjidOS itself was not changed — the messages above say why.* Until the move is finished
-  at the masjid, your apps and OpenMasjidOS are on different channels.
+- **A change of channel can be left half done from outside.** If the channel was changed at the
+  masjid and *Update all to …* is then run from outside, your apps move across, but OpenMasjidOS
+  itself does not if the version it would move to is older than `0.51.2` or cannot be read just
+  then (*What only works at the masjid*). The window ends with *OpenMasjidOS itself was not
+  changed — the messages above say why.* Until the move is finished, your apps and OpenMasjidOS
+  are on different channels.
 - **A stranger can tell whether managing from outside is switched on**, by asking your apps'
   address for an *Open* link with a made-up code: while it is on they get *This link has expired*,
   and while it is off, *There is no page at this address*. It tells them nothing about what is
@@ -1480,10 +1482,11 @@ which the download at the masjid used — arrived whole and clean for a backup t
 `FIRST_REMOTE_ADMIN_VERSION` (`0.51.2-dev.16`, `system/remote-admin.ts`) is the first build with
 everything managing from outside needs — the hand-over, remote sessions, *Open* — and
 `managesFromOutside(version)` compares against it by semver. On anything older the core would come
-back with no remote dashboard a session from today could use — Stable has never had the feature —
-and every window from outside would stay cut off until someone at the masjid moved the box on
-again. (dev.16 itself served the dashboard only on a second hostname; no update from dev.17 can
-land on it, because updates only go forward and Stable is older.) Two
+back with no remote dashboard a session from today could use, and every window from outside would
+stay cut off until someone at the masjid moved the box on again. Stable passes since its `0.51.2`
+release; before that it had no remote dashboard, and this rule is what refused the switch.
+(dev.16 itself served the dashboard only on a second hostname; no update from dev.17 can land on
+it, because updates only go forward.) Two
 places ask, both only for a request the front door handed over:
 
 - **The core update** (`api/update.ts` → `runUpdate(onLine, { remote: wasHandedOver(req.raw) })`).
@@ -1504,8 +1507,8 @@ places ask, both only for a request the front door handed over:
   be managed from outside the masjid, so switching to it from here would cut you off. Please make
   this change at the masjid. Nothing was changed."*). The switch itself is refused, not only its
   last step, so the apps and the platform stay on one channel. A switch made at the masjid and
-  finished from outside still moves the apps and then stops at OpenMasjidOS (Part 1, *Honest
-  limits*). Once Stable reaches that build, the switch is allowed from outside.
+  finished from outside still moves the apps, and then stops at OpenMasjidOS if its version fails
+  that check (Part 1, *Honest limits*). Stable has been past that build since `0.51.2`, so the switch is allowed from outside.
 
 At the masjid, and behind a reverse proxy there, both behave as they always have.
 

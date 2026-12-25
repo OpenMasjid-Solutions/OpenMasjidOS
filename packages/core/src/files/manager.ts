@@ -354,8 +354,38 @@ export function uploadPath(relDir: string, name: string): string {
   // An upload is the easiest way to plant a compose.yml (no 2 MiB text limit, any
   // bytes), so the destination is checked as well as the folder.
   assertAllowed(dest);
+  // lstat: a link is a thing with that name, whether or not what it points to exists.
+  if (fs.lstatSync(dest, { throwIfNoEntry: false })?.isDirectory()) {
+    throw new FileError('There is already a folder with that name here.', 'IS_DIR');
+  }
   return dest;
 }
+
+/**
+ * Put a finished upload in place. Unless the admin agreed to replace what is there, it
+ * goes in as a hard link, which fails when the name is taken — so nothing that appeared
+ * while the file was arriving is lost either, as a check followed by a rename would.
+ */
+export function placeUpload(temp: string, dest: string, overwrite: boolean): void {
+  if (!overwrite) {
+    try {
+      fs.linkSync(temp, dest);
+      fs.rmSync(temp, { force: true });
+      return;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'EEXIST') throw fileTaken();
+      // A disk with no hard links (exFAT, some NAS shares).
+      // shortcut: check then rename, so a file created in between is replaced.
+      if (uploadTaken(dest)) throw fileTaken();
+    }
+  }
+  fs.renameSync(temp, dest);
+}
+
+/** Is there something at an upload's destination already? */
+export const uploadTaken = (dest: string): boolean => fs.lstatSync(dest, { throwIfNoEntry: false }) !== undefined;
+
+export const fileTaken = () => new FileError('A file with that name is already here.', 'EXISTS');
 
 /** Read a small text file for the in-browser editor. Rejects directories,
  *  oversized files, and binary content (NUL bytes). */

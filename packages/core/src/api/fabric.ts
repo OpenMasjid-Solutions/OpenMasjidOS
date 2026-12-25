@@ -244,6 +244,11 @@ function noteSsoSuccess(appId: string): void {
   if (ssoSuccess.size > 500) ssoSuccess.clear();
 }
 
+/** The configured Stripe accounts the admin gave this app, in the vault's order. */
+function stripeAccountsOf(app: FabricApp) {
+  return listAccountsPublic().filter((a) => app.stripeAccounts.includes(a.id));
+}
+
 export function registerFabric(server: FastifyInstance): void {
   /**
    * The per-app rate tier, applied centrally.
@@ -381,23 +386,32 @@ export function registerFabric(server: FastifyInstance): void {
   // re-entering keys. Server→server: the app proves itself with its per-app
   // secret and must hold the `stripe` capability. Returns secret material, so it
   // is NOT CORS-enabled (no browser can read it cross-origin) and is rate-limited.
-  // The app picks the account by the name the admin chose for it (its own install
-  // setting); omitting it falls back to the only/first account.
+  // The app names the account it wants; omitting it means its first one. Either way it
+  // only ever gets one the ADMIN gave it (Settings → Payments): the capability alone used
+  // to hand any payments app every account's live keys.
   server.get('/api/fabric/stripe', async (req, reply) => {
     const { app, limited } = fabricCaller(req);
     if (limited) return reply.code(429).send({ error: 'Too many requests.' });
     if (!app || !app.stripe) {
       return reply.code(403).send({ error: 'This app is not allowed to use Stripe.' });
     }
-    const accounts = listAccountsPublic();
-    if (accounts.length === 0) {
-      return reply.code(404).send({ error: 'No Stripe account is configured in OpenMasjidOS yet.' });
+    const mine = stripeAccountsOf(app);
+    if (mine.length === 0) {
+      return reply.code(404).send({
+        error: 'This app has not been given a Stripe account yet. Choose one for it in OpenMasjidOS → Settings → Payments.',
+      });
     }
     const q = (req.query ?? {}) as { account?: unknown };
-    const requested = typeof q.account === 'string' && q.account.trim() ? q.account.trim() : accounts[0].id;
+    const requested = typeof q.account === 'string' && q.account.trim() ? q.account.trim() : mine[0]!.id;
+    // Resolved against EVERY account and then checked by id, so asking by label is no way
+    // round it, and a name this app was not given never falls through to another account.
+    // One answer for "not yours" and "no such account", so the names cannot be probed.
     const acc = getAccountFull(requested);
-    if (!acc) {
-      return reply.code(404).send({ error: `No Stripe account named "${requested}".` });
+    if (!acc || !mine.some((a) => a.id === acc.id)) {
+      log.warn(`Fabric Stripe: app "${app.id}" asked for an account it has not been given.`);
+      return reply.code(404).send({
+        error: `This app has no Stripe account named "${requested}". Choose which accounts it may use in OpenMasjidOS → Settings → Payments.`,
+      });
     }
     log.info(`Fabric Stripe: app "${app.id}" fetched account "${acc.label}".`);
     return {
@@ -409,7 +423,8 @@ export function registerFabric(server: FastifyInstance): void {
     };
   });
 
-  // Fabric Stripe accounts — the NON-secret list (id + label only) so an app can
+  // Fabric Stripe accounts — the NON-secret list (id + label only) of the accounts this
+  // app was given, so it can
   // render its OWN in-app account picker, then fetch the chosen account's keys via
   // GET /api/fabric/stripe?account=<id>. Capability-gated; no keys here.
   server.get('/api/fabric/stripe/accounts', async (req, reply) => {
@@ -418,7 +433,7 @@ export function registerFabric(server: FastifyInstance): void {
     if (!app || !app.stripe) {
       return reply.code(403).send({ error: 'This app is not allowed to use Stripe.' });
     }
-    return { accounts: listAccountsPublic().map((a) => ({ id: a.id, label: a.label })) };
+    return { accounts: stripeAccountsOf(app).map((a) => ({ id: a.id, label: a.label })) };
   });
 
   // Fabric site — an app learns its PUBLIC URL (the admin's Cloudflare-tunnel

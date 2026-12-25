@@ -17,8 +17,8 @@ assumptions and the knobs for hardening a more exposed deployment.
   assuming the network itself keeps anyone out.
 - **Reaching it from outside is opt-in.** Remote access goes through a Cloudflare
   tunnel. Apps you share online are served at your apps' address; the dashboard is
-  served from outside only if you switch on remote administration — at an address
-  of its own, behind your password *and* a second factor. See *Remote
+  served from outside only if you switch on remote administration — off by default,
+  at that same address, behind your password *and* a second factor. See *Remote
   administration* below.
 - **One admin account.** It is effectively host-root (it can install apps and open
   a root shell), so the admin password is the keys to the machine — use a strong
@@ -818,7 +818,11 @@ only exception, so `/srv` and `/mnt` count), any volume or network driver other 
 Docker's default and any driver options, joining a network that already exists
 (including the machine's own `host` network), `env_file` and `secrets:`/`configs:` files
 outside the app's own directory, and `include`. A variable (`${VAR}` or `$VAR`) in the
-image name or in any of those places fails closed.
+image name or in any of those places fails closed. So does a variable in the **name** of a
+label, and any label Docker Compose or OpenMasjidOS finds apps by (`com.docker.compose.…`,
+`com.openmasjid.…`), which would let one app pass itself off as another. `container_name` is
+flagged too: names are shared by the whole machine, so one could take the name of another app
+or of OpenMasjidOS itself. An ordinary label with a variable in its value is fine.
 
 The result has **two** classes, and the difference matters:
 
@@ -858,16 +862,19 @@ and is authorised by what its manifest declares. Through the tunnel an app never
 your sign-in — at most, once you have opened it from the remote dashboard, an access token
 that opens that one app (see *Opening apps from outside*).
 
-**One exception you should know about if you run more than one Stripe account.** An app
-holding the `stripe` capability can read **any** configured Stripe account's keys, not
-only the one it was set up with — accounts are not yet bound to apps. So if you keep a
-separate Stripe account for, say, school fees and general donations, treat every
-Stripe-capable app you install as having access to both. This is not fixed yet. The
-planned fix is on the platform's side alone — you would choose which account each app may
-use, and the apps would go on asking exactly as they do now — so it needs no change to the
-apps (this page used to say it did). What is still to be decided is what an app with no
-account chosen gets, because the wrong default would take a live donations page down.
+**Stripe keys go only to the apps you gave that account to.** An app that takes card
+payments sees, and can fetch the keys of, only the Stripe accounts ticked for it: in the
+window that installs it, or under each account in Settings → Payments. Asking for any other
+account, by its id or its name, gets the same answer as asking for one that does not exist.
+A new account starts with only the apps you tick, and a newly installed app starts with only
+the accounts you tick. (Until v0.51.3 any payments app could read **every** account's keys.)
 
+**If you have more than one Stripe account, check this once after updating to v0.51.3.** Apps
+installed before then keep every account that existed at the update, because each app chooses
+its account inside its own settings, where the platform cannot see it, and guessing wrong
+would stop a live donations page. Open each account in Settings → Payments and untick the
+apps that should not use it. An app that already fetched a key may still hold it, so if you
+stop trusting an app, change the key at Stripe as well.
 
 ## Off-site backups (scheduled)
 

@@ -31,13 +31,17 @@ interface Received {
 }
 
 /** A local server standing in for the masjid's Slack/Discord webhook. */
-async function webhookServer(sink: Received[]): Promise<{ url: string; close: () => Promise<void> }> {
+async function webhookServer(
+  sink: Received[],
+  status: () => number = () => 200,
+): Promise<{ url: string; close: () => Promise<void> }> {
   const server = http.createServer((r, res) => {
     let body = '';
     r.on('data', (c) => (body += c));
     r.on('end', () => {
-      sink.push({ body, contentType: r.headers['content-type'] });
-      res.writeHead(200, { 'content-type': 'application/json' });
+      const code = status();
+      if (code === 200) sink.push({ body, contentType: r.headers['content-type'] });
+      res.writeHead(code, { 'content-type': 'application/json' });
       res.end('{"ok":true}');
     });
   });
@@ -196,6 +200,102 @@ test('an unreachable Stripe records nothing, so the dispute is not lost', async 
   }
 });
 
+test('A CHARGEBACK WHOSE ALERT COULD NOT BE SENT IS TRIED AGAIN UNTIL ONE ARRIVES', async () => {
+  // It was marked as seen BEFORE the alert went out, so a webhook or mail server that was
+  // down for that one minute lost the warning — and with it the time to reply — for good.
+  const sink: Received[] = [];
+  let status = 500;
+  const hook = await webhookServer(sink, () => status);
+  const settled = { ...DISPUTE, id: 'dp_old', status: 'won' };
+  const restore = stubStripe({ data: [DISPUTE, settled] });
+  const seen = (file: string) =>
+    (JSON.parse(fs.readFileSync(file, 'utf8')) as { accounts: Record<string, { seen: string[] }> }).accounts.donations!.seen;
+  const load = () => {
+    delete req.cache[req.resolve('../src/system/stripe-monitor')];
+    return req('../src/system/stripe-monitor') as typeof import('../src/system/stripe-monitor');
+  };
+  try {
+    const { statePath } = stage(hook.url);
+    let mon = load();
+    await mon.checkStripeDisputesNow();
+    await mon.checkStripeDisputesNow();
+    assert.equal(sink.length, 0);
+    assert.deepEqual(seen(statePath), ['dp_old'], 'one that nobody was told about was marked as seen');
+
+    // Still owed after a restart, and sent as soon as the webhook answers — once.
+    mon = load();
+    status = 200;
+    await mon.checkStripeDisputesNow();
+    assert.equal(sink.length, 1, 'the chargeback was lost');
+    assert.deepEqual(seen(statePath).sort(), ['dp_e2e_001', 'dp_old']);
+    mon = load();
+    await mon.checkStripeDisputesNow();
+    assert.equal(sink.length, 1, 'and it is not sent again');
+  } finally {
+    restore();
+    await hook.close();
+  }
+});
+
+test('only the chargebacks that did not go out are tried again', async () => {
+  const sink: Received[] = [];
+  let calls = 0;
+  const hook = await webhookServer(sink, () => (++calls === 2 ? 500 : 200));
+  const three = [1100, 2200, 3300].map((amount) => ({ ...DISPUTE, id: `dp_${amount}`, amount }));
+  const restore = stubStripe({ data: three });
+  try {
+    stage(hook.url);
+    const mon = req('../src/system/stripe-monitor') as typeof import('../src/system/stripe-monitor');
+    await mon.checkStripeDisputesNow();
+    assert.equal(sink.length, 2, 'one failure must not stop the others');
+    await mon.checkStripeDisputesNow();
+    await mon.checkStripeDisputesNow();
+    assert.equal(sink.length, 3);
+    for (const money of ['11.00', '22.00', '33.00']) assert.equal(sink.filter((s) => s.body.includes(money)).length, 1, money);
+  } finally {
+    restore();
+    await hook.close();
+  }
+});
+
+test('a grouped alert that could not be sent is tried again too', async () => {
+  const sink: Received[] = [];
+  let status = 503;
+  const hook = await webhookServer(sink, () => status);
+  const restore = stubStripe({ data: Array.from({ length: 9 }, (_, i) => ({ ...DISPUTE, id: `dp_group_${i}` })) });
+  try {
+    stage(hook.url);
+    const mon = req('../src/system/stripe-monitor') as typeof import('../src/system/stripe-monitor');
+    await mon.checkStripeDisputesNow();
+    status = 200;
+    await mon.checkStripeDisputesNow();
+    await mon.checkStripeDisputesNow();
+    assert.equal(sink.length, 1);
+    assert.match(sink[0]!.body, /9 card payments/);
+  } finally {
+    restore();
+    await hook.close();
+  }
+});
+
+test('a state file that cannot be written neither holds the alert back nor repeats it', async () => {
+  const sink: Received[] = [];
+  const hook = await webhookServer(sink);
+  const restore = stubStripe({ data: [DISPUTE] });
+  try {
+    const { statePath } = stage(hook.url);
+    fs.mkdirSync(statePath); // a folder where the file goes: every write fails
+    const mon = req('../src/system/stripe-monitor') as typeof import('../src/system/stripe-monitor');
+    // Two at once are one check, too.
+    await Promise.all([mon.checkStripeDisputesNow(), mon.checkStripeDisputesNow()]);
+    await mon.checkStripeDisputesNow();
+    assert.equal(sink.length, 1);
+  } finally {
+    restore();
+    await hook.close();
+  }
+});
+
 test('the admin can switch the alert off and nothing is sent', async () => {
   const sink: Received[] = [];
   const hook = await webhookServer(sink);
@@ -211,6 +311,11 @@ test('the admin can switch the alert off and nothing is sent', async () => {
     const mon = req('../src/system/stripe-monitor') as typeof import('../src/system/stripe-monitor');
     await mon.checkStripeDisputesNow();
     assert.equal(sink.length, 0, 'a disabled alert must not be delivered');
+    // Switching it on later is about the next one, not a replay of what they chose not to hear.
+    fs.rmSync(path.join(dir, 'config', 'alerts.json'));
+    for (const m of ['../src/notify/alerts', '../src/system/stripe-monitor']) delete req.cache[req.resolve(m)];
+    await (req('../src/system/stripe-monitor') as typeof import('../src/system/stripe-monitor')).checkStripeDisputesNow();
+    assert.equal(sink.length, 0, 'an alert switched off must not be sent when it is switched on');
   } finally {
     restore();
     await hook.close();

@@ -45,6 +45,8 @@ export const storeRouter = router({
         // Admin's consent to expose this app over the tunnel at install time
         // (defaults to not-exposed; the admin can also toggle it later in Settings).
         expose: z.boolean().optional(),
+        // The Stripe accounts this app may use, for an app that takes card payments.
+        stripeAccounts: z.array(z.string().max(80)).max(50).optional(),
       }),
     )
     .mutation(async ({ input, ctx }) => {
@@ -85,7 +87,7 @@ export const storeRouter = router({
         });
       }
       try {
-        return await installCatalogApp(app, input.settings, ctx.host, input.expose);
+        return await installCatalogApp(app, input.settings, ctx.host, input.expose, input.stripeAccounts);
       } catch (err) {
         // A restore or an update in the way is a refusal, not a fault (system/update-lock.ts).
         const code = err instanceof UpdateBusyError ? 'CONFLICT' : 'INTERNAL_SERVER_ERROR';

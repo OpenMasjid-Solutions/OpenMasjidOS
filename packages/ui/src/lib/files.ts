@@ -15,6 +15,9 @@ export const REMOTE_UPLOAD_LIMIT = 100 * 1024 * 1024;
 /** Thrown for a file that cannot be sent from outside the masjid. */
 export class TooBigFromOutside extends Error {}
 
+/** Thrown when the folder already has something with that name and `overwrite` was not set. */
+export class FileTaken extends Error {}
+
 export function filesDownloadUrl(p: string): string {
   return withKey(`/api/files/download?path=${encodeURIComponent(p)}`);
 }
@@ -39,16 +42,17 @@ export function fileKind(name: string): FileKind {
   return 'text';
 }
 
-export async function uploadFile(dir: string, file: File): Promise<void> {
+export async function uploadFile(dir: string, file: File, overwrite = false): Promise<void> {
   if (isRemoteSession() && file.size > REMOTE_UPLOAD_LIMIT) throw new TooBigFromOutside();
   const fd = new FormData();
   fd.append('file', file);
-  const res = await fetch(`/api/files/upload?path=${encodeURIComponent(dir)}`, {
+  const res = await fetch(`/api/files/upload?path=${encodeURIComponent(dir)}${overwrite ? '&overwrite=1' : ''}`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'x-omos-csrf': getCsrf() },
     body: fd,
   });
+  if (res.status === 409) throw new FileTaken();
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
     // Not our answer: Cloudflare's own page, almost always its size limit.

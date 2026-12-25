@@ -72,10 +72,24 @@ fields are ignored. Each entry is a `CatalogApp` (`packages/core/src/apps/types.
 
 **`type: stripe-account`** is a platform-aware picker: the install dialog renders a **dropdown of the
 Stripe accounts the admin configured** in Settings → Payments and passes the chosen account's id as the
-value (blank → the only/first account). Use it for an app's "which Stripe account" setting so the admin
+value (blank → the app's first account). The app is given that account. Use it for an app's "which Stripe account" setting so the admin
 never re-types keys in the install dialog; the app then fetches that account's keys over the Fabric
 (`GET /api/fabric/stripe?account=…`, with manifest `stripe: true`). Platform v0.32.2+; older platforms
 fall back to a plain text box.
+
+**An app only ever sees the Stripe accounts the admin gave it** (v0.51.3+): the ones ticked in the
+install dialog, the one picked in a `stripe-account` setting, or those ticked in Settings →
+Payments later. The routes and their answers are unchanged; what changes is which accounts they
+cover:
+
+- `GET /api/fabric/stripe/accounts` → `{accounts: [{id, label}]}`, this app's accounts only. An empty
+  list means the admin has not given it one yet, so say so and point at **Settings → Payments**.
+- `GET /api/fabric/stripe?account=<id>` → that account's keys, or `404` when the app was not given
+  it — the same `404` as for an account that does not exist. Without `account`, its first one.
+
+Store and send the account's **`id`**: it never changes. A label still works, but only when no id
+matches and exactly one account has it. Ask again rather than caching for good, since the admin can
+change the choice at any time.
 
 The platform collects **everything masjid-specific here** (location, calc method, madhab, timezone,
 masjid name). **No platform profile is ever injected** — the platform holds no masjid data.
@@ -102,16 +116,20 @@ masjid name). **No platform profile is ever injected** — the platform holds no
 - **Publish the web-UI port** with a non-privileged default host port (≥ 1024).
 - **Reference settings as `${KEY}`** via an `environment:` block; use **named volumes** for data.
 - **Least privilege** — a catalog app may only use the service settings on the platform's reviewed
-  list: `image`, `container_name`, `restart`, `ports`, `expose`, `environment`, `env_file`, `volumes`,
+  list: `image`, `restart`, `ports`, `expose`, `environment`, `env_file`, `volumes`,
   `networks`, `depends_on`, `healthcheck`, `command`, `entrypoint`, `working_dir`, `user`, `labels`,
   `logging`, `stop_grace_period`, `stop_signal`, `init`, `read_only`, `tmpfs`, `shm_size`, `mem_limit`,
   `pids_limit`, `cpus`, `cap_drop`, `security_opt` (only `no-new-privileges:true`) and `deploy` (only
   `resources.limits` / `resources.reservations` of `cpus`, `memory`, `pids`). Anything else —
-  `privileged`, `network_mode`, `cap_add`, `devices`, `gpus`, … — blocks the install.
+  `privileged`, `network_mode`, `cap_add`, `devices`, `gpus`, `container_name`, an `x-…` key
+  on a service, … — blocks the install.
 - **Own your storage and network** — named volumes with the default driver and no `driver_opts`; no
   folder of the server (`/srv` and `/mnt` included); no `external:` or renamed volume or network.
 - **No variables where the platform has to check** — `image`, `volumes`, `env_file`, and the name or
-  driver of a volume or network must be written out. `${KEY}` belongs in `environment:` and `ports:`.
+  driver of a volume or network must be written out, and so must a label's **name** (its value may
+  use one). `${KEY}` belongs in `environment:` and `ports:`.
+- **No labels the platform finds apps by** — nothing starting `com.docker.compose.` or
+  `com.openmasjid.`.
 
 The full per-app repo layout, image-publishing, and `registry.yaml` steps are documented in
 **OpenMasjidAPPS** — start there.

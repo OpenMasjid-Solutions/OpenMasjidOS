@@ -64,8 +64,9 @@ export interface CatalogApp {
    * Opt in to OpenMasjidOS Fabric Stripe. When true, the platform issues this app
    * the per-app secret and the app may GET /api/fabric/stripe?account=<name> to
    * fetch a named Stripe account's keys (publishable + secret + webhook signing
-   * secret) that the admin configured ONCE in OS settings. Lets several apps
-   * (donations, kiosk…) share one Stripe account without re-entering keys.
+   * secret) that the admin configured ONCE in OS settings — but only an account the
+   * admin gave this app (AppMeta.stripeAccounts). Lets several apps (donations,
+   * kiosk…) share one Stripe account without re-entering keys.
    */
   stripe?: boolean;
   /**
@@ -203,6 +204,10 @@ export interface AppMeta {
   notify?: boolean;
   /** True if this app opted into Fabric Stripe access (CatalogApp.stripe). */
   stripe?: boolean;
+  /** Ids of the Stripe accounts the ADMIN gave this app — the only ones it can see or
+   *  fetch. `undefined` means installed before accounts were assigned to apps, and is
+   *  settled once by `adoptStripeAccounts`; until then it means none. */
+  stripeAccounts?: string[];
   /** True if this app opted into Fabric remote-access info (CatalogApp.domain). */
   domain?: boolean;
   /** Fabric broker capabilities this app SERVES (CatalogApp.fabric.provides). */

@@ -29,6 +29,7 @@ import { checkCompose } from './compose-validate';
 import { isPlatformManaged } from './managed';
 import { assertAppFree, isUpdating, withUpdateLock } from '../system/update-lock';
 import { findCatalogApp } from '../store/catalog';
+import { listAccountsPublic } from '../store/stripe';
 import { ensureProxy, stopProxy, allocateHttpsPort, activeProxyPorts } from '../system/app-proxy';
 // Runtime-only import (called inside functions, never at module load) — no cycle
 // hazard with cloudflared.ts, which imports getAppPath from here.
@@ -339,6 +340,8 @@ export interface FabricApp {
   sso: boolean;
   notify: boolean;
   stripe: boolean;
+  /** The Stripe accounts the admin gave this app (ids). Empty = none. */
+  stripeAccounts: string[];
   domain: boolean;
   /** True if the app may send email via POST /api/fabric/email. */
   email: boolean;
@@ -380,6 +383,7 @@ function fabricEntries(): FabricEntry[] {
         sso: meta.sso === true,
         notify: meta.notify === true,
         stripe: meta.stripe === true,
+        stripeAccounts: Array.isArray(meta.stripeAccounts) ? meta.stripeAccounts : [],
         domain: meta.domain === true,
         email: meta.email === true,
         whatsapp: meta.whatsapp === true,
@@ -419,6 +423,7 @@ function stripSecret(e: FabricEntry): FabricApp {
     sso: e.sso,
     notify: e.notify,
     stripe: e.stripe,
+    stripeAccounts: e.stripeAccounts,
     domain: e.domain,
     email: e.email,
     whatsapp: e.whatsapp,
@@ -439,6 +444,47 @@ export function getFabricApp(id: string): FabricApp | null {
  *  platform (only the platform holds it). NEVER expose this over any API. */
 export function getFabricSecret(id: string): string | null {
   return fabricEntries().find((x) => x.id === id)?.ssoSecret ?? null;
+}
+
+/** Every app that takes card payments, with the Stripe accounts it may use. */
+export function listStripeApps(): { id: string; name: string; accounts: string[] }[] {
+  return listMetas()
+    .filter(({ meta }) => meta?.stripe === true)
+    .map(({ id, meta }) => ({ id, name: meta!.name ?? id, accounts: meta!.stripeAccounts ?? [] }));
+}
+
+/**
+ * Give one Stripe account to exactly these apps, and take it from every other. Writes every
+ * payment app's list, so an id freed by removing an account can never be inherited by an
+ * app that held the old one, and no app is left for `adoptStripeAccounts` to settle.
+ */
+export function setStripeApps(accountId: string, appIds: string[]): void {
+  for (const { id, meta } of listMetas()) {
+    if (meta?.stripe !== true) continue;
+    const others = (meta.stripeAccounts ?? []).filter((a) => a !== accountId);
+    saveMeta({ ...meta, stripeAccounts: appIds.includes(id) ? [...others, accountId] : others });
+  }
+}
+
+/**
+ * Settle the apps installed before Stripe accounts were given to apps one by one: each
+ * keeps the accounts that exist NOW, written down, and gets none added later. They pick
+ * their account inside their own settings, which the platform cannot see, so anything
+ * narrower could stop a live donations page; the admin narrows it in Settings → Payments.
+ * With no accounts nothing is recorded: that may only be a vault that could not be read.
+ */
+export function adoptStripeAccounts(): void {
+  const all = listAccountsPublic().map((a) => a.id);
+  if (all.length === 0) return;
+  for (const { id, meta } of listMetas()) {
+    if (meta?.stripe !== true || meta.stripeAccounts !== undefined) continue;
+    try {
+      saveMeta({ ...meta, stripeAccounts: all });
+      log.info(`"${id}" keeps the ${all.length} Stripe account(s) it could already use. Change this in Settings → Payments.`);
+    } catch (err) {
+      log.warn(`Could not record which Stripe accounts "${id}" may use, so it gets none until OpenMasjidOS restarts.`, err);
+    }
+  }
 }
 
 /** True if an app opted into ANY Fabric capability that needs a per-app secret —
@@ -930,6 +976,8 @@ export async function installCatalogApp(
   settings: Record<string, string>,
   baseUrl?: string | null,
   expose?: boolean,
+  /** The Stripe accounts the admin gave it in the install window. */
+  stripeAccounts: string[] = [],
 ): Promise<InstalledApp> {
   // Not while a restore, an update of this app or of the core is under way (system/update-lock.ts).
   assertAppFree(app.id, 'install');
@@ -985,6 +1033,11 @@ export async function installCatalogApp(
     OPENMASJID_PUBLIC_URL: intendedPublicUrl(app.id, exposed, address.path),
   });
   noteDisplacedAddress(app.id, address);
+  // An account picked in a `stripe-account` setting is given to the app as well.
+  const picked = (app.settings ?? []).filter((f) => f.type === 'stripe-account').map((f) => settings[f.key]);
+  const given = listAccountsPublic()
+    .map((a) => a.id)
+    .filter((id) => stripeAccounts.includes(id) || picked.includes(id));
   saveMeta({
     id: app.id,
     name: app.name,
@@ -1001,6 +1054,7 @@ export async function installCatalogApp(
     sso,
     notify,
     stripe,
+    stripeAccounts: stripe ? given : undefined,
     domain,
     fabricProvides: fabric.provides.length ? fabric.provides : undefined,
     fabricConsumes: fabric.consumes.length ? fabric.consumes : undefined,
@@ -1966,6 +2020,8 @@ async function updateCatalogAppInner(id: string, onLine: (s: string) => void): P
     sso,
     notify,
     stripe,
+    // An app that only starts taking payments with this version is given no account by it.
+    stripeAccounts: stripe && !meta.stripe ? (meta.stripeAccounts ?? []) : meta.stripeAccounts,
     domain,
     fabricProvides: fabric.provides.length ? fabric.provides : undefined,
     fabricConsumes: fabric.consumes.length ? fabric.consumes : undefined,

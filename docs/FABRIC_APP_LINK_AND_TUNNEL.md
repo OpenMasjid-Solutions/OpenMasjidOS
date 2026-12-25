@@ -302,7 +302,7 @@ in through the platform has no cookie to forward. So Open, from outside (`openFr
    expired") telling the admin to press Open again. So a made-up ticket tells a stranger whether
    remote administration is on — the 410 while it is, the 404 while it is not — and nothing else, a
    known residual. The route does not check that it was asked for on the apps' hostname — any
-   hostname routed to the tunnel but the admin one will do — but the dashboard only ever builds the
+   hostname routed to the tunnel will do — but the dashboard only ever builds the
    link there. `_omos` can never be an app's address: an install or Settings gives only lower-case
    letters, digits and hyphens, and the ingress routes no other shape (*Every app with a port has a
    route*, above). And this is a REGISTERED route on the front door, so it skips the not-found
