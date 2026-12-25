@@ -64,7 +64,7 @@ export function WhatsAppPanel() {
   const [unlinkWarning, setUnlinkWarning] = useState(false);
   // Setup / Groups / Commands. Local state rather than the URL: these are three views of
   // one connection, not three places — and the section itself is already addressable as
-  // /settings/whatsapp, which is the link anything outside this panel actually wants.
+  // /settings/messaging/whatsapp, which is the link anything outside this panel wants.
   const [waTab, setWaTab] = useState<'setup' | 'groups' | 'commands'>('setup');
   // What is waiting in the queue — during an outage, the number the admin is watching.
   // Only while WhatsApp is on: off, nothing is held and there is no box to show it in.
@@ -263,14 +263,20 @@ export function WhatsAppPanel() {
   return (
     <section className="glass-raised panel">
       <h2 className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-        <StatusDot online={status.isLoading ? undefined : Boolean(s?.connected)} /> {t('settings.whatsapp')}
+        {on && <StatusDot online={status.isLoading ? undefined : Boolean(s?.connected)} />} {t('settings.whatsapp')}
       </h2>
       <p className="setting-row__hint" style={{ marginBlockEnd: '0.6rem' }}>{t('settings.whatsappHint')}</p>
 
       {/* One switch owns the whole feature. Off, the gateway app is not even listed in
           the App Store — nobody can install a WhatsApp client from OpenMasjidOS without
           first reading, here, what it risks. */}
-      <Toggle checked={on} onChange={setEnabled} label={t('settings.whatsappEnable')} />
+      <div className="setting-row">
+        <div className="setting-row__text">
+          <div className="setting-row__title">{t('settings.whatsappEnable')}</div>
+          {!on && <div className="setting-row__hint">{t('messaging.offHint')}</div>}
+        </div>
+        <Toggle checked={on} onChange={setEnabled} label={t('settings.whatsappEnable')} />
+      </div>
 
       {/* This dialog is the exception to "no confirmation on reversible switches"
           (ConfirmDialog's own rule): what it risks is not a platform setting but the
@@ -805,7 +811,7 @@ export function WhatsAppPanel() {
 
       {/* Live state plus the queue depth, which is the honest answer to "why has my
           message not arrived?" — it is paced, so it may still be waiting its turn. */}
-      {s && (
+      {on && s && (
         <p className="setting-row__hint" style={{ marginBlockStart: '0.8rem' }}>
           {/* One line per distinct state. "Gateway down", "nothing created yet" and
               "created but not linked" have different fixes, so they must read differently. */}

@@ -22,6 +22,7 @@
  */
 import path from 'node:path';
 import { CONFIG_DIR } from '../config';
+import { log } from '../logger';
 import { readJson, writeJson } from '../util/json-store';
 import { getAdminEmail, getAdminPhone } from '../auth/store';
 import { listAppAlerts } from '../apps/manager';
@@ -71,8 +72,8 @@ const OS_ALERTS: { id: string; label: string; description: string }[] = [
   },
   {
     id: 'signal-link-lost',
-    label: 'Signal needs linking again',
-    description: "Signal signed the masjid's account out of this server, so messages have stopped going out.",
+    label: 'Signal stopped working',
+    description: "The masjid's Signal account can no longer be used from this server, so messages have stopped going out.",
   },
   {
     id: 'command-run',
@@ -333,6 +334,14 @@ export type AlertResult = {
  * and — for the platform's own alerts — the chat apps), each fail-soft. Returns which
  * channels succeeded. If the admin turned every channel off, nothing is sent.
  */
+/** Who gets the platform's alerts on a chat app, as that app names them. On Discord and
+ *  Signal, the one person chosen there, while they are still on the list and still linked. */
+export function alertRecipient(channel: ChatChannel): string | null {
+  if (channel === 'whatsapp') return getAdminPhone();
+  if (channel === 'discord') return getCommandPerson(getDiscordConfig().alertPersonId)?.discordId ?? null;
+  return getCommandPerson(getSignalConfig().alertPersonId)?.signalId ?? null;
+}
+
 export async function deliverAlert(input: AlertInput): Promise<AlertResult> {
   const ch = getAlertChannels(input.source, input.alertId);
   if (!ch.email && !ch.webhook && !CHAT_CHANNELS.some((c) => ch[c])) {
@@ -389,21 +398,22 @@ export async function deliverAlert(input: AlertInput): Promise<AlertResult> {
   const body = `${input.title || firstSentence(input.text)}\n\n${input.text}`;
   let whatsapp = false;
   if (ch.whatsapp) {
-    const to = getAdminPhone();
+    const to = alertRecipient('whatsapp');
     if (to) whatsapp = enqueueWhatsApp({ to, text: body, source: `alert:${input.source}` }).queued;
   }
 
-  // Discord and Signal → the one listed person chosen for alerts, while they are still on
-  // the list and still linked there. Official services with their own limits, so no queue.
+  // Discord and Signal → one chosen person. Services with their own limits, so no queue.
   let discord = false;
   if (ch.discord && isDiscordOn()) {
-    const to = getCommandPerson(getDiscordConfig().alertPersonId)?.discordId;
+    const to = alertRecipient('discord');
     if (to) discord = (await sendDiscordDm(to, body)).ok;
+    else log.warn(`Alerts: "${input.alertId}" was not sent on Discord, because nobody is chosen to get alerts there.`);
   }
   let signal = false;
   if (ch.signal && isSignalOn()) {
-    const to = getCommandPerson(getSignalConfig().alertPersonId)?.signalId;
+    const to = alertRecipient('signal');
     if (to) signal = (await sendSignalMessage(to, body)).ok;
+    else log.warn(`Alerts: "${input.alertId}" was not sent on Signal, because nobody is chosen to get alerts there.`);
   }
 
   return { delivered: email || webhook || whatsapp || discord || signal, email, webhook, whatsapp, discord, signal };

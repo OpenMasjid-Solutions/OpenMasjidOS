@@ -24,11 +24,13 @@ import {
   setCommandsEnabled,
   setPersonIdentity,
 } from '../../store/commands';
-import { CHAT_CHANNELS } from '../../commands/channels';
+import { CHAT_CHANNELS, type ChatChannel } from '../../commands/channels';
 import { cancelPairing, createPairing, openPairings } from '../../commands/pairing';
 import { isGrantable, listGrants } from '../../commands/registry';
 import { inboundStatus, observedEventShapes, reconcileWhatsAppInbound } from '../../notify/whatsapp-inbound';
 import { gatewayTraffic } from '../../notify/whatsapp-gateway';
+import { alertRecipient } from '../../notify/alerts';
+import { isWhatsAppConfigured } from '../../store/whatsapp';
 import { getAdminName, getAdminPhone } from '../../auth/store';
 
 const phone = z
@@ -41,6 +43,11 @@ const personId = z.string().min(1).max(60);
 const chatChannel = z.enum(CHAT_CHANNELS);
 const scopeKey = z.string().min(1).max(80);
 
+/** Its own switch outlives WhatsApp being switched off, so that turning it back on restores
+ *  the setup. Until then no command or code sent there would ever be heard. */
+const isOn = (channel: ChatChannel): boolean =>
+  areCommandsEnabled(channel) && (channel !== 'whatsapp' || isWhatsAppConfigured());
+
 /** Turn a store error ("that needs a country code") into a friendly 400. */
 function bad(err: unknown): never {
   throw new TRPCError({ code: 'BAD_REQUEST', message: (err as Error).message });
@@ -49,8 +56,13 @@ function bad(err: unknown): never {
 export const commandsRouter = router({
   get: protectedProcedure.query(() => ({
     enabled: areCommandsEnabled(),
-    /** Which chat apps are switched on. `enabled` above is WhatsApp's own switch. */
-    channels: CHAT_CHANNELS.map((channel) => ({ channel, enabled: areCommandsEnabled(channel) })),
+    /** Which chat apps take commands, and whether an alert sent there has anybody to go to.
+     *  `enabled` above is WhatsApp's own switch. */
+    channels: CHAT_CHANNELS.map((channel) => ({
+      channel,
+      enabled: isOn(channel),
+      hasAlertPerson: alertRecipient(channel) !== null,
+    })),
     people: listCommandPeople(),
     /** Codes waiting to be used, so a reloaded page still shows the one it made. */
     pairings: openPairings(Date.now()),
@@ -105,13 +117,17 @@ export const commandsRouter = router({
 
   removePerson: protectedProcedure
     .input(z.object({ id: personId }))
-    .mutation(({ input }) => ({ people: removeCommandPerson(input.id) })),
+    .mutation(({ input }) => {
+      const people = removeCommandPerson(input.id);
+      for (const channel of CHAT_CHANNELS) cancelPairing(channel, input.id);
+      return { people };
+    }),
 
   /** A one-time code this person sends from their own account, which links it to them. */
   pair: protectedProcedure
     .input(z.object({ id: personId, channel: chatChannel }))
     .mutation(({ input }) => {
-      if (!areCommandsEnabled(input.channel)) {
+      if (!isOn(input.channel)) {
         throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Switch that chat app on first.' });
       }
       if (!listCommandPeople().some((p) => p.id === input.id)) {
@@ -136,6 +152,8 @@ export const commandsRouter = router({
     .mutation(({ input }) => {
       try {
         setPersonIdentity(input.id, input.channel, input.value);
+        // Settled by hand. A code still out there would let whoever has it replace this.
+        cancelPairing(input.channel, input.id);
         return { people: listCommandPeople() };
       } catch (err) {
         bad(err);

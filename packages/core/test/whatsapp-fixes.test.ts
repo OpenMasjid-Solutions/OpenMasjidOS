@@ -423,7 +423,7 @@ test('an already-linked phone is changed in Settings, never in OpenWA’s own sc
   try {
     const r = await waGateway.requestPairingCode(PARENT);
     assert.equal(r.ok, false);
-    assert.match(String(r.error), /Settings → WhatsApp/);
+    assert.match(String(r.error), /Settings → Messaging → WhatsApp/);
     assert.doesNotMatch(String(r.error), /in OpenWA/);
   } finally {
     await gw.close();

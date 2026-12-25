@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * WhatsApp gateway config (Settings → WhatsApp). Admin-only, and deliberately shaped
+ * WhatsApp gateway config (Settings → Messaging → WhatsApp). Admin-only, and deliberately shaped
  * like the email router: the OpenWA API key is a secret (config/whatsapp.json, chmod
  * 600) and is never returned here — `get` is a sanitized view with an "is set" flag.
  *

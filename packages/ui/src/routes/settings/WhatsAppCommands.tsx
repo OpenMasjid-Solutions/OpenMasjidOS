@@ -1,27 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { trpc } from '../../lib/trpc';
 import { Toggle } from '../../components/Toggle';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { PhoneField } from '../../components/PhoneField';
-import { formatPhone } from '../../lib/phone';
 import { useToast } from '../../components/ToastProvider';
 import { errorText } from '../../lib/errors';
 import { StatusDot } from './shared';
 
 /**
- * Admin commands over WhatsApp.
- *
- * The matrix is TRANSPOSED relative to the alerts one: rows are scopes, columns are
- * people. The person axis is the small stable one (a masjid trusts a handful of
- * numbers); the scope axis grows with every app installed. Rows = people × columns =
- * a dozen apps is unusable at panel width.
- *
- * Each row lists the commands it grants, because "allow Yusuf !notice-board" is not
- * legible on its own — and an app can add a command in an update, so the admin should
- * be able to see what a grant currently covers.
+ * Admin commands over WhatsApp: its own on/off switch, and what to look at when nothing
+ * arrives. Who may send them, and what each person may do, is the People tab.
  */
 export function WhatsAppCommands() {
   const { t } = useTranslation();
@@ -31,9 +22,6 @@ export function WhatsAppCommands() {
   const status = trpc.commands.status.useQuery(undefined, { refetchInterval: 30_000 });
 
   const [askEnable, setAskEnable] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState<{ id: string; label: string } | null>(null);
-  const [newPhone, setNewPhone] = useState('');
-  const [newName, setNewName] = useState('');
 
   const refresh = () => {
     void utils.commands.get.invalidate();
@@ -42,25 +30,6 @@ export function WhatsAppCommands() {
   const onError = (e: unknown) => toast(errorText(e, t('errors.generic')), 'error');
 
   const setEnabled = trpc.commands.setEnabled.useMutation({ onSuccess: refresh, onError });
-  const addPerson = trpc.commands.addPerson.useMutation({
-    onSuccess: () => {
-      setNewPhone('');
-      setNewName('');
-      refresh();
-    },
-    onError,
-  });
-  // A whole number, not just the country code the phone field starts with (as linking asks).
-  const canAdd = !addPerson.isPending && newPhone.length >= 8 && newName.trim() !== '';
-  const removePerson = trpc.commands.removePerson.useMutation({
-    onSuccess: () => {
-      setConfirmRemove(null);
-      refresh();
-    },
-    onError,
-  });
-  const setScope = trpc.commands.setScope.useMutation({ onSuccess: refresh, onError });
-
   // The probe's verdict, in words. The raw counts are the evidence; the sentence is
   // what tells an admin whose problem it is.
   const [probeResult, setProbeResult] = useState<string | null>(null);
@@ -102,24 +71,8 @@ export function WhatsAppCommands() {
   });
 
   if (!cfg.data) return null;
-  const { enabled, people, grants, adminPhone, adminName } = cfg.data;
+  const { enabled } = cfg.data;
   const s = status.data;
-
-  // Group the rows the way the alerts matrix does, so OpenMasjidOS's two halves sit
-  // under one heading.
-  const groups = new Map<string, typeof grants>();
-  for (const g of grants) groups.set(g.group, [...(groups.get(g.group) ?? []), g]);
-
-  const colHead = {
-    width: '5rem',
-    textAlign: 'center' as const,
-    color: 'var(--color-ink-muted)',
-    fontSize: '0.8rem',
-    paddingInlineStart: '0.4rem',
-  };
-  const cell = { width: '5rem', display: 'flex', justifyContent: 'center', paddingInlineStart: '0.4rem' };
-
-  const alreadyListed = people.some((p) => p.phone === adminPhone);
 
   return (
     <div style={{ marginBlockStart: '1rem' }}>
@@ -148,143 +101,13 @@ export function WhatsAppCommands() {
 
       {enabled && (
         <>
-          {/* People. Kept visible even with the switch off would be pointless here —
-              but turning it off never DELETES the list, which would be surprising loss. */}
-          <div className="setting-row__title" style={{ marginBlockStart: '0.8rem' }}>
-            {t('settings.commandsPeople')}
-          </div>
-          <div className="setting-row__hint">{t('settings.commandsPeopleHint')}</div>
-
-          {people.length > 0 && (
-            <div className="glass-inset panel" style={{ marginBlock: '0.6rem', padding: '0.6rem 0.9rem' }}>
-              {people.map((p) => (
-                <div className="setting-row" key={p.id}>
-                  <div className="setting-row__text" style={{ flex: 1, minWidth: 0 }}>
-                    <div className="setting-row__title">{p.label}</div>
-                    <div className="setting-row__hint">
-                      {p.phone && formatPhone(p.phone)}
-                      {p.scopes.length === 0 && ` · ${t('settings.commandsNoGrants')}`}
-                    </div>
-                  </div>
-                  <button
-                    className="btn btn--sm"
-                    disabled={removePerson.isPending}
-                    onClick={() => setConfirmRemove({ id: p.id, label: p.label })}
-                  >
-                    {t('actions.remove')}
-                  </button>
-                </div>
-              ))}
+          <div className="setting-row" style={{ flexWrap: 'wrap' }}>
+            <div className="setting-row__text" style={{ flexBasis: '14rem' }}>
+              <div className="setting-row__title">{t('messaging.people.title')}</div>
+              <div className="setting-row__hint">{t('messaging.people.elsewhere')}</div>
             </div>
-          )}
-
-          {/* Aligned at the TOP, not the bottom. PhoneField carries its own hint under
-              the inputs, so bottom-aligning made every sibling hang two lines lower
-              than the number field it sits beside. Both blocks are label + control row,
-              so their labels and their inputs line up on their own. The Add button
-              lives INSIDE the name field's control row for the same reason — as a
-              third flex child it had no label above it and nothing to align to. */}
-          <div style={{ display: 'flex', gap: '0.9rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
-            <PhoneField
-              id="cmd-phone"
-              label={t('settings.commandsPhone')}
-              value={newPhone}
-              onChange={setNewPhone}
-              disabled={addPerson.isPending}
-            />
-            <div className="field" style={{ flex: '1 1 16rem', minInlineSize: '13rem' }}>
-              <label className="label" htmlFor="cmd-name">{t('settings.commandsName')}</label>
-              <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-                <input
-                  id="cmd-name"
-                  className="input glass-inset"
-                  style={{ flex: '1 1 auto', minInlineSize: '8rem' }}
-                  value={newName}
-                  maxLength={60}
-                  placeholder={t('settings.commandsNamePlaceholder')}
-                  disabled={addPerson.isPending}
-                  onChange={(e) => setNewName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && canAdd) {
-                      addPerson.mutate({ phone: newPhone, label: newName });
-                    }
-                  }}
-                />
-                <button
-                  className="btn btn--primary"
-                  style={{ flex: '0 0 auto' }}
-                  disabled={!canAdd}
-                  onClick={() => addPerson.mutate({ phone: newPhone, label: newName })}
-                >
-                  {t('settings.commandsAdd')}
-                </button>
-              </div>
-            </div>
+            <Link className="btn btn--sm" to="/settings/messaging/people">{t('messaging.goToPeople')}</Link>
           </div>
-          {/* Offered, never automatic: the admin's number was collected as a place to
-              send alerts, not as a way to authorise changes. No scopes are ticked.
-              On its own line so it cannot disturb the alignment above. */}
-          {adminPhone && !alreadyListed && (
-            <button
-              className="btn btn--sm"
-              style={{ marginBlockStart: '0.4rem' }}
-              onClick={() => addPerson.mutate({ phone: adminPhone, label: adminName || t('settings.commandsMe') })}
-            >
-              {t('settings.commandsAddMe')}
-            </button>
-          )}
-
-          {people.length > 0 && (
-            <>
-              <div className="setting-row__title" style={{ marginBlockStart: '1rem' }}>
-                {t('settings.commandsWhoCan')}
-              </div>
-              {/* Physical on purpose: `overflow-inline` is barely supported, and a
-                  horizontal scroller flips correctly in RTL on its own. */}
-              <div style={{ overflowX: 'auto' }}>
-                {[...groups.entries()].map(([group, rows]) => (
-                  <div key={group} style={{ marginBlockStart: '0.7rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'end', marginBlockEnd: '0.15rem' }}>
-                      <div className="setting-row__title" style={{ flex: 1, color: 'var(--color-ink-muted)' }}>
-                        {group}
-                      </div>
-                      {people.map((p) => (
-                        <div key={p.id} style={colHead}>{p.label}</div>
-                      ))}
-                    </div>
-                    {rows.map((r) => (
-                      <div className="setting-row" key={r.key}>
-                        <div className="setting-row__text" style={{ flex: 1, minWidth: 0 }}>
-                          <div className="setting-row__title">{r.label || `!${r.word}`}</div>
-                          <div className="setting-row__hint">
-                            {r.available
-                              ? r.commands.map((c) => c.label).join(' · ')
-                              : t('settings.commandsAppNone')}
-                          </div>
-                        </div>
-                        {people.map((p) =>
-                          r.available ? (
-                            <div key={p.id} style={cell}>
-                              <Toggle
-                                checked={p.scopes.includes(r.key)}
-                                onChange={(v) => setScope.mutate({ id: p.id, scope: r.key, allowed: v })}
-                                label={`${p.label} — ${r.group} ${r.label}`}
-                              />
-                            </div>
-                          ) : (
-                            // A third state, not a dead switch: there is nothing to grant.
-                            <div key={p.id} style={{ ...cell, alignItems: 'center' }}>
-                              <span className="hint">—</span>
-                            </div>
-                          ),
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
 
           {s && (
             <>
@@ -389,15 +212,6 @@ export function WhatsAppCommands() {
         cost={t('settings.commandsRiskCost')}
         confirmLabel={t('settings.commandsRiskAccept')}
         pending={setEnabled.isPending}
-      />
-      <ConfirmDialog
-        open={confirmRemove !== null}
-        onClose={() => setConfirmRemove(null)}
-        onConfirm={() => confirmRemove && removePerson.mutate({ id: confirmRemove.id })}
-        title={t('settings.commandsRemoveTitle', { name: confirmRemove?.label ?? '' })}
-        body={t('settings.commandsRemoveBody')}
-        confirmLabel={t('actions.remove')}
-        pending={removePerson.isPending}
       />
     </div>
   );

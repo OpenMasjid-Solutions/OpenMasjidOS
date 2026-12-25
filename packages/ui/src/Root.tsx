@@ -5,7 +5,7 @@
  * Because the shell only renders when authenticated, every route is guarded.
  */
 import { lazy, Suspense, useEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { trpc } from './lib/trpc';
 import { getCsrf } from './lib/session';
@@ -112,6 +112,10 @@ export function Root() {
                 and an error message can all send someone straight to the right place
                 instead of to the top of a long page. */}
             <Route path="/settings/:section" element={<Settings />} />
+            <Route path="/settings/:section/:tab" element={<Settings />} />
+            {/* Where WhatsApp was until it became a tab of Messaging. Alerts already sent
+                link here. */}
+            <Route path="/settings/whatsapp" element={<Navigate to="/settings/messaging/whatsapp" replace />} />
             <Route path="/design-system" element={<DesignSystem />} />
             <Route path="*" element={<NotFound />} />
           </Routes>

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * Platform settings only (CLAUDE.md §13) — appearance, account, email, WhatsApp,
+ * Platform settings only (CLAUDE.md §13) — appearance, account, email, messaging,
  * alerts, payments, remote access, advanced. No masjid/prayer config ever lives here;
  * that belongs to apps.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Download, Upload, GitBranch, RefreshCw, SquareTerminal, KeyRound, HardDrive, Bell, Heart, CreditCard, Globe, Power, AlertTriangle, Sparkles, MessageCircle, SlidersHorizontal } from 'lucide-react';
@@ -35,7 +35,7 @@ import { EagerNote } from './settings/EagerNote';
 import { NotificationsPanel } from './settings/NotificationsPanel';
 import { ScheduledBackupPanel } from './settings/ScheduledBackupPanel';
 import { EmailPanel } from './settings/EmailPanel';
-import { WhatsAppPanel } from './settings/WhatsAppPanel';
+import { MessagingPane } from './settings/MessagingPane';
 import { AlertsPanel } from './settings/AlertsPanel';
 import { StripePanel } from './settings/StripePanel';
 import { CloudflarePanel } from './settings/CloudflarePanel';
@@ -76,7 +76,7 @@ function updateSentence(
  *
  * Settings had grown to eleven stacked panels on one page — around three thousand lines
  * of it — and finding anything meant scrolling past everything. Each entry here is now a
- * pane of its own with its own address, so `/settings/whatsapp` can be linked to directly
+ * pane of its own with its own address, so `/settings/messaging` can be linked to directly
  * from an app's page, a toast, or the App Store, instead of dropping someone at the top
  * of the page to hunt.
  *
@@ -88,7 +88,7 @@ const SECTIONS = [
   { id: 'appearance', icon: Sparkles },
   { id: 'account', icon: KeyRound },
   { id: 'email', icon: Bell },
-  { id: 'whatsapp', icon: MessageCircle },
+  { id: 'messaging', icon: MessageCircle },
   { id: 'alerts', icon: AlertTriangle },
   { id: 'payments', icon: CreditCard },
   { id: 'remote', icon: Globe },
@@ -123,14 +123,19 @@ function SettingsNav({ active }: { active: SectionId }) {
     appearance: t('settings.nav.appearance'),
     account: t('settings.nav.account'),
     email: t('settings.nav.email'),
-    whatsapp: t('settings.nav.whatsapp'),
+    messaging: t('settings.nav.messaging'),
     alerts: t('settings.nav.alerts'),
     payments: t('settings.nav.payments'),
     remote: t('settings.nav.remote'),
     advanced: t('settings.nav.advanced'),
   };
+  // On a phone the strip scrolls sideways, and the open section can be off its edge.
+  const strip = useRef<HTMLElement>(null);
+  useEffect(() => {
+    strip.current?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [active]);
   return (
-    <nav className="settings-nav" aria-label={t('settings.title')}>
+    <nav ref={strip} className="settings-nav" aria-label={t('settings.title')}>
       {SECTIONS.map((s) => {
         const Icon = s.icon;
         return (
@@ -314,12 +319,9 @@ export function Settings() {
       {/* Email provider (SMTP / Resend, shared with apps via the Fabric) */}
       {show('email') && <EmailPanel />}
 
-      {/* WhatsApp gateway (OpenWA, shared with apps via the Fabric). Its own section
-          rather than sitting beside Email: it is the same kind of thing — an outbound
-          transport the platform owns on every app's behalf — but it carries a gateway
-          app, groups and admin commands with it, and stacked below Email it was a third
-          of the whole page. */}
-      {show('whatsapp') && <WhatsAppPanel />}
+      {/* The chat apps (WhatsApp, Discord, Signal), who may send them commands, and the
+          assistant: one tab each, each with its own address. */}
+      {show('messaging') && <MessagingPane />}
 
       {show('alerts') && (
         <>

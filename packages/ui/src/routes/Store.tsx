@@ -160,7 +160,7 @@ export function Store() {
                       {/* An engine the platform drives is not somewhere to go: it is reached
                           from Settings, as the dashboard and dock already have it. */}
                       {mine.managed ? (
-                        <Link to="/settings/whatsapp" className="btn btn--sm" style={{ marginInlineStart: 'auto' }}>
+                        <Link to={mine.id === 'signal-gateway' ? '/settings/messaging/signal' : '/settings/messaging/whatsapp'} className="btn btn--sm" style={{ marginInlineStart: 'auto' }}>
                           {t('nav.settings')}
                         </Link>
                       ) : (

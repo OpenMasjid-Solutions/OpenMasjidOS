@@ -281,7 +281,7 @@ export function Dashboard() {
                 : t('dashboard.whatsappDownBody')}
             </div>
           </div>
-          <Link className="btn btn--sm btn--primary" to="/settings/whatsapp">
+          <Link className="btn btn--sm btn--primary" to="/settings/messaging/whatsapp">
             {t('dashboard.whatsappDownAction')}
           </Link>
         </div>
