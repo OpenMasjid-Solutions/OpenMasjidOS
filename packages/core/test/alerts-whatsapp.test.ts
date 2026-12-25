@@ -30,9 +30,9 @@ const req = createRequire(__filename);
 const alerts = req('../src/notify/alerts') as typeof import('../src/notify/alerts');
 
 test('only the platform may route an alert to WhatsApp', () => {
-  assert.equal(alerts.whatsappAllowed('os'), true);
-  assert.equal(alerts.whatsappAllowed('students'), false);
-  assert.equal(alerts.whatsappAllowed('donations'), false);
+  assert.equal(alerts.chatAllowed('os'), true);
+  assert.equal(alerts.chatAllowed('students'), false);
+  assert.equal(alerts.chatAllowed('donations'), false);
 });
 
 test("an app's alert can never end up on the admin's phone, even if the file says so", () => {
@@ -60,10 +60,10 @@ test('the matrix tells the UI which rows may offer the column', () => {
   const types = alerts.listAlertTypes();
   const osRow = types.find((x) => x.source === 'os');
   assert.ok(osRow, 'the OS rows must exist');
-  assert.equal(osRow.whatsappAvailable, true);
+  assert.equal(osRow.chatAvailable, true);
   // Every non-OS row must be marked unavailable, whatever apps happen to be installed.
   for (const row of types.filter((x) => x.source !== 'os')) {
-    assert.equal(row.whatsappAvailable, false, `${row.source} must not offer the column`);
+    assert.equal(row.chatAvailable, false, `${row.source} must not offer the column`);
   }
 });
 

@@ -23,6 +23,9 @@ import { emailRouter } from './routers/email';
 import { whatsappRouter } from './routers/whatsapp';
 import { alertsRouter } from './routers/alerts';
 import { commandsRouter } from './routers/commands';
+import { discordRouter } from './routers/discord';
+import { signalRouter } from './routers/signal';
+import { aiRouter } from './routers/ai';
 
 export const appRouter = router({
   auth: authRouter,
@@ -42,6 +45,9 @@ export const appRouter = router({
   whatsapp: whatsappRouter,
   alerts: alertsRouter,
   commands: commandsRouter,
+  discord: discordRouter,
+  signal: signalRouter,
+  ai: aiRouter,
 });
 
 export type AppRouter = typeof appRouter;

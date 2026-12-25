@@ -205,10 +205,11 @@ test('nothing in commands/ can message anyone but the sender', () => {
   assert.ok(!/\bsendImmediate\s*\(/.test(exec), 'commands must not call sendImmediate directly');
   assert.ok(!/\bsendTestMessage\s*\(|\bsendTestToGroup\s*\(/.test(exec), 'commands must not use the test-send path');
 
-  // replyTo is called exactly once, inside the closure that captures the sender.
-  const replyCalls = exec.match(/replyTo\s*\(/g) ?? [];
-  assert.equal(replyCalls.length, 1, 'exactly one replyTo call site');
-  assert.match(exec, /await replyTo\(digits, cap\(text\)\)/, 'it must send to the captured sender');
+  // Each channel's sender is named once, in the SEND map, and SEND is used exactly once,
+  // inside the closure that captures the sender.
+  assert.ok(!/\b(replyTo|sendDiscordDm|sendSignalMessage)\s*\(/.test(exec), 'no sender is called by name');
+  assert.equal(exec.match(/\bSEND\[/g)?.length, 1, 'exactly one send call site');
+  assert.match(exec, /SEND\[channel\]\(senderId, cap\(text\)\)/, 'it must send to the captured sender');
 
   // And nothing in commands/ can construct a group send. Note this looks for
   // send-shaped CODE, not for the string "@g.us" — normalise.ts has to reason about
@@ -283,5 +284,5 @@ test('the executor never logs a message body', () => {
     if (!/log\.(error|warn|info|debug)\(/.test(line)) continue;
     assert.ok(!/\bbody\b/.test(line), `a logger line mentions the body: ${line.trim()}`);
   }
-  assert.match(exec, /parseCommand\(msg\.body,/, 'and it still reaches the parser');
+  assert.match(exec, /parseCommand\(prefixed \? msg\.body : /, 'and it still reaches the parser');
 });

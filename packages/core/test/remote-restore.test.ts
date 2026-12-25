@@ -621,7 +621,7 @@ test('A RESTORE PUTS ITS SETTINGS IN PLACE AT ONCE — not at the next restart',
     assert.equal(alerts.getAlertChannels('os', 'core-update').email, false, 'the restored alert routing is not the one in use');
     // Every store with a cache is reloaded.
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'system', 'restore.ts'), 'utf8');
-    for (const fn of ['reloadSettings', 'reloadEmailConfig', 'reloadStripeConfig', 'reloadWhatsAppConfig', 'reloadCommandConfig', 'reloadAlertChannels']) {
+    for (const fn of ['reloadSettings', 'reloadEmailConfig', 'reloadStripeConfig', 'reloadWhatsAppConfig', 'reloadCommandConfig', 'reloadAlertChannels', 'reloadDiscordConfig', 'reloadSignalConfig', 'reloadAssistantConfig']) {
       assert.match(src, new RegExp(`\\b${fn}\\(\\);`), fn);
     }
   } finally {

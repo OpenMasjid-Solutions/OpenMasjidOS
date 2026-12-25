@@ -223,7 +223,7 @@ test('a change the disk refuses is not believed in memory', () => {
     assert.equal(store.areCommandsEnabled(), true);
     // Recording when a command was last used is a nicety: a full or read-only card
     // must never turn it into a failed command.
-    assert.doesNotThrow(() => store.recordCommandUse(ALICE, Date.now() + 10 * 60_000));
+    assert.doesNotThrow(() => store.recordCommandUse(store.listCommandPeople()[0]!.id, Date.now() + 10 * 60_000));
     assert.equal(store.listCommandPeople()[0]!.lastUsedAt, null);
   } finally {
     fs.rmSync(blocker, { recursive: true, force: true });

@@ -174,8 +174,8 @@ test('THE ALERT CANNOT BE ROUTED OVER WHATSAPP — the channel it is reporting b
   // Enforced on READ, not merely hidden in the UI: the matrix is reachable outside it, and
   // routing this alert to WhatsApp puts it into a gateway that cannot deliver, where
   // `enqueue` returns {queued:false} and it vanishes with no log and no fallback.
-  assert.equal(alerts.whatsappAllowed('os', 'whatsapp-link-lost'), false);
-  assert.equal(alerts.whatsappAllowed('os', 'core-update'), true, 'other OS alerts are unaffected');
+  assert.equal(alerts.chatAllowed('os', 'whatsapp-link-lost'), false);
+  assert.equal(alerts.chatAllowed('os', 'core-update'), true, 'other OS alerts are unaffected');
 
   alerts.setAlertChannel('os', 'whatsapp-link-lost', 'whatsapp', true);
   assert.equal(
@@ -189,7 +189,7 @@ test('the alert is listed in the matrix, and shows WhatsApp as unavailable', () 
   const alerts = req('../src/notify/alerts') as typeof import('../src/notify/alerts');
   const row = alerts.listAlertTypes().find((a) => a.source === 'os' && a.id === 'whatsapp-link-lost');
   assert.ok(row, 'the monitor must not fire into a type the matrix does not list');
-  assert.equal(row!.whatsappAvailable, false);
+  assert.equal(row!.chatAvailable, false);
   assert.equal(row!.channels.email, true, 'email and webhook are on by default');
   assert.equal(row!.channels.webhook, true);
 });

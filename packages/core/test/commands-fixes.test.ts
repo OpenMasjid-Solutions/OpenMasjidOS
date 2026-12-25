@@ -110,6 +110,7 @@ const { handleInboundCommand } = req('../src/commands/execute') as typeof import
 const { say } = req('../src/commands/reply') as typeof import('../src/commands/reply');
 
 const ALICE = '15550101234';
+const ALICE_KEY = 'whatsapp:15550101234';
 const DISPLAY = { appId: 'display', appName: 'Notice Board', commands: [{ id: 'schedule', label: 'Schedule a notice' }] };
 let seq = 0;
 let lastDrop: string | null = null;
@@ -123,7 +124,8 @@ async function send(body: string, from = ALICE): Promise<string[]> {
       id: `m${++seq}`,
       chatId: `${from}@c.us`,
       authorId: null,
-      fromDigits: from,
+      channel: 'whatsapp',
+      senderId: from,
       fromMe: false,
       isDirect: true,
       timestampMs: now,
@@ -177,7 +179,7 @@ test('a held confirmation dies when another command is sent, so a later "ok" run
   const [prompt] = await send('!os stop donations');
   assert.match(prompt!, /Stop "Donations"\?/);
   await send('!os apps');
-  assert.equal(convo.hasPending(ALICE, Date.now()), false, 'the stop prompt was abandoned');
+  assert.equal(convo.hasPending(ALICE_KEY, Date.now()), false, 'the stop prompt was abandoned');
   assert.deepEqual(await send('ok'), [], 'a bare "ok" is ordinary conversation again');
   assert.equal(lastDrop, 'no-prefix');
   assert.ok(!world.calls.includes('stop:donations'), 'Donations was not stopped');
@@ -229,7 +231,7 @@ test('a confirmation re-checks the grant, so one removed since the prompt runs n
   saved.commands.people[0].scopes = [store.OS_READ];
   fs.writeFileSync(file, JSON.stringify(saved));
   store.reloadCommandConfig();
-  assert.ok(convo.hasPending(ALICE, Date.now()));
+  assert.ok(convo.hasPending(ALICE_KEY, Date.now()));
 
   const [answer] = await send('yes');
   assert.match(answer!, /You don't have access to !os stop/);
@@ -285,7 +287,7 @@ test('"stop" said to a "Stop …?" prompt reads as left alone, and a bare "!yes"
   const [prompt] = await send('!os stop donations');
   assert.match(prompt!, /Stop "Donations"\?/);
   assert.deepEqual(await send('!yes'), [say.needCode()]);
-  assert.ok(convo.hasPending(ALICE, Date.now()), 'the prompt is still waiting');
+  assert.ok(convo.hasPending(ALICE_KEY, Date.now()), 'the prompt is still waiting');
   assert.deepEqual(await send('stop'), [say.cancelled()]);
   assert.ok(!world.calls.includes('stop:donations'));
 });
@@ -306,7 +308,7 @@ test('the question that reaches the turn cap says to finish on the dashboard', a
   world.appAnswer = async () => ({ ok: true, text: 'And then?', followUpToken: 't1' });
   // Twelve questions already asked in this exchange — the most one may hold.
   for (let i = 0; i < 12; i++) {
-    convo.openSession(ALICE, { word: 'display', appLabel: 'Notice Board', commandId: 'schedule', token: 't1' }, Date.now());
+    convo.openSession(ALICE_KEY, { word: 'display', appLabel: 'Notice Board', commandId: 'schedule', token: 't1' }, Date.now());
   }
   const [last] = await send('Maghrib');
   assert.equal(last, `And then?\n\n${say.finishOnDashboard()}`);

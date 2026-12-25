@@ -4,6 +4,9 @@
  * Per-sender state: the menu they were shown, the app list they were shown, a pending
  * confirmation, and their inbound rate-limit bucket.
  *
+ * Keyed by channel AND sender (`SenderKey`), so nothing said on one channel can answer
+ * something asked on another.
+ *
  * One map, one eviction policy, one place to clear — because every one of these has
  * to die the moment a person's access is removed, and three separate stores would
  * eventually forget one.
@@ -13,6 +16,7 @@
  */
 import crypto from 'node:crypto';
 import type { AppListSnapshot, CommandEntry, MenuSnapshot } from './types';
+import type { SenderKey } from './channels';
 import { MENU_TTL_MS } from './parse';
 
 /** Deliberately much shorter than the menu TTL: this is the window in which a risky
@@ -78,13 +82,17 @@ interface Entry {
   apps: AppListSnapshot | null;
   pending: PendingConfirm | null;
   session: AppSession | null;
+  /** What they had said when the assistant asked them to be clearer. */
+  asked: { text: string; at: number } | null;
   lastInboundAt: number;
+  /** Counts their messages, so slow work can tell that a newer one has arrived. */
+  turn: number;
   tokens: number;
   tokensAt: number;
   throttledAt: number;
 }
 
-const state = new Map<string, Entry>();
+const state = new Map<SenderKey, Entry>();
 
 function fresh(now: number): Entry {
   return {
@@ -92,7 +100,9 @@ function fresh(now: number): Entry {
     apps: null,
     pending: null,
     session: null,
+    asked: null,
     lastInboundAt: now,
+    turn: 0,
     tokens: BUCKET_CAP,
     tokensAt: now,
     throttledAt: 0,
@@ -106,11 +116,11 @@ function sweep(now: number): void {
   for (const [k] of oldest.slice(0, state.size - MAX_TRACKED)) state.delete(k);
 }
 
-function entry(digits: string, now: number): Entry {
-  let e = state.get(digits);
+function entry(who: SenderKey, now: number): Entry {
+  let e = state.get(who);
   if (!e) {
     e = fresh(now);
-    state.set(digits, e);
+    state.set(who, e);
   }
   return e;
 }
@@ -118,23 +128,31 @@ function entry(digits: string, now: number): Entry {
 /** Record that this authorised sender just messaged us, and sweep.
  *  Insert BEFORE sweeping, or the cap is always overshot by the new entry — and the
  *  entry just touched is the newest, so it is never the one evicted. */
-export function touch(digits: string, now: number): void {
-  entry(digits, now).lastInboundAt = now;
+export function touch(who: SenderKey, now: number): void {
+  const e = entry(who, now);
+  e.lastInboundAt = now;
+  e.turn += 1;
   sweep(now);
 }
 
+/** Which of their messages is the latest. The assistant can take a minute, and an answer
+ *  to an older message must not replace what they have asked since. */
+export function turnOf(who: SenderKey): number {
+  return state.get(who)?.turn ?? 0;
+}
+
 /** The reply lane's guard: we only ever reply to someone who just messaged us, so a
- *  bug that passed the wrong digits still cannot message a stranger. */
-export function recentlyInbound(digits: string, now: number): boolean {
-  const e = state.get(digits);
+ *  bug that passed the wrong sender still cannot message a stranger. */
+export function recentlyInbound(who: SenderKey, now: number): boolean {
+  const e = state.get(who);
   return Boolean(e && now - e.lastInboundAt <= REPLY_WINDOW_MS);
 }
 
 // ── inbound rate limiting ────────────────────────────────────────────────────────
 
 /** Spend a token. False means "too many commands", not "not allowed". */
-export function takeToken(digits: string, now: number): boolean {
-  const e = entry(digits, now);
+export function takeToken(who: SenderKey, now: number): boolean {
+  const e = entry(who, now);
   const refill = Math.floor((now - e.tokensAt) / BUCKET_REFILL_MS);
   if (refill > 0) {
     e.tokens = Math.min(BUCKET_CAP, e.tokens + refill);
@@ -148,8 +166,8 @@ export function takeToken(digits: string, now: number): boolean {
 
 /** At most one "slow down" per sender per ten minutes — the notice must not itself
  *  become the flood. */
-export function shouldNoticeThrottle(digits: string, now: number): boolean {
-  const e = entry(digits, now);
+export function shouldNoticeThrottle(who: SenderKey, now: number): boolean {
+  const e = entry(who, now);
   if (now - e.throttledAt < THROTTLE_NOTICE_MS) return false;
   e.throttledAt = now;
   return true;
@@ -157,21 +175,21 @@ export function shouldNoticeThrottle(digits: string, now: number): boolean {
 
 // ── menus ────────────────────────────────────────────────────────────────────────
 
-export function setMenu(digits: string, word: string, ids: string[], now: number): void {
-  entry(digits, now).menu = { word, ids, at: now };
+export function setMenu(who: SenderKey, word: string, ids: string[], now: number): void {
+  entry(who, now).menu = { word, ids, at: now };
 }
 
-export function getMenu(digits: string): MenuSnapshot | null {
-  return state.get(digits)?.menu ?? null;
+export function getMenu(who: SenderKey): MenuSnapshot | null {
+  return state.get(who)?.menu ?? null;
 }
 
-export function setAppList(digits: string, ids: string[], now: number): void {
-  entry(digits, now).apps = { ids, at: now };
+export function setAppList(who: SenderKey, ids: string[], now: number): void {
+  entry(who, now).apps = { ids, at: now };
 }
 
 /** The numbered app list, only while it is the one they are looking at. */
-export function getAppList(digits: string, now: number): AppListSnapshot | null {
-  const a = state.get(digits)?.apps;
+export function getAppList(who: SenderKey, now: number): AppListSnapshot | null {
+  const a = state.get(who)?.apps;
   return a && now - a.at <= APP_LIST_TTL_MS ? a : null;
 }
 
@@ -188,16 +206,16 @@ export function getAppList(digits: string, now: number): AppListSnapshot | null 
  * specific prompt.
  */
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function makeCode(): string {
-  const bytes = crypto.randomBytes(4);
+export function makeCode(length = 4): string {
+  const bytes = crypto.randomBytes(length);
   return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
 }
 
 /** Ask for confirmation. Replaces any previous pending action — two live codes is how
  *  the wrong one gets confirmed. */
-export function setPending(digits: string, action: PendingAction, now: number): string {
+export function setPending(who: SenderKey, action: PendingAction, now: number): string {
   const code = makeCode();
-  entry(digits, now).pending = { code, askedAt: now, action };
+  entry(who, now).pending = { code, askedAt: now, action };
   return code;
 }
 
@@ -207,8 +225,8 @@ export type TakePending =
 
 /** Consume a pending confirmation. Single-use: a correct code is spent, so a
  *  re-sent message cannot run the action twice. */
-export function takePending(digits: string, code: string, now: number): TakePending {
-  const e = state.get(digits);
+export function takePending(who: SenderKey, code: string, now: number): TakePending {
+  const e = state.get(who);
   const p = e?.pending;
   if (!e || !p) return { ok: false, why: 'none' };
   if (now - p.askedAt > CONFIRM_TTL_MS) {
@@ -228,8 +246,8 @@ export function takePending(digits: string, code: string, now: number): TakePend
  * of two) cannot arise inside a live exchange. `!yes CODE` still works everywhere,
  * including with no exchange open, which is the only path available then.
  */
-export function takeConfirmed(digits: string, now: number): TakePending {
-  const e = state.get(digits);
+export function takeConfirmed(who: SenderKey, now: number): TakePending {
+  const e = state.get(who);
   const p = e?.pending;
   if (!e || !p) return { ok: false, why: 'none' };
   if (now - p.askedAt > CONFIRM_TTL_MS) {
@@ -257,19 +275,19 @@ export function takeConfirmed(digits: string, now: number): TakePending {
  * for every bare message from an authorised sender, and a security step should not
  * mutate per-sender state as a side effect.
  */
-export function hasPending(digits: string, now: number): boolean {
-  const p = state.get(digits)?.pending;
+export function hasPending(who: SenderKey, now: number): boolean {
+  const p = state.get(who)?.pending;
   return Boolean(p && now - p.askedAt <= CONFIRM_TTL_MS);
 }
 
 // ── app sessions ─────────────────────────────────────────────────────────────────
 
 export function openSession(
-  digits: string,
+  who: SenderKey,
   s: Omit<AppSession, 'turns' | 'openedAt' | 'lastAt'>,
   now: number,
 ): void {
-  const e = entry(digits, now);
+  const e = entry(who, now);
   const existing = e.session && e.session.word === s.word ? e.session : null;
   e.session = {
     ...s,
@@ -283,8 +301,8 @@ export function openSession(
 
 /** The live session, or null. Expiry is checked on READ so a stale one can never be
  *  used, whatever ran or did not run in the meantime. */
-export function getSession(digits: string, now: number): AppSession | null {
-  const e = state.get(digits);
+export function getSession(who: SenderKey, now: number): AppSession | null {
+  const e = state.get(who);
   const s = e?.session;
   if (!e || !s) return null;
   if (now - s.lastAt > SESSION_IDLE_MS || now - s.openedAt > SESSION_MAX_MS || s.turns > SESSION_MAX_TURNS) {
@@ -294,8 +312,8 @@ export function getSession(digits: string, now: number): AppSession | null {
   return s;
 }
 
-export function clearSession(digits: string): void {
-  const e = state.get(digits);
+export function clearSession(who: SenderKey): void {
+  const e = state.get(who);
   if (e) e.session = null;
 }
 
@@ -307,12 +325,28 @@ export function clearSession(digits: string): void {
  * confirmation it is holding — so ordinary conversation is untouched at every other
  * moment.
  */
-export function awaitingReply(digits: string, now: number): boolean {
-  return getSession(digits, now) !== null || hasPending(digits, now);
+export function awaitingReply(who: SenderKey, now: number): boolean {
+  return getSession(who, now) !== null || hasPending(who, now);
 }
 
-export function clearPending(digits: string): void {
-  const e = state.get(digits);
+// ── a question from the assistant ────────────────────────────────────────────────
+
+/** The assistant asked "which one?"; keep what they first said, for their answer. */
+export function setAsked(who: SenderKey, text: string, now: number): void {
+  entry(who, now).asked = { text, at: now };
+}
+
+/** What they first said, once, if they are answering soon enough. */
+export function takeAsked(who: SenderKey, now: number): string | null {
+  const e = state.get(who);
+  const a = e?.asked;
+  if (!e || !a) return null;
+  e.asked = null;
+  return now - a.at <= SESSION_IDLE_MS ? a.text : null;
+}
+
+export function clearPending(who: SenderKey): void {
+  const e = state.get(who);
   if (e) e.pending = null;
 }
 

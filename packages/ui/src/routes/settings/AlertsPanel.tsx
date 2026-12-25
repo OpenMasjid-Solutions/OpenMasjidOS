@@ -76,7 +76,7 @@ export function AlertsPanel() {
                   paddingInlineStart: '0.4rem',
                 }}
               >
-                {r.whatsappAvailable ? (
+                {r.chatAvailable ? (
                   <Toggle
                     checked={r.channels.whatsapp}
                     onChange={(v) => setChannel.mutate({ source: r.source, id: r.id, channel: 'whatsapp', enabled: v })}

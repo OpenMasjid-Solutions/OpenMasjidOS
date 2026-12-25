@@ -4,7 +4,7 @@
  * Platform-managed apps: catalog apps the OS itself drives, rather than ones a masjid
  * uses directly.
  *
- * OpenWA is the first. It is a WhatsApp *engine*, not a destination — the platform owns
+ * OpenWA is the first, the Signal gateway the second. OpenWA is a WhatsApp *engine*, not a destination — the platform owns
  * its session, creates it, starts it, requests the pairing code and does every send
  * through one paced queue (`notify/whatsapp.ts`). Presenting it as an ordinary app card
  * invites exactly the actions that break that: linking a second phone in its own web UI,
@@ -18,13 +18,16 @@
  *
  * Deliberately a platform-side list rather than a manifest flag: the catalog is owned by
  * OpenMasjidAPPS, and which apps this OS drives itself is this repo's business, not the
- * catalog's. If a second one ever appears, that is the moment to reconsider.
+ * catalog's.
  */
 
 /** Catalog id of the WhatsApp gateway the platform drives. */
 export const OPENWA_APP_ID = 'openwa';
 
-const MANAGED = new Set<string>([OPENWA_APP_ID]);
+/** Catalog id of the Signal gateway the platform drives (a linked Signal account). */
+export const SIGNAL_APP_ID = 'signal-gateway';
+
+const MANAGED = new Set<string>([OPENWA_APP_ID, SIGNAL_APP_ID]);
 
 export function isPlatformManaged(id: string): boolean {
   return MANAGED.has(id);
@@ -40,10 +43,14 @@ export function isPlatformManaged(id: string): boolean {
  *
  * Pure, so the rule is testable without a catalog fetch or a config file.
  */
-export function visibleCatalog<T extends { id: string }>(apps: T[], opts: { whatsappEnabled: boolean }): T[] {
+export function visibleCatalog<T extends { id: string }>(
+  apps: T[],
+  opts: { whatsappEnabled: boolean; signalEnabled: boolean },
+): T[] {
   return apps.filter((a) => {
     if (!isPlatformManaged(a.id)) return true;
     if (a.id === OPENWA_APP_ID) return opts.whatsappEnabled;
+    if (a.id === SIGNAL_APP_ID) return opts.signalEnabled;
     // A managed app nobody has wired a gate to stays hidden — fail closed, so adding an
     // id to MANAGED can never accidentally leave it visible.
     return false;

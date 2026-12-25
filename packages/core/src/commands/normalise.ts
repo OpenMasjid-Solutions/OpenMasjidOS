@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * Read an inbound message off whatever shape the gateway emits.
+ * Read an inbound WHATSAPP message off whatever shape the gateway emits. (Discord and
+ * Signal have documented payloads; their clients in notify/ build the same shape directly.)
  *
  * OpenWA's real-time event payload is not in its public API docs, and the gateways in
  * this space (whatsapp-web.js, Baileys, and wrappers over both) disagree about nearly
@@ -30,38 +31,9 @@
  * A partially parseable message is dropped, never guessed at.
  */
 import { jidDigits, isDirectJid, isPersonalChatJid, toDigits } from '../util/phone';
+import type { InboundMessage } from './types';
 
-export interface InboundMessage {
-  /** '' when the gateway sent none — the gate then derives a dedupe key. */
-  id: string;
-  chatId: string;
-  /** The individual sender. In a group this is `author`, not `chatId`. */
-  authorId: string | null;
-  /** The sender's phone digits, or null when the JID is not a phone (e.g. @lid). */
-  fromDigits: string | null;
-  fromMe: boolean;
-  isDirect: boolean;
-  timestampMs: number | null;
-  /** NEVER logged. */
-  body: string;
-  type: string | null;
-  hasMedia: boolean;
-  /**
-   * The address space the chat used — `c.us`, `lid`, `g.us`, … Diagnostics only, and
-   * safe to surface: it is the domain half of the JID, never the number.
-   *
-   * Earns its place because "we rejected this" and "we could not tell who sent it"
-   * were the same drop reason on a real install, and the difference is the whole fix.
-   */
-  shape: string;
-  /**
-   * The sender's JID when we could not get a phone number out of it — i.e. a `@lid`
-   * privacy id. Set only when `isDirect` is true and `fromDigits` is null, so it reads
-   * as "this is a real one-to-one chat whose sender we cannot yet name". The gateway
-   * can resolve it over REST; see `resolveLidPhone`.
-   */
-  senderJid: string | null;
-}
+export type { InboundMessage };
 
 export type NormaliseResult =
   | { ok: true; msg: InboundMessage }
@@ -172,7 +144,7 @@ export function normaliseInbound(args: unknown[]): NormaliseResult {
   // Who sent it, in order of authority. A `@lid` sender has NO phone number in its
   // JID — that is the point of a privacy id — so the gateway's resolved number is the
   // only way to identify them, and the contact cache is the last resort.
-  const fromDigits = isDirect
+  const senderId = isDirect
     ? (toDigits(firstString(root, ['senderPhone']) ?? '') ??
       jidDigits(authorId) ??
       jidDigits(chatId) ??
@@ -203,15 +175,16 @@ export function normaliseInbound(args: unknown[]): NormaliseResult {
   // Only worth resolving when the chat is genuinely one-to-one and the sender has no
   // number in their address. `author` first: in any shape where both exist, that is
   // the person rather than the conversation.
-  const senderJid = isDirect && !fromDigits ? (authorId ?? firstString(root, ['from']) ?? chatId) : null;
+  const senderJid = isDirect && !senderId ? (authorId ?? firstString(root, ['from']) ?? chatId) : null;
 
   return {
     ok: true,
     msg: {
+      channel: 'whatsapp',
       id,
       chatId,
       authorId,
-      fromDigits,
+      senderId,
       fromMe,
       isDirect,
       timestampMs,

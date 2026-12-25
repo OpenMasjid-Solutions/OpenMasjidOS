@@ -26,16 +26,16 @@ function codeOf(rel: string): string {
 const CATALOG = [{ id: 'prayer-times' }, { id: 'openwa' }, { id: 'donations' }];
 
 test('the gateway is hidden from the store until WhatsApp is switched on', () => {
-  const off = managed.visibleCatalog(CATALOG, { whatsappEnabled: false }).map((a) => a.id);
+  const off = managed.visibleCatalog(CATALOG, { whatsappEnabled: false, signalEnabled: false }).map((a) => a.id);
   assert.deepEqual(off, ['prayer-times', 'donations'], 'installing a WhatsApp client must not be a browsing accident');
 
-  const on = managed.visibleCatalog(CATALOG, { whatsappEnabled: true }).map((a) => a.id);
+  const on = managed.visibleCatalog(CATALOG, { whatsappEnabled: true, signalEnabled: false }).map((a) => a.id);
   assert.deepEqual(on, ['prayer-times', 'openwa', 'donations'], 'and appears once the admin has opted in');
 });
 
 test('ordinary apps are never affected by the gate', () => {
   const apps = [{ id: 'a' }, { id: 'b' }];
-  assert.deepEqual(managed.visibleCatalog(apps, { whatsappEnabled: false }), apps);
+  assert.deepEqual(managed.visibleCatalog(apps, { whatsappEnabled: false, signalEnabled: false }), apps);
 });
 
 test('a managed app with no gate wired up stays hidden', () => {

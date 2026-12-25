@@ -106,7 +106,7 @@ test("ALERTS: clearing the WhatsApp column stops a re-enable silently messaging 
   alerts.setAlertChannel('os', 'core-update', 'whatsapp', true);
   assert.equal(alerts.getAlertChannels('os', 'app-offline').whatsapp, true, 'precondition');
 
-  alerts.clearWhatsAppChannels();
+  alerts.clearChatAlerts('whatsapp');
 
   // The reason this matters: the column defaults to OFF precisely so that an upgrade can
   // never silently start messaging a phone. A delete-then-reinstall owes the same
@@ -118,7 +118,7 @@ test("ALERTS: clearing the WhatsApp column stops a re-enable silently messaging 
 test('clearing the WhatsApp column leaves email and the webhook alone', () => {
   alerts.setAlertChannel('os', 'app-offline', 'email', false);
   alerts.setAlertChannel('os', 'app-offline', 'whatsapp', true);
-  alerts.clearWhatsAppChannels();
+  alerts.clearChatAlerts('whatsapp');
   const c = alerts.getAlertChannels('os', 'app-offline');
   assert.equal(c.whatsapp, false);
   assert.equal(c.email, false, 'an unrelated choice must not be reset by a WhatsApp delete');
@@ -127,7 +127,7 @@ test('clearing the WhatsApp column leaves email and the webhook alone', () => {
 
 test('clearing the WhatsApp column persists — it must survive a restart', () => {
   alerts.setAlertChannel('os', 'app-update', 'whatsapp', true);
-  alerts.clearWhatsAppChannels();
+  alerts.clearChatAlerts('whatsapp');
   const file = path.join(process.env.OPENMASJID_DATA_DIR!, 'config', 'alerts.json');
   const raw = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '{}';
   assert.doesNotMatch(raw, /"whatsapp"\s*:\s*true/, 'no row may still say whatsapp:true on disk');
@@ -140,7 +140,7 @@ test('COMMANDS: delete empties the authorised-sender list', () => {
   commands.addCommandPerson('15550109999', 'Treasurer', []);
   assert.equal(commands.listCommandPeople().length, 2, 'precondition');
 
-  commands.clearCommandPeople();
+  commands.clearChannelIdentities('whatsapp');
 
   // A phone on this list can start, stop and update a masjid's apps with no password
   // step. Leaving it behind means re-enabling WhatsApp months later silently re-arms
@@ -186,8 +186,8 @@ test('the delete clears every store that holds WhatsApp state', () => {
     'deleteWhatsAppConfig', // the key, session, linked number, groups
     'clearQueueStore', // queued message bodies on disk
     'clearWhatsAppRuntime', // the same in memory, plus the lid->phone cache
-    'clearWhatsAppChannels', // the alerts matrix
-    'clearCommandPeople', // the trustee phone list
+    'clearChatAlerts', // the alerts matrix
+    'clearChannelIdentities', // the trustee phone list
     'setCommandsEnabled', // and the switch itself
   ]) {
     assert.match(src, new RegExp(`${fn}\\(`), `a full delete must call ${fn}()`);

@@ -31,7 +31,7 @@ export function WhatsAppCommands() {
   const status = trpc.commands.status.useQuery(undefined, { refetchInterval: 30_000 });
 
   const [askEnable, setAskEnable] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState<{ phone: string; label: string } | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<{ id: string; label: string } | null>(null);
   const [newPhone, setNewPhone] = useState('');
   const [newName, setNewName] = useState('');
 
@@ -158,18 +158,18 @@ export function WhatsAppCommands() {
           {people.length > 0 && (
             <div className="glass-inset panel" style={{ marginBlock: '0.6rem', padding: '0.6rem 0.9rem' }}>
               {people.map((p) => (
-                <div className="setting-row" key={p.phone}>
+                <div className="setting-row" key={p.id}>
                   <div className="setting-row__text" style={{ flex: 1, minWidth: 0 }}>
                     <div className="setting-row__title">{p.label}</div>
                     <div className="setting-row__hint">
-                      {formatPhone(p.phone)}
+                      {p.phone && formatPhone(p.phone)}
                       {p.scopes.length === 0 && ` · ${t('settings.commandsNoGrants')}`}
                     </div>
                   </div>
                   <button
                     className="btn btn--sm"
                     disabled={removePerson.isPending}
-                    onClick={() => setConfirmRemove({ phone: p.phone, label: p.label })}
+                    onClick={() => setConfirmRemove({ id: p.id, label: p.label })}
                   >
                     {t('actions.remove')}
                   </button>
@@ -249,7 +249,7 @@ export function WhatsAppCommands() {
                         {group}
                       </div>
                       {people.map((p) => (
-                        <div key={p.phone} style={colHead}>{p.label}</div>
+                        <div key={p.id} style={colHead}>{p.label}</div>
                       ))}
                     </div>
                     {rows.map((r) => (
@@ -264,16 +264,16 @@ export function WhatsAppCommands() {
                         </div>
                         {people.map((p) =>
                           r.available ? (
-                            <div key={p.phone} style={cell}>
+                            <div key={p.id} style={cell}>
                               <Toggle
                                 checked={p.scopes.includes(r.key)}
-                                onChange={(v) => setScope.mutate({ phone: p.phone, scope: r.key, allowed: v })}
+                                onChange={(v) => setScope.mutate({ id: p.id, scope: r.key, allowed: v })}
                                 label={`${p.label} — ${r.group} ${r.label}`}
                               />
                             </div>
                           ) : (
                             // A third state, not a dead switch: there is nothing to grant.
-                            <div key={p.phone} style={{ ...cell, alignItems: 'center' }}>
+                            <div key={p.id} style={{ ...cell, alignItems: 'center' }}>
                               <span className="hint">—</span>
                             </div>
                           ),
@@ -393,7 +393,7 @@ export function WhatsAppCommands() {
       <ConfirmDialog
         open={confirmRemove !== null}
         onClose={() => setConfirmRemove(null)}
-        onConfirm={() => confirmRemove && removePerson.mutate({ phone: confirmRemove.phone })}
+        onConfirm={() => confirmRemove && removePerson.mutate({ id: confirmRemove.id })}
         title={t('settings.commandsRemoveTitle', { name: confirmRemove?.label ?? '' })}
         body={t('settings.commandsRemoveBody')}
         confirmLabel={t('actions.remove')}

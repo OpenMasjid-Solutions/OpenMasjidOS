@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * Every word the platform says back over WhatsApp. Pure — strings in, strings out.
+ * Every word the platform says back in a chat app. Pure — strings in, strings out.
  *
  * Rules, all of them enforced by test/command-reply.test.ts:
  *
@@ -112,7 +112,8 @@ function numbered(intro: string, lines: string[], outro: string): string {
 
 // ── the replies ──────────────────────────────────────────────────────────────────
 
-export function helpText(name: string, namespaces: CommandNamespace[]): string {
+/** `plainWords`: the assistant is on, so they need not type a command at all. */
+export function helpText(name: string, namespaces: CommandNamespace[], plainWords = false): string {
   if (namespaces.length === 0) {
     return "You're on the list, but nothing has been shared with you yet. Ask whoever looks after the server.";
   }
@@ -121,7 +122,8 @@ export function helpText(name: string, namespaces: CommandNamespace[]): string {
   );
   return cap(
     `Hello ${name}. Here's what you can ask me.\n\n${lines.join('\n')}\n\n` +
-      'Send one of those on its own to see what it can do.',
+      'Send one of those on its own to see what it can do.' +
+      (plainWords ? ' Or just say what you need in your own words.' : ''),
   );
 }
 
@@ -194,6 +196,21 @@ export function confirmText(question: string, consequence: string, code: string)
   );
 }
 
+/** The assistant's reading of a message, held for a yes. `did` names the command in the
+ *  admin's words, `command` is exactly what will run; both come from the platform's own
+ *  list, and nothing the model wrote is in either except the command's own argument. */
+export function intendedText(did: string, command: string, consequence: string): string {
+  return cap(
+    `Intended action: ${did} (${command}).${consequence ? `\n${consequence}` : ''}\n\n` +
+      `Reply YES within ${CONFIRM_TTL_MS / 1000} seconds to run it, or NO to cancel.`,
+  );
+}
+
+/** Always sent for a voice note, before anything is made of it. */
+export function heardText(transcript: string): string {
+  return cap(`Heard: "${transcript}"`);
+}
+
 export const say = {
   notAllowed: (word: string) => `You don't have access to !${word}. Ask whoever looks after the server.`,
   unknownNamespace: (word: string, suggestion?: string) =>
@@ -227,7 +244,13 @@ export const say = {
   // failure is what pushes an admin into retrying the thing that is already running.
   busy: (message: string) => message,
   managedApp: (name: string) =>
-    `${name} is managed from Settings, because changing it here would disconnect WhatsApp.`,
+    `${name} is managed from Settings, because changing it here would disconnect your messages.`,
+  linked: (label: string) => `Done - this account is now linked to ${label}. Send !help to see what you can ask me.`,
+  notLinked: () => "That code worked, but this account couldn't be linked. Have a look on the dashboard.",
+  typeYourAnswer: () => "I'm waiting for an answer, so please type it - I can't take that one from a voice note.",
+  thinking: () => 'One moment, I am working out what you mean.',
+  overtaken: () => "You've sent something else since, so I've left that one alone.",
+  notUnderstood: () => "That's not something I can do from here. Send !help to see what I can.",
   // There is no `budgetSpent` message any more. It said "I've hit today's WhatsApp
   // limit, so I've not run that" and was shown for every mutating command — including
   // `!os update`, which is how it was found — because the allowance it reported on is

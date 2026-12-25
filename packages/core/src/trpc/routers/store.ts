@@ -13,6 +13,7 @@ import { fetchCatalog, findCatalogApp } from '../../store/catalog';
 import { installCatalogApp } from '../../apps/manager';
 import { visibleCatalog } from '../../apps/managed';
 import { getWhatsAppConfig } from '../../store/whatsapp';
+import { getSignalConfig } from '../../store/signal';
 import { checkCompose } from '../../apps/compose-validate';
 import { UpdateBusyError } from '../../system/update-lock';
 
@@ -29,7 +30,10 @@ import { UpdateBusyError } from '../../system/update-lock';
  * grid, the search, and anything added later.
  */
 function visibleToAdmin(apps: Awaited<ReturnType<typeof fetchCatalog>>) {
-  return visibleCatalog(apps, { whatsappEnabled: getWhatsAppConfig().provider !== 'none' });
+  return visibleCatalog(apps, {
+    whatsappEnabled: getWhatsAppConfig().provider !== 'none',
+    signalEnabled: getSignalConfig().enabled,
+  });
 }
 
 export const storeRouter = router({

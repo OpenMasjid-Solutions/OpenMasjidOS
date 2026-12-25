@@ -4,11 +4,12 @@
  * Admin alerts + a granular per-alert × per-channel matrix (UniFi-style). An alert
  * is a message the ADMIN cares about — an app going offline, an app-declared event
  * (a camera/reader offline, a failed payment). For each alert type the admin
- * chooses from the admin **email**, the **webhook**, and — for most OS alerts —
- * the admin's **WhatsApp** number. Email and webhook default ON; WhatsApp
- * defaults OFF, because it runs through an unofficial client whose linked number can be
- * restricted — that is a risk an admin takes deliberately, not one that starts the
- * moment a gateway is configured.
+ * chooses from the admin **email**, the **webhook**, and — for most OS alerts — the chat
+ * apps: the admin's **WhatsApp** number, and one listed person on **Discord** and on
+ * **Signal**. Email and webhook default ON; every chat app defaults OFF. WhatsApp runs
+ * through an unofficial client whose linked number can be restricted — a risk an admin
+ * takes deliberately, not one that starts the moment a gateway is configured — and no
+ * chat app starts messaging anybody because it was connected for commands.
  *
  * (End-user mail — a receipt to a donor, a notice to a parent/teacher — is NOT an
  * alert and is handled entirely by the app via POST /api/fabric/email. The matrix
@@ -26,6 +27,12 @@ import { getAdminEmail, getAdminPhone } from '../auth/store';
 import { listAppAlerts } from '../apps/manager';
 import { sendBrandedEmail } from './email';
 import { sendNotification, type NotifyInput } from './notify';
+import { sendDiscordDm } from './discord-gateway';
+import { sendSignalMessage } from './signal-gateway';
+import { CHAT_CHANNELS, type ChatChannel } from '../commands/channels';
+import { getCommandPerson } from '../store/commands';
+import { getDiscordConfig, isDiscordOn } from '../store/discord';
+import { getSignalConfig, isSignalOn } from '../store/signal';
 import { enqueue as enqueueWhatsApp } from './whatsapp';
 
 // OS built-in alert types (source = 'os').
@@ -58,10 +65,20 @@ const OS_ALERTS: { id: string; label: string; description: string }[] = [
       "WhatsApp signed the masjid's phone out, so messages have stopped going out. They are held until you link it again.",
   },
   {
+    id: 'discord-disconnected',
+    label: 'Discord stopped working',
+    description: 'Discord no longer accepts your bot, so it has stopped answering. It needs a new token or a setting changed.',
+  },
+  {
+    id: 'signal-link-lost',
+    label: 'Signal needs linking again',
+    description: "Signal signed the masjid's account out of this server, so messages have stopped going out.",
+  },
+  {
     id: 'command-run',
-    label: 'Something was changed from WhatsApp',
+    label: 'Something was changed from a chat app',
     description:
-      'Someone on your commands list started, stopped or updated an app by sending a message. There is one admin account, so this is the record of who did what.',
+      'Someone on your list started, stopped or updated an app by sending a message on WhatsApp, Discord or Signal. There is one admin account, so this is the record of who did what.',
   },
 ];
 
@@ -75,9 +92,15 @@ export interface AlertChannels {
    * starts sending because they configured a gateway.
    */
   whatsapp: boolean;
+  /** A direct message from the masjid's own Discord bot, to the person chosen in
+   *  Settings → Messaging → Discord. Off by default. */
+  discord: boolean;
+  /** The same over the masjid's own Signal account. Off by default. */
+  signal: boolean;
 }
-const DEFAULT_CHANNELS: AlertChannels = { email: true, webhook: true, whatsapp: false };
-const isDefault = (c: AlertChannels) => c.email && c.webhook && !c.whatsapp;
+const NO_CHAT = { whatsapp: false, discord: false, signal: false };
+const DEFAULT_CHANNELS: AlertChannels = { email: true, webhook: true, ...NO_CHAT };
+const isDefault = (c: AlertChannels) => c.email && c.webhook && !CHAT_CHANNELS.some((ch) => c[ch]);
 
 const ALERTS_PATH = path.join(CONFIG_DIR, 'alerts.json');
 interface AlertsFile {
@@ -94,16 +117,22 @@ function load(): Map<string, AlertChannels> {
   const map = new Map<string, AlertChannels>();
   if (file.channels) {
     for (const [k, v] of Object.entries(file.channels)) {
-      // Email/webhook: absent means ON (their default). WhatsApp: absent means OFF —
-      // which is also what every file written before WhatsApp existed says, so an
-      // upgrade never silently starts messaging phones.
-      map.set(k, { email: v.email !== false, webhook: v.webhook !== false, whatsapp: v.whatsapp === true });
+      // Email/webhook: absent means ON (their default). A chat app: absent means OFF —
+      // which is also what every file written before it existed says, so an upgrade never
+      // silently starts messaging people.
+      map.set(k, {
+        email: v.email !== false,
+        webhook: v.webhook !== false,
+        whatsapp: v.whatsapp === true,
+        discord: v.discord === true,
+        signal: v.signal === true,
+      });
     }
   }
   // Migrate a legacy fully-disabled set → every channel off.
   if (Array.isArray(file.disabled)) {
     for (const k of file.disabled) {
-      if (!map.has(k)) map.set(k, { email: false, webhook: false, whatsapp: false });
+      if (!map.has(k)) map.set(k, { email: false, webhook: false, ...NO_CHAT });
     }
   }
   return map;
@@ -121,7 +150,7 @@ function persist(): void {
 }
 
 /**
- * WhatsApp is an OS-only channel.
+ * The chat apps are for the platform's own alerts only.
  *
  * The matrix routes alerts to the ADMIN. For the platform's own alerts that is the whole
  * story, so a WhatsApp column makes sense. For an app's alerts it does not: an app that
@@ -132,32 +161,34 @@ function persist(): void {
  * the same paced queue.
  *
  * Offering an app a WhatsApp toggle here implied the platform could route its messages to
- * the right people, which it cannot: it knows one number, the admin's.
+ * the right people, which it cannot: it knows one number, the admin's. The same goes for
+ * Discord and Signal, where it knows one account, the one chosen in Settings.
  *
  * Email and the webhook stay available to apps, because those genuinely are "tell the
  * admin something happened".
  */
-export function whatsappAllowed(source: string, alertId?: string): boolean {
+export function chatAllowed(source: string, alertId?: string): boolean {
   if (source !== 'os') return false;
-  // The one OS alert WhatsApp cannot carry: it fires BECAUSE WhatsApp is down. Routing it
-  // there sends it into a gateway that cannot deliver, where `enqueue` returns
-  // {queued:false} and it disappears with no log and no fallback — the same silent failure
-  // documented on `clearWhatsAppChannels` below. Refused rather than merely hidden, because
-  // the matrix is reachable outside the UI.
-  if (alertId && WHATSAPP_IMPOSSIBLE.has(alertId)) return false;
+  // The OS alerts no chat app may carry: they fire BECAUSE one is down. Routing
+  // whatsapp-link-lost to WhatsApp sends it into a gateway that cannot deliver, where
+  // `enqueue` returns {queued:false} and it disappears with no log and no fallback — the
+  // same silent failure documented on `clearChatAlerts` below. Not one another either:
+  // whatever took one down (the internet, a restart) may well have taken the next.
+  // Refused rather than merely hidden, because the matrix is reachable outside the UI.
+  if (alertId && CHAT_IMPOSSIBLE.has(alertId)) return false;
   return true;
 }
 
-/** OS alerts that must never be routed over WhatsApp, whatever the config says. */
-const WHATSAPP_IMPOSSIBLE = new Set(['whatsapp-link-lost']);
+/** OS alerts that only ever go by email and webhook, whatever the config says. */
+const CHAT_IMPOSSIBLE = new Set(['whatsapp-link-lost', 'discord-disconnected', 'signal-link-lost']);
 
 /** The channel routing for an alert type — defaults to email + webhook on. */
 export function getAlertChannels(source: string, id: string): AlertChannels {
   const stored = channels.get(key(source, id)) ?? { ...DEFAULT_CHANNELS };
   // Enforced on READ, so a file written while the column existed for apps (or edited by
   // hand) cannot keep sending an app's alerts to the admin's phone. The id is passed too,
-  // because one OS alert (whatsapp-link-lost) can never use that channel either.
-  return whatsappAllowed(source, id) ? stored : { ...stored, whatsapp: false };
+  // because an alert about a chat app being down can never use one either.
+  return chatAllowed(source, id) ? stored : { ...stored, ...NO_CHAT };
 }
 
 /** Turn a single channel on/off for an alert type. Non-default choices are
@@ -165,7 +196,7 @@ export function getAlertChannels(source: string, id: string): AlertChannels {
 export function setAlertChannel(source: string, id: string, channel: keyof AlertChannels, enabled: boolean): void {
   // The UI does not offer this, but the procedure is reachable — refuse rather than
   // storing a preference that `getAlertChannels` would then ignore.
-  if (channel === 'whatsapp' && !whatsappAllowed(source, id)) return;
+  if (channel !== 'email' && channel !== 'webhook' && !chatAllowed(source, id)) return;
   const next: AlertChannels = { ...getAlertChannels(source, id), [channel]: enabled };
   if (isDefault(next)) channels.delete(key(source, id));
   else channels.set(key(source, id), next);
@@ -173,7 +204,7 @@ export function setAlertChannel(source: string, id: string, channel: keyof Alert
 }
 
 /**
- * Turn the WhatsApp column off on every alert row, everywhere.
+ * Turn one chat app's column off on every alert row, everywhere. For deleting its setup.
  *
  * Needed because the matrix outlives the gateway. A row the admin switched on is written
  * to disk (the default is off, so only the ON choices are stored), and deleting OpenWA
@@ -187,11 +218,11 @@ export function setAlertChannel(source: string, id: string, channel: keyof Alert
  * Iterates the live map rather than a list of known ids, so a row for an app that is no
  * longer installed is cleared too. Persists once at the end.
  */
-export function clearWhatsAppChannels(): void {
+export function clearChatAlerts(channel: ChatChannel): void {
   let touched = false;
   for (const [k, c] of [...channels]) {
-    if (!c.whatsapp) continue;
-    const next: AlertChannels = { ...c, whatsapp: false };
+    if (!c[channel]) continue;
+    const next: AlertChannels = { ...c, [channel]: false };
     if (isDefault(next)) channels.delete(k);
     else channels.set(k, next);
     touched = true;
@@ -206,10 +237,9 @@ export interface AlertTypeInfo {
   label: string;
   description?: string;
   channels: AlertChannels;
-  /** False for an app's alerts (it sends its own WhatsApp messages, to its own
-   *  people) and for `whatsapp-link-lost`. The UI shows context instead of a
-   *  dead toggle. */
-  whatsappAvailable: boolean;
+  /** False for an app's alerts (it sends its own messages, to its own people) and for
+   *  an alert about a chat app being down. The UI shows context instead of dead toggles. */
+  chatAvailable: boolean;
 }
 
 /** All known alert types (OS built-ins + every installed app's declared alerts),
@@ -224,7 +254,7 @@ export function listAlertTypes(): AlertTypeInfo[] {
     channels: getAlertChannels('os', a.id),
     // Per ALERT, not just per source: whatsapp-link-lost fires because WhatsApp is down,
     // so that column must read as unavailable rather than as an option that silently fails.
-    whatsappAvailable: whatsappAllowed('os', a.id),
+    chatAvailable: chatAllowed('os', a.id),
   }));
   for (const app of listAppAlerts()) {
     for (const a of app.alerts) {
@@ -235,7 +265,7 @@ export function listAlertTypes(): AlertTypeInfo[] {
         label: a.label,
         description: a.description,
         channels: getAlertChannels(app.appId, a.id),
-        whatsappAvailable: whatsappAllowed(app.appId),
+        chatAvailable: chatAllowed(app.appId),
       });
     }
   }
@@ -293,18 +323,20 @@ export type AlertResult = {
   webhook: boolean;
   /** Whether the message was QUEUED for WhatsApp — not whether it has arrived. */
   whatsapp: boolean;
+  discord: boolean;
+  signal: boolean;
   reason?: string;
 };
 
 /**
  * Deliver an admin alert to the channels the admin routed it to (any of email, webhook
- * and — for the platform's own alerts — WhatsApp), each fail-soft. Returns which
+ * and — for the platform's own alerts — the chat apps), each fail-soft. Returns which
  * channels succeeded. If the admin turned every channel off, nothing is sent.
  */
 export async function deliverAlert(input: AlertInput): Promise<AlertResult> {
   const ch = getAlertChannels(input.source, input.alertId);
-  if (!ch.email && !ch.webhook && !ch.whatsapp) {
-    return { delivered: false, email: false, webhook: false, whatsapp: false, reason: 'disabled_by_admin' };
+  if (!ch.email && !ch.webhook && !CHAT_CHANNELS.some((c) => ch[c])) {
+    return { delivered: false, email: false, webhook: false, ...NO_CHAT, reason: 'disabled_by_admin' };
   }
   const label = (input.sourceName || (input.source === 'os' ? 'OpenMasjidOS' : input.source)).trim();
 
@@ -352,18 +384,27 @@ export async function deliverAlert(input: AlertInput): Promise<AlertResult> {
   // the honest word: human pacing means this can be minutes away, and a rate cap can
   // make it hours. An alert is exactly the right shape for that (it is information,
   // not a login code) — but it is why email stays on by default and this does not.
+  // One plain message. No markdown, no links, no footer: a WhatsApp message that looks
+  // like a templated broadcast is the thing that gets a number flagged.
+  const body = `${input.title || firstSentence(input.text)}\n\n${input.text}`;
   let whatsapp = false;
   if (ch.whatsapp) {
     const to = getAdminPhone();
-    if (to) {
-      const title = input.title || firstSentence(input.text);
-      // One plain message. No markdown, no links, no footer: a WhatsApp message that
-      // looks like a templated broadcast is the thing that gets a number flagged.
-      const body = input.source === 'os' ? `${title}\n\n${input.text}` : `${label}: ${title}\n\n${input.text}`;
-      const r = enqueueWhatsApp({ to, text: body, source: `alert:${input.source}` });
-      whatsapp = r.queued;
-    }
+    if (to) whatsapp = enqueueWhatsApp({ to, text: body, source: `alert:${input.source}` }).queued;
   }
 
-  return { delivered: email || webhook || whatsapp, email, webhook, whatsapp };
+  // Discord and Signal → the one listed person chosen for alerts, while they are still on
+  // the list and still linked there. Official services with their own limits, so no queue.
+  let discord = false;
+  if (ch.discord && isDiscordOn()) {
+    const to = getCommandPerson(getDiscordConfig().alertPersonId)?.discordId;
+    if (to) discord = (await sendDiscordDm(to, body)).ok;
+  }
+  let signal = false;
+  if (ch.signal && isSignalOn()) {
+    const to = getCommandPerson(getSignalConfig().alertPersonId)?.signalId;
+    if (to) signal = (await sendSignalMessage(to, body)).ok;
+  }
+
+  return { delivered: email || webhook || whatsapp || discord || signal, email, webhook, whatsapp, discord, signal };
 }
