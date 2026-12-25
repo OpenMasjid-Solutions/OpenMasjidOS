@@ -89,3 +89,23 @@ test('an empty phone field, or one holding only its dial code, clears the number
     assert.equal(store.getAdminPhone(), '', JSON.stringify(cleared));
   }
 });
+
+test('A REFUSED FORM SHOWS ITS OWN SENTENCE, not the validator\'s list of issues', async () => {
+  // trpc.ts recognises the validator's error by its class, so a new major version of zod
+  // could quietly put raw JSON back on screen.
+  const { fetchRequestHandler } = req('@trpc/server/adapters/fetch') as typeof import('@trpc/server/adapters/fetch');
+  const { appRouter } = req('../src/trpc/router') as typeof import('../src/trpc/router');
+  const res = await fetchRequestHandler({
+    endpoint: '/trpc',
+    router: appRouter,
+    createContext: () => ({}) as never,
+    req: new Request('http://masjid.test/trpc/auth.setup', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Admin', email: 'not-an-address', password: PASSWORD }),
+    }),
+  });
+  assert.equal(res.status, 400);
+  const body = (await res.json()) as { error: { message: string } };
+  assert.equal(body.error.message, 'Please enter a valid email address.');
+});
