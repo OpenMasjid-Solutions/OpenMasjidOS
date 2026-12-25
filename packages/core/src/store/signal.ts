@@ -12,31 +12,37 @@
 import path from 'node:path';
 import { CONFIG_DIR } from '../config';
 import { readJson, writeJson } from '../util/json-store';
+import { canonicalSenderId } from '../commands/channels';
 
 export interface SignalConfig {
   enabled: boolean;
   /** '' = the gateway app installed on this machine. */
   baseUrl: string;
   token: string;
-  /** The linked account's phone number (+E.164), recorded from the gateway. */
+  /** The linked account, recorded from the gateway: its phone number (+E.164), or its account
+   *  id when it has no number. */
   account: string;
+  /** The gateway already held that account when it was typed in, so something else may use
+   *  it: unlinking forgets it here and leaves the gateway's copy alone. */
+  adopted: boolean;
   /** The person (store/commands.ts id) who gets the platform's alerts on Signal. */
   alertPersonId: string | null;
 }
 
 const SIGNAL_PATH = path.join(CONFIG_DIR, 'signal.json');
 
-const EMPTY: SignalConfig = { enabled: false, baseUrl: '', token: '', account: '', alertPersonId: null };
+const EMPTY: SignalConfig = { enabled: false, baseUrl: '', token: '', account: '', adopted: false, alertPersonId: null };
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 function withDefaults(c: Partial<SignalConfig> | undefined): SignalConfig {
-  const account = text(c?.account, 20);
+  const account = text(c?.account, 40);
   return {
     enabled: c?.enabled === true,
     baseUrl: text(c?.baseUrl, 300),
     token: text(c?.token, 300),
-    account: /^\+[1-9][0-9]{6,14}$/.test(account) ? account : '',
+    account: /^\+[1-9][0-9]{6,14}$/.test(account) || canonicalSenderId('signal', account) === account ? account : '',
+    adopted: c?.adopted === true,
     alertPersonId: text(c?.alertPersonId, 60) || null,
   };
 }
