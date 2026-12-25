@@ -851,7 +851,9 @@ test('THROUGH THE FRONT DOOR: an encoded dashboard path on the LAN is still 308e
 // tunnel (Cloudflare and cloudflared always send a path), so this closes a spelling
 // rather than a door; it is closed because every guard assumes one.
 
-const { registerOriginFormGuard } = req('../src/system/via-tunnel') as typeof import('../src/system/via-tunnel');
+const { closeUpgradesTheRouterRefuses, registerOriginFormGuard } = req(
+  '../src/system/via-tunnel',
+) as typeof import('../src/system/via-tunnel');
 
 /** Send one raw request line and return the status code. inject() cannot do this:
  *  it builds the request from a URL, so it only ever sends a path. */
@@ -959,10 +961,14 @@ test('A REFUSED UPGRADE IS CLOSED BY THE SERVER, never answered and left open', 
   // unauthenticated descriptor each, on a daemon running as root. The client here
   // never closes, so only the server can end the connection.
   const fastifyWebsocket = req('@fastify/websocket') as typeof import('@fastify/websocket').default;
-  const app = Fastify();
+  // As index.ts builds it: the router refuses some targets itself, before any hook, and
+  // which ones changes between its versions (`*trpc` moved there in find-my-way 9.11).
+  assert.match(INDEX, /frameworkErrors: closeUpgradesTheRouterRefuses/);
+  const app = Fastify({ frameworkErrors: closeUpgradesTheRouterRefuses });
   registerOriginFormGuard(app);
   await app.register(fastifyWebsocket);
   app.get('/trpc', { websocket: true }, () => {});
+  app.get('/p/:x', { websocket: true }, () => {});
   // Every raw connection, so the finally can cut them: a LEAKED socket is exactly what
   // this test looks for, and `app.close()` waits for it — so without this, the bug
   // made the suite hang instead of fail.
@@ -971,12 +977,14 @@ test('A REFUSED UPGRADE IS CLOSED BY THE SERVER, never answered and left open', 
   await app.listen({ port: 0, host: '127.0.0.1' });
   const port = (app.server.address() as import('node:net').AddressInfo).port;
   try {
-    for (const target of ['*', 'http://127.0.0.1/trpc', '*trpc']) {
+    for (const target of ['*', 'http://127.0.0.1/trpc', '*trpc', '/%zz', `/p/${'a'.repeat(101)}`]) {
       assert.equal(await rawUpgrade(port, target), 'closed', target);
     }
     await new Promise((r) => setTimeout(r, 50));
     const open = await new Promise<number>((r) => app.server.getConnections((_e, n) => r(n)));
     assert.equal(open, 0, 'the server is still holding refused sockets');
+    // An ordinary bad request is still answered, not dropped.
+    assert.equal(await rawStatus(port, '/%zz'), 400);
   } finally {
     for (const c of conns) c.destroy();
     await app.close();

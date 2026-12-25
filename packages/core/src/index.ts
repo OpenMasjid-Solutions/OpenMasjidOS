@@ -34,7 +34,13 @@ import { startBackupScheduler } from './system/backup-upload';
 import { ensureCloudflared } from './system/cloudflared';
 import { answerBareWorkerFetch, attachIngress, declinedReason, isBareAppAddress, isWorkerScriptFetch } from './system/ingress';
 import { notFoundReason, refuseOverTunnel } from './system/tunnel-refusals';
-import { registerFabricTunnelGuard, registerOriginFormGuard, isViaTunnel, urlHasPrefix } from './system/via-tunnel';
+import {
+  closeUpgradesTheRouterRefuses,
+  registerFabricTunnelGuard,
+  registerOriginFormGuard,
+  isViaTunnel,
+  urlHasPrefix,
+} from './system/via-tunnel';
 import { registerStaticUI } from './api/static-ui';
 import {
   anonymousBodyRefusal,
@@ -77,6 +83,7 @@ import { isAllowedOrigin, isWebSocketUpgrade } from './util/origin';
 function buildServer(tls: { key: Buffer; cert: Buffer } | null) {
   return Fastify({
     routerOptions: { maxParamLength: 5000 },
+    frameworkErrors: closeUpgradesTheRouterRefuses,
     bodyLimit: 25 * 1024 * 1024,
     ...(tls ? { https: tls } : {}),
   });

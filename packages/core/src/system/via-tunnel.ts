@@ -13,7 +13,7 @@
  * kept LAN-only by an explicit onRequest guard, applied here so index.ts, the
  * app-to-app broker, and the ingress /fabric refusal all use ONE implementation.
  */
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest, FastifyServerOptions } from 'fastify';
 import { refuseOverTunnel } from './tunnel-refusals';
 
 /**
@@ -201,6 +201,18 @@ export function registerOriginFormGuard(server: FastifyInstance): void {
     return reply.code(400).send({ error: 'Bad request.' });
   });
 }
+
+/**
+ * Fastify's `frameworkErrors` for the dashboard listener: what the ROUTER refuses by
+ * itself (a malformed escape like `/%zz`, an over-long parameter, a target that is not a
+ * path) before any hook runs — so registerOriginFormGuard never sees it. The default
+ * answers 400 and leaves an upgrade's socket open for good, for the reason given there.
+ */
+export const closeUpgradesTheRouterRefuses: FastifyServerOptions['frameworkErrors'] = (err, req, reply) => {
+  if (!req.raw.headers.upgrade) return void (reply as FastifyReply).send(err);
+  reply.hijack();
+  req.raw.socket.destroy();
+};
 
 /**
  * Block the SECRET-GATED Fabric routes when a request arrived via the tunnel.
