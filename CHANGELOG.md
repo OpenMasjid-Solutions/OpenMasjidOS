@@ -15,6 +15,15 @@ sysadmin. One `## <version>` heading per release, then short bullets.
 
 ### Security
 
+- **Dependencies with known security holes are updated**: `vite` (critical), `react-router`,
+  `systeminformation`, `ws`, `engine.io-client` and `zod` 3 → 4 (high), and `fastify`,
+  `@fastify/static`, `nodemailer`, `protobufjs`, `glob`, `minimatch`, `semver` and `fast-uri`. The
+  CI `audit` job passes again. Still reported, all moderate and all needing a major version or an
+  override: `esbuild` (its development server, which we do not use), `i18next`, and `uuid` through
+  `dockerode` (a function it does not call).
+- **A malformed WebSocket request can no longer leave a connection open.** The router refuses some
+  addresses (`/%zz`, an over-long name) before any of our checks run, and the connection stayed
+  open for good, without signing in. They are closed now (`closeUpgradesTheRouterRefuses`).
 - **The check every app's setup file goes through before it runs is now an allow-list**
   (`apps/compose-validate.ts`). It listed dangerous settings, so ones it had never heard of passed
   with no warning, and several gave an app full control of the machine: `use_api_socket`,
