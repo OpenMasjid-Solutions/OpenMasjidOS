@@ -1,0 +1,236 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- Copyright (C) 2026 OpenMasjid-Solutions -->
+
+# Running things by message: WhatsApp, Discord, Signal and the AI assistant
+
+**Settings → Messaging.** People you trust can look after the server by sending it a message:
+`!os stats`, `!os restart 2`, `!display 1`. They can do it from WhatsApp, from a Discord bot, or
+from Signal. With the optional AI assistant they can also say it in their own words, or in a
+voice note.
+
+Everything here is **off until you turn it on**, each chat app separately.
+
+- [What people can send](#what-people-can-send)
+- [Adding people](#adding-people)
+- [Discord](#discord)
+- [Signal](#signal)
+- [The AI assistant](#the-ai-assistant)
+- [Alerts](#alerts)
+- [How it is kept safe](#how-it-is-kept-safe)
+- [Honest limits](#honest-limits)
+
+WhatsApp itself (linking a phone, groups, the risk to the number, the queue) is in
+[WHATSAPP.md](WHATSAPP.md).
+
+## What people can send
+
+The commands are the same in every chat app, and the same list of permissions applies.
+[WHATSAPP.md → Running things by message](WHATSAPP.md#running-things-by-message-commands) has
+the full list and how confirmations work. In short: `!help` shows what you may do, and looking is
+answered straight away. Stopping, restarting and updating an app ask first; starting one does not,
+and an app's own commands ask when its author chose so.
+
+| | WhatsApp | Discord | Signal |
+|---|---|---|---|
+| Where to write | The masjid's number, one to one | A direct message to the bot, or `/omos` in a server | The masjid's Signal account, one to one |
+| Needs `!` | Yes | No: everything sent to the bot is for it. `!` works too | Yes |
+| Groups and channels | Never read | Never read. `/omos` is answered privately | Never read |
+| Who you are | Your phone number | Your Discord user ID | Your Signal account ID, never your number |
+
+While the AI assistant is on, `!` is not needed anywhere: a listed person's ordinary message is
+read as a request. One that is not a request gets no answer on WhatsApp and Signal, where people
+also just talk; the Discord bot says it can't do that.
+
+## Adding people
+
+**Settings → Messaging → People.** Add a person by name (and their WhatsApp number, if they use
+it), then tick what they may do. A person has one set of permissions, whichever app they write
+from.
+
+To link a Discord or Signal account, press **Link** beside the person. You get an eight-letter
+code. They send it to the bot, or to the masjid's Signal account, from their own account, and
+that account is linked. The code works once, for ten minutes, on the one app it was made for. A
+wrong, late or already used code gets no answer at all, like any other message from a stranger.
+
+You can type a Discord user ID in by hand instead. It is a long number, not a name: names can be
+changed, and somebody else can take one.
+
+Up to ten people. Removing somebody stops them everywhere at once. **Unlink** stops one account.
+Removing Discord or Signal takes people who have no other chat app linked off the list; somebody
+who has not linked anything yet stays.
+
+## Discord
+
+1. Open <https://discord.com/developers/applications>, create an application, and on its **Bot**
+   page press **Reset Token** and copy the token.
+2. Paste it in **Settings → Messaging → Discord** and save. OpenMasjidOS checks it with Discord
+   before keeping it.
+3. Press **Add the bot to your server**, and choose a server your people are in. Discord only lets
+   somebody and a bot write to each other if they share one.
+4. Turn Discord on, then link people under People.
+
+The bot connects **out** to Discord. No port is opened, and it works without remote access. It
+asks Discord for direct messages only, never for the messages in your server's channels, so
+Discord's *Message Content* switch can stay off.
+
+In a server, `/omos` followed by a command does the same thing, and only the person who typed it
+sees the answer. When it asks something, answer the same way: `/omos yes`. You can limit `/omos` to
+certain channels. Somebody not on your list gets nothing back; Discord itself shows them "The
+application did not respond".
+
+You can use a bot you already have. Its other commands are left alone.
+
+If the token is replaced or Discord refuses it, the bot stops trying and you get one alert by
+email or webhook. Your internet being down is not an alert.
+
+## Signal
+
+Signal has no official way for a server to do this. OpenMasjidOS talks to
+[signal-cli](https://github.com/AsamK/signal-cli) through a small separate app, the **Signal
+app** (`signal-gateway`), which holds the account and asks for a key on every request.
+
+> **That app is not in the App Store yet.** Until it is, Signal can only be used with a gateway
+> you run yourself. [SIGNAL_GATEWAY.md](SIGNAL_GATEWAY.md) is the exact contract for both.
+
+Use a Signal account kept for the masjid. Everything that account receives passes through this
+server, so it should not be a volunteer's own.
+
+1. Turn Signal on, install the Signal app, and press **Show the code to scan**.
+2. On the phone with the masjid's Signal account: Signal → Settings → Linked devices → link a new
+   device, and scan the code.
+3. Link people under People.
+
+If you type the address of a gateway of your own that already holds one Signal account, that
+account is used. With several, link a new one here.
+
+A gateway that answers **without** a key is refused, and is never sent one: anyone on the
+masjid's network could read its messages and write as the masjid.
+
+Signal unlinks a device that has not been used for about a month. You get an alert, by email or
+webhook, and link it again.
+
+## The AI assistant
+
+**Settings → Messaging → AI assistant.** Lets a listed person write "restart the notice board"
+instead of `!os restart 2`, and optionally send a voice note.
+
+It runs **on this machine**. No message, recording or transcript is sent to any company. Turning
+it on downloads a language model (Qwen3) and, for voice notes, a speech model (Whisper), and two
+small engines to run them. Until then nothing of it is on the machine.
+
+### What it needs
+
+| | Memory while it is working | Download | For |
+|---|---|---|---|
+| Qwen3 1.7B | up to 2.2 GB | 1.3 GB | 6 GB and 8 GB machines |
+| Qwen3 4B | up to 3.5 GB | 2.5 GB | 12 GB machines and up |
+| Whisper small | up to 1.1 GB | 0.5 GB | Voice notes, in most languages |
+
+A processor with AVX2 is needed for voice notes on a PC (an Intel N100 has it; Celerons from before
+about 2023 do not). Settings says so.
+
+The engines add about 0.3 GB (plain English) and 0.5 GB (voice notes) to the download. Settings
+reads how much memory and storage the machine has, recommends one, and says so when memory is
+tight.
+
+**Your displays and card payments come first.** The engines may use at most two processor
+threads, giving way to everything else, and a fixed amount of memory. They do one thing at a time.
+After five minutes with nothing to do they are stopped, and use no memory at all. If there is not
+enough free memory when a message arrives, nothing is started. The assistant says so on Discord,
+after a voice note, and to a message that starts with `!`; an ordinary WhatsApp or Signal message
+gets no answer, because it may only have been conversation.
+
+The first message after a quiet spell takes longest, because the model has to be read from disk and
+then read the list of commands. On a small mini PC expect a minute or more, and about twice that
+for the larger model. (Estimated from tests on a faster PC, not yet measured on an N100.)
+
+### What it does with a message
+
+1. The message passes **every check a typed command does** first: is the chat app on, is this
+   person on the list, are they allowed anything, are they sending too much. A stranger's message
+   never reaches the model, and OpenMasjidOS never fetches a stranger's voice note.
+2. The model is given only the commands **this person** may run, and may only answer with one of
+   them, a question, or "that is not a command". It cannot answer with anything else.
+3. OpenMasjidOS checks the answer again itself, without trusting any of it, and reads it exactly
+   as if the person had typed that command.
+4. **Anything that changes something waits for a YES**, every time:
+
+   ```
+   Intended action: Restart "Notice Board" (!os restart display).
+   It will be unavailable for a moment.
+
+   Reply YES within 90 seconds to run it, or NO to cancel.
+   ```
+
+   The wording comes from the command, never from the model. The YES only counts from the same
+   person, on the same chat app, within 90 seconds, and once. It has to be the word *yes*: "ok"
+   and "y" answer a command you typed, but not one the assistant worked out, because they may be
+   meant for somebody else in the same chat. Looking at something (how the server is doing, the
+   list of apps) is answered straight away, unless you choose to be asked for that too.
+5. Permissions are checked again after the YES.
+
+For a voice note the first reply is always `Heard: "…"`, so a misheard word is easy to spot. A
+voice note can start something but can never answer a question: a YES has to be typed. Voice notes
+are at most 60 seconds and 2 MB, are kept only in memory while they are being turned into words,
+and are never written to disk or into a backup by OpenMasjidOS. (On Signal the gateway app has a
+copy for a moment; see [How it is kept safe](#how-it-is-kept-safe).)
+
+**Never offered to the assistant**, even to somebody who may type it: a command whose name, label
+or description mentions payments, refunds, bills, fees, cards, passwords, PINs, keys, tokens,
+two-step sign-in or the tunnel, or deleting, resetting or removing something. It goes by the
+words an app uses for its command, so the YES still matters.
+
+A command typed exactly (`!os restart 2`) never goes near the model, whether it is on or not.
+
+## Alerts
+
+**Settings → Alerts** gets a Discord and a Signal column once each is turned on. They start off.
+Only OpenMasjidOS's own alerts can go to a chat app, to the one person you choose on that app's
+tab. "Discord stopped working" and "Signal stopped working" are sent by email and webhook
+only, because the chat app in question could not deliver them.
+
+*Something was changed from a chat app* names the person and the app they used.
+
+## How it is kept safe
+
+- **Possession of an account is the only proof.** There is no password step. Whoever holds a
+  linked phone, or is signed in to a linked Discord account, can do what you ticked for them.
+  Two-step sign-in on their Discord account is worth asking for.
+- **Strangers get silence**, on every chat app: no reply, and OpenMasjidOS fetches nothing they
+  send. On Signal the gateway app receives every file sent to the account, a stranger's included,
+  and keeps it until OpenMasjidOS has it deleted, normally at once. Nobody opens it. A backup made
+  in that moment can contain it.
+- **Every person on every chat app is kept apart.** A question asked on WhatsApp can only be
+  answered on WhatsApp, by the same person.
+- **Never offered at all:** restarting the machine, app logs, updating OpenMasjidOS itself,
+  removing an app, or agreeing to run an app that is being held for review.
+- **The bot token and the gateway key** are stored on this machine only, readable by nobody else,
+  never shown again and never written to a log. They are in backups, like every other secret; keep
+  backups private.
+- **The assistant's engines** have no way in from the network, no way out to the internet, no
+  access to your apps or files, and see the model files read-only.
+
+## Honest limits
+
+- **A backup restored on a second machine makes two bots.** Both sign in as the same Discord bot
+  or Signal device, and both run every command. Turn the chat apps off on one of them.
+- **The assistant can misunderstand.** In our own test the smaller model read about three requests
+  in four as they were meant. That is what the YES is for: read the line before you send it. It is
+  best at one plain request at a time, in English, and it reads "delete" or "uninstall" an app as
+  stopping it.
+- **A command sent while the server is restarting or reconnecting is usually ignored**, on every
+  chat app. Send it again. The same goes for one more than two minutes old when it arrives, which
+  is also what a server clock that is wrong looks like; the server log says so.
+- **If Signal's own program restarts inside the gateway app**, commands can go missing for up to
+  fifteen minutes, until OpenMasjidOS next connects afresh.
+- **Going back to an older version** of OpenMasjidOS drops people who have no WhatsApp number from
+  the list, because older versions only know phone numbers.
+- Replies are in English.
+
+## For app authors
+
+Nothing changes. An app declares `commands:` and answers `POST /fabric/commands/run`
+([APP_MANIFEST_SPEC.md](APP_MANIFEST_SPEC.md)) exactly as before, and is never told which chat app
+a command came from or who sent it. A clear `label` and `description` help the assistant pick the
+right command. A command whose name, label or description mentions payments, keys, deleting and so on is never
+offered to it, and can still be typed.

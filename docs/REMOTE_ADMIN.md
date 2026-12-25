@@ -219,7 +219,7 @@ free one, such as `/donations-2`.
   instead.*).
 - **OpenWA's own screen.** The WhatsApp gateway's *Open OpenWA* button is greyed out from outside:
   that screen does not work under a path, which is how the tunnel reaches an app. Everything
-  WhatsApp needs is in Settings → WhatsApp, which does work from outside.
+  WhatsApp needs is in Settings → Messaging → WhatsApp, which does work from outside.
 - **Signing in with a password alone.** From outside a code is always needed.
 
 Some addresses are never served from outside, whatever is switched on: the connections your apps

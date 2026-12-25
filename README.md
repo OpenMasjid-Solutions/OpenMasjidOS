@@ -175,12 +175,14 @@ Everything lives behind a login on a single, polished dashboard.
 - **Email** — configure SMTP or Resend once, send yourself a test, and apps can send mail through it without ever handling your credentials.
 - **Notifications** — one webhook for Slack, Discord or anything generic.
 - **WhatsApp** — an optional third channel, through a gateway you install from the App Store and link to a phone the masjid owns. Apps can send through it too — a fee reminder to a parent, a receipt to a donor, an announcement to a group you've approved — with an image if they need one, and without ever seeing the credentials. **Off by default**, and worth reading the warning first: it's an unofficial WhatsApp client, so the linked number can be restricted or banned. Everything is sent through one carefully paced queue that behaves like a person rather than a bulk sender, and nothing you need to sign in with ever depends on it. Full details, including the pacing and the risks, in [`docs/WHATSAPP.md`](docs/WHATSAPP.md).
-- **A granular alert matrix** — every alert type, from the platform and from each app, routed per channel: **email**, **webhook**, **WhatsApp**, any combination, or off. Email and the webhook start on; WhatsApp starts off everywhere, so upgrading can never quietly begin messaging a phone. Built-in alerts cover an app going offline, updates being available, and **card payments being disputed** (chargebacks — the platform polls Stripe and tells you the amount, the reason and the deadline, because an unanswered dispute is lost by default).
+- **A granular alert matrix** — every alert type, from the platform and from each app, routed per channel: **email**, **webhook**, **WhatsApp**, **Discord**, **Signal**, any combination, or off. Email and the webhook start on; the chat apps start off everywhere, so upgrading can never quietly begin messaging a phone. Built-in alerts cover an app going offline, updates being available, and **card payments being disputed** (chargebacks — the platform polls Stripe and tells you the amount, the reason and the deadline, because an unanswered dispute is lost by default).
 
 ### Running it from your phone
 
-Once WhatsApp is set up, an authorised phone can look after the server by sending a message —
-which matters most when the machine is wall-mounted, in a cupboard, or in an office nobody is in.
+People you choose can look after the server by sending it a message, from **WhatsApp**, your own
+**Discord bot**, or **Signal** — which matters most when the machine is wall-mounted, in a
+cupboard, or in an office nobody is in. One list of people and permissions covers all three.
+Full details in [`docs/CHAT_CONTROL.md`](docs/CHAT_CONTROL.md).
 
 - **Ask it things** — `!os stats` for how the server is doing, `!os apps` for what's running,
   `!os updates` for what's waiting.
@@ -196,18 +198,22 @@ which matters most when the machine is wall-mounted, in a cupboard, or in an off
 - **Off until you turn it on, and nobody can use it until you add them.** Each person gets a
   tick per app, plus a separate "view" and "control" for the server itself, so a volunteer can
   be allowed to check on one screen and nothing else.
-- **A number that isn't on your list gets no reply at all** — not even a refusal, because
-  answering would confirm to a stranger that this number runs your server. Ordinary
-  conversation is untouched: every command starts with `!` — the one exception being a reply to
-  a question it has just asked you — and messages in group chats never do anything.
+- **Someone who isn't on your list gets no reply at all** — not even a refusal, because
+  answering would confirm to a stranger that this account runs your server. Ordinary WhatsApp and
+  Signal conversation is untouched: every command starts with `!` — the one exception being a
+  reply to a question it has just asked you — and messages in group chats never do anything.
+- **Or just say it, if you turn on the AI assistant.** "Restart the notice board", typed or in a
+  voice note. It runs entirely on your own machine (nothing is sent to an AI company), can only
+  choose from what that person is already allowed to do, and always shows you what it understood
+  and waits for your YES before changing anything. Off by default; needs 6 GB of memory or more.
 - **Deliberately limited.** It won't reboot the machine, show you an app's logs, update
   OpenMasjidOS itself, or remove an app — each of those either exposes private information in a
   chat that keeps it forever, or cuts off the very connection carrying the command. Those stay
   in the dashboard.
 
-> Read this before switching it on: whoever holds one of those phones can start, stop and update
-> your apps by sending a message, with no password step. If a phone is lost or a number changes
-> hands, remove it in Settings straight away.
+> Read this before switching it on: whoever holds one of those phones, or is signed in to a linked
+> account, can start, stop and update your apps by sending a message, with no password step. If a
+> phone is lost or a number changes hands, remove it in Settings straight away.
 
 ### Money, safely
 
@@ -242,8 +248,8 @@ which matters most when the machine is wall-mounted, in a cupboard, or in an off
 - Apps can send **email** and **WhatsApp** messages, and raise alerts, through the platform
   **without ever seeing a credential** — and WhatsApp goes through the same single paced queue as
   everything else, so two apps can't between them turn the masjid's number into a bulk sender.
-- Apps can offer their own **WhatsApp commands**; the platform decides who is allowed to run
-  them, and the app only ever does the work.
+- Apps can offer their own **chat commands** (WhatsApp, Discord, Signal); the platform decides who
+  is allowed to run them, and the app only ever does the work.
 - All of it is LAN-only, least-privilege, and authenticated with a per-app key. It never shares masjid data.
 
 ### Advanced (opt-in, off by default)
@@ -339,7 +345,7 @@ Open the Pi's IP. For a stable address, add a DHCP reservation in your router.
 - **Manage** — run the same install command again for a menu: **Update** (latest version, apps/data untouched), **Repair** (re-apply config and restart), **Reset sign-in** (a new admin password and re-linked apps, keeping all data — the way back in if nobody knows the password), or **Remove**. Update/Repair only ever touch the core, never your apps.
 - **Update from the dashboard** — Settings → Advanced → Check for updates → Update now, with live progress. No terminal needed.
 - **Choose your channel** — Settings → Advanced → Update channel. **Stable** is tested and is what you get by default; **Development** is what we are still building and can break your apps. It covers the platform and all your apps together.
-- **Set up WhatsApp** (optional) — Settings → WhatsApp. Turn it on, install the gateway app it offers you, then press **Get a code**: OpenMasjidOS shows you a pairing code, and you type it into WhatsApp on the masjid's phone under *Settings → Linked devices → Link with phone number*. Once it's linked you can add the numbers allowed to send commands, and choose which alerts go by message. Read [`docs/WHATSAPP.md`](docs/WHATSAPP.md) first — it's an unofficial client, so use a number the masjid can afford to lose.
+- **Set up WhatsApp** (optional) — Settings → Messaging → WhatsApp. Turn it on, install the gateway app it offers you, then press **Get a code**: OpenMasjidOS shows you a pairing code, and you type it into WhatsApp on the masjid's phone under *Settings → Linked devices → Link with phone number*. Once it's linked you can add the numbers allowed to send commands, and choose which alerts go by message. Read [`docs/WHATSAPP.md`](docs/WHATSAPP.md) first — it's an unofficial client, so use a number the masjid can afford to lose.
 - **How it's kept secure** — what's exposed, what never leaves the server, and what to do if you think something's wrong: [`docs/SECURITY.md`](docs/SECURITY.md).
 - **Reset the admin password** (from the machine's terminal — no data lost):
   ```bash

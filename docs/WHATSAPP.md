@@ -26,7 +26,7 @@ ever leaves the masjid's network to a third-party sending service.
 
 ## Setting it up
 
-Everything happens in **Settings → WhatsApp**. Until you switch it on there, the gateway
+Everything happens in **Settings → Messaging → WhatsApp**. Until you switch it on there, the gateway
 app is not in the App Store and WhatsApp does not exist anywhere in OpenMasjidOS.
 
 1. **Switch on “Send messages over WhatsApp.”** A warning appears first, explaining that
@@ -34,7 +34,7 @@ app is not in the App Store and WhatsApp does not exist anywhere in OpenMasjidOS
    turns the feature on and makes the gateway installable.
 2. **Install OpenWA.** The panel offers **Install OpenWA**, which takes you
    straight to OpenWA's install questions. Set an **API key** there and keep it.
-3. **Paste that same API key** back in Settings → WhatsApp (it is the `OPENWA_API_KEY`
+3. **Paste that same API key** back in Settings → Messaging → WhatsApp (it is the `OPENWA_API_KEY`
    setting, which OpenWA reads as `API_MASTER_KEY`). Leave *Gateway address* empty — an
    App Store install is found automatically at its published port. Fill it in only if
    OpenWA runs on a different machine.
@@ -61,7 +61,7 @@ app is not in the App Store and WhatsApp does not exist anywhere in OpenMasjidOS
 ### Why OpenWA is hidden, and when to open it
 
 OpenWA does not appear on your dashboard or in the dock, and the only button that opens
-it is in Settings → WhatsApp. That is deliberate. OpenMasjidOS **owns the connection**: it
+it is in Settings → Messaging → WhatsApp. That is deliberate. OpenMasjidOS **owns the connection**: it
 creates the session, starts it, requests the pairing code, and sends every message through
 one paced queue — which is the entire defence against the number being banned.
 
@@ -77,7 +77,7 @@ a name, so OpenMasjidOS creates and starts the session for you the first time yo
 
 ### Changing the number, and turning WhatsApp off
 
-Only one phone can be linked at a time. Once one is, Settings → WhatsApp shows that number
+Only one phone can be linked at a time. Once one is, Settings → Messaging → WhatsApp shows that number
 rather than asking for another, with an **Unlink this number** button beside it.
 
 **Unlinking** tells WhatsApp to drop OpenMasjidOS from that phone's linked devices, and
@@ -91,7 +91,8 @@ switching to a different handset is one new pairing code and nothing else.
   turning it back on later picks up exactly where you left off.
 - **Off, delete everything** — the phone is unlinked, the OpenWA app is removed along with
   its data, and the gateway key, session, approved groups, saved messages, the WhatsApp
-  column on every alert and the list of people who can send commands are all erased. This
+  column on every alert and everybody's WhatsApp number are all erased. People who have also
+  linked Discord or Signal can still send commands there; remove them under People. This
   cannot be undone, and setting WhatsApp up again afterwards starts from scratch.
 
 > **Order matters, and OpenMasjidOS handles it for you.** The phone is unlinked *before*
@@ -122,7 +123,7 @@ What it *can* do is notice quickly and lose nothing.
 - **Messages stop and are held, not lost.** Anything waiting keeps its place. The 24-hour
   limit on how long a message may wait counts only time the connection was *working*, so a
   weekend-long outage does not quietly throw away Friday's messages.
-- **Nothing sends again until you say so.** Once you re-link the phone, Settings → WhatsApp
+- **Nothing sends again until you say so.** Once you re-link the phone, Settings → Messaging → WhatsApp
   shows how many are waiting and which apps they came from, with a **Send them now** button
   and a **Discard them** button. It does not release them automatically: a large backlog
   going out one after another from a number that has just been re-linked is the single
@@ -143,7 +144,7 @@ tomorrow" — that is enormously better than messaging 200 parents one at a time
 outbound message rather than 200 paced over hours, and messaging many individuals is the
 riskiest thing this number can do.
 
-**Settings → WhatsApp → Groups → Find my groups**, then approve the ones apps may post into. Give each one a **nickname** — that is the name apps see, and the only one they see. A group called "MASJID GRP 2 (new)" in WhatsApp can be "Parents — Hifz" here, and renaming it never touches the group itself. Each approved group also shows its **id**: the value apps send to, and the one that turns up in their logs.
+**Settings → Messaging → WhatsApp → Groups → Find my groups**, then approve the ones apps may post into. Give each one a **nickname** — that is the name apps see, and the only one they see. A group called "MASJID GRP 2 (new)" in WhatsApp can be "Parents — Hifz" here, and renaming it never touches the group itself. Each approved group also shows its **id**: the value apps send to, and the one that turns up in their logs.
 Approval is the point: OpenWA can see *every* group the linked phone is in — personal ones
 included — and apps are only ever shown the ones you approve.
 
@@ -175,8 +176,10 @@ app’s responsibility now, not the platform’s.
 
 ## Running things by message (commands)
 
-**Settings → WhatsApp → Commands**, off by default. Turn it on, add the people you trust, and
-tick what each of them may do. Then they can message the masjid's number:
+**Settings → Messaging → WhatsApp → Commands**, off by default. Turn it on, then add the people you
+trust under **People** and tick what each of them may do. Then they can message the masjid's number.
+The same commands work from Discord and Signal, and the optional AI assistant understands plain
+English: [CHAT_CONTROL.md](CHAT_CONTROL.md).
 
 ```
 !help                 what you're allowed to do
@@ -188,7 +191,8 @@ tick what each of them may do. Then they can message the masjid's number:
 !display 2 Jumu'ah is at 1:30    run its second command, with your message
 ```
 
-Anything that changes something asks first:
+Stopping, restarting or updating an app asks first. Starting one does not, and an app's own
+commands ask when its author chose so:
 
 ```
 Restart "Prayer Times"?
@@ -231,7 +235,9 @@ something is waiting, a plain `yes` or `no` is enough to confirm.
 - **Anyone holding one of those phones can do these things.** There is no password step. If a
   phone is lost or a number changes hands, remove it here immediately.
 - **Every command must start with `!`.** Ordinary conversation with the masjid's number is
-  completely untouched — not read as a command, not logged, not replied to.
+  completely untouched — not read as a command, not logged, not replied to. The one change is if
+  you turn the AI assistant on: then a **listed** person's ordinary message is read as a request,
+  on this machine only, and gets no reply when it isn't one.
 - **Only one-to-one chats.** A command sent in a group does nothing at all, ever. Otherwise
   every member of an announcement group would have the restart button.
 - **A number that is not on the list gets no reply whatsoever.** Not even "you're not allowed".
@@ -243,8 +249,9 @@ something is waiting, a plain `yes` or `no` is enough to confirm.
 - **`!os updates` says when it could not check an app**, rather than calling it up to date, and
   `!os update 1` means the first app in the list it just showed you. If an app updates but then
   will not stay running, `!os update` tells you so.
-- **Anything that changes something is also emailed to you** (Settings → Alerts → "Something was
-  changed from WhatsApp"). There is one admin account, so this is your record of who did what.
+- **Every start, stop, restart and update is also emailed to you**, and so is every app command
+  that asks first (Settings → Alerts → "Something was changed from a chat app"). There is one admin
+  account, so this is your record of who did what.
 - Replies are in English, whatever your dashboard language — the same limitation the alert
   emails have today.
 
@@ -404,7 +411,7 @@ X-OpenMasjid-App-Secret: <your per-app secret>
 | `reason` | What to say |
 |---|---|
 | `ready` | Nothing — offer the feature |
-| `not-configured` | "WhatsApp isn't set up on this server yet — an admin can add it in OpenMasjidOS → Settings → WhatsApp." |
+| `not-configured` | "WhatsApp isn't set up on this server yet — an admin can add it in OpenMasjidOS → Settings → Messaging → WhatsApp." |
 | `not-linked` | "WhatsApp is set up but no phone is linked yet." |
 | `unreachable` | "The WhatsApp gateway isn't responding." |
 
@@ -519,12 +526,12 @@ a family's fees.
 
 ## Troubleshooting
 
-Everything is done in **OpenMasjidOS → Settings → WhatsApp**. You never open OpenWA's own
+Everything is done in **OpenMasjidOS → Settings → Messaging → WhatsApp**. You never open OpenWA's own
 interface — the platform creates the session and requests the pairing code for you. OpenWA
 is only the engine.
 
 If something is wrong, the status line under the panel names the reason, and
-**Settings → WhatsApp → View OpenWA logs** shows the gateway's own log — some failures
+**Settings → Messaging → WhatsApp → View OpenWA logs** shows the gateway's own log — some failures
 (an engine that will not start) are only visible there. The core's log has the same
 reason plus the address it tried:
 
@@ -535,7 +542,7 @@ docker logs --tail 200 openmasjid-core | grep -i whatsapp
 | What you see | What it means |
 |---|---|
 | *Cannot reach OpenWA — OpenWA is not installed* | Install it from the App Store |
-| *Cannot reach OpenWA — OpenWA is installed but not running* | Press **Start it** in Settings → WhatsApp. The gateway is deliberately kept off your dashboard and out of the dock, so that is the only Start button for it |
+| *Cannot reach OpenWA — OpenWA is installed but not running* | Press **Start it** in Settings → Messaging → WhatsApp. The gateway is deliberately kept off your dashboard and out of the dock, so that is the only Start button for it |
 | *Cannot reach OpenWA — nothing is listening at the gateway address* | OpenWA is up but not answering on the port it publishes; check its own log |
 | *Cannot reach OpenWA — the gateway address could not be found* | Only possible with a typed-in *OpenWA address*; check the hostname |
 | *The gateway rejected the API key* | Re-paste the key you set when installing OpenWA. Remember it is only read on OpenWA's **first** boot — if you changed it in Settings, reinstall OpenWA instead |
@@ -546,7 +553,7 @@ docker logs --tail 200 openmasjid-core | grep -i whatsapp
 | *WhatsApp has placed a restriction on this number* | The risk materialised. `reachout_timelock` still allows existing chats; `tos_block` means that number is finished — link a different one and lean on email |
 | *No phone is linked yet* | The session exists and is waiting to be paired; finish step 3 |
 | *The phone connection needs attention* | OpenWA reports `disconnected`, `action_required` or `failed` — link it again |
-| Messages queue but never arrive | Poll `GET /api/fabric/whatsapp/status/<id>` — it names the reason, and `failed` carries the gateway’s own message. Settings → WhatsApp shows the queue depth. Nothing in the platform delays a message any more, so a stuck one is a gateway or a recipient problem, not pacing. On anything before v0.51.1 this symptom was usually the platform’s fault — see *Why there is almost no pacing left* and *The queue is durable* |
+| Messages queue but never arrive | Poll `GET /api/fabric/whatsapp/status/<id>` — it names the reason, and `failed` carries the gateway’s own message. Settings → Messaging → WhatsApp shows the queue depth. Nothing in the platform delays a message any more, so a stuck one is a gateway or a recipient problem, not pacing. On anything before v0.51.1 this symptom was usually the platform’s fault — see *Why there is almost no pacing left* and *The queue is durable* |
 | A message was delayed a long time, then arrived | The gateway rate-limited or restarted. A transient failure is retried with a widening backoff (up to 5 attempts) rather than dropped |
 | *That number is not on WhatsApp* | The recipient's number has no WhatsApp account — the platform refuses rather than sending, because that is a ban signal |
 | A test message works but alerts don't | The alert's WhatsApp column is off in Settings → Alerts, or your Account number is empty |

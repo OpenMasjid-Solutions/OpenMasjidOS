@@ -13,6 +13,34 @@ sysadmin. One `## <version>` heading per release, then short bullets.
 > docs, dependencies. At release time it is rewritten into a `## X.Y.Z` section holding only
 > what a masjid would notice (CLAUDE.md §18).
 
+### Chat apps and the AI assistant
+
+- **Settings → WhatsApp is now Settings → Messaging**, with tabs for WhatsApp, Discord, Signal,
+  People and the AI assistant. Old links to the WhatsApp page still work.
+- **Run things from Discord.** Connect your own Discord bot and send it the same commands you can
+  send over WhatsApp: in a direct message, or with `/omos` in a server, where only you see the
+  answer. The bot connects out, so nothing is opened on your network. Off until you turn it on.
+- **Run things from Signal.** The same commands from a Signal account kept for the masjid. It needs
+  a small Signal app that is not in the App Store yet; until then only your own gateway works. Off
+  until you turn it on.
+- **One list of people.** Each person has one set of permissions, whichever chat app they use. To
+  link their Discord or Signal account, press Link and have them send the code. Everyone you had
+  added for WhatsApp is still there with the same permissions.
+- **Write in plain English, or send a voice note.** An optional assistant (Qwen3 and Whisper) runs
+  on your own machine and turns ordinary words into one of the commands that person may already
+  use. Anything that changes something is shown back to you and waits for a YES. It is off, and
+  nothing is downloaded, until you set it up. It uses at most two processor threads, gives way to
+  your apps, and uses no memory after five quiet minutes.
+- **Alerts can go to Discord and Signal** (Settings → Alerts, off until you choose them). Two new
+  alerts tell you by email or webhook when Discord or Signal stops working.
+- *Something was changed from a chat app* now says who did it and on which chat app.
+- Turning WhatsApp off with "delete everything" removes phone numbers from the list and keeps
+  people who also have Discord or Signal linked.
+- For developers: `commands/channels.ts`, `commands/pairing.ts`, `commands/receive.ts`, `ai/*`,
+  `notify/{discord,signal}-gateway.ts`, `system/{discord,signal}-monitor.ts`,
+  `store/{discord,signal,assistant}.ts`. No new dependencies, and no change for apps. Going back
+  to an older version drops people who have no WhatsApp number.
+
 ### Security
 
 - **Dependencies with known security holes are updated**: `vite` (critical), `react-router`,

@@ -56,7 +56,7 @@ fields are ignored. Each entry is a `CatalogApp` (`packages/core/src/apps/types.
 | `email` | – | `true` to opt into Fabric email (below) — the app may `POST /api/fabric/email` to send mail (receipts, parent notices) via the admin's SMTP/Resend provider. Issues the per-app secret; the app never sees the credentials or the From address. |
 | `alerts` | – | A list of alert types this app can raise, `{ id, label, description? }[]` (below). Each gets a granular on/off in Settings → Alerts (all on by default). The app fires one with `POST /api/fabric/alert`. Declaring alerts issues the per-app secret. |
 | `whatsapp` | – | `true` to opt into Fabric WhatsApp — the app may `POST /api/fabric/whatsapp` to send through the masjid's own gateway, and never sees the gateway credentials. It **queues** (`202 {queued}`), never sends synchronously, and takes **one recipient per call**. `GET` the same path first to learn whether this masjid can send at all, and read an absent field as `false`. **Which events go out and to whom is YOUR setting** — the platform's alerts matrix has no WhatsApp column for apps, because it routes to the admin's one number. For announcements, `GET /api/fabric/whatsapp/groups` (only the groups the **admin** approved) and send `group` instead of `to`. An optional `media` sends an **image** (png/jpeg/webp, 2 MB decoded) with `text` as its caption — check `media` on the `GET` first. Never use it for anything auth-critical: it is an unofficial client and the number can be restricted. See [`WHATSAPP.md`](WHATSAPP.md). Issues the per-app secret. |
-| `commands` | – | A list of commands an admin can run against this app over WhatsApp, `{ id, label, description?, argument?: { label }, confirm? }[]` (below). The platform authorises, renders the menu and asks for confirmation; the app only executes, at `POST /fabric/commands/run`. Max 12; `id` must be kebab-case, not all digits, and not `help`/`yes`/`no`/`cancel`/`stop`. `argument` must be an **object** — `argument: true` is refused rather than coerced. Declaring commands issues the per-app secret (required: the platform authenticates to you with *your* secret). **`commands` is a reserved Fabric capability** — you cannot expose this handler to other apps via `fabric.provides`. |
+| `commands` | – | A list of commands an admin can run against this app from a chat app, `{ id, label, description?, argument?: { label }, confirm? }[]` (below). The platform authorises, renders the menu and asks for confirmation; the app only executes, at `POST /fabric/commands/run`. Max 12; `id` must be kebab-case, not all digits, and not `help`/`yes`/`no`/`cancel`/`stop`. `argument` must be an **object** — `argument: true` is refused rather than coerced. Declaring commands issues the per-app secret (required: the platform authenticates to you with *your* secret). **`commands` is a reserved Fabric capability** — you cannot expose this handler to other apps via `fabric.provides`. |
 | `domain` | – | `true` to opt into the **domain** capability — the app may `GET /api/fabric/site` to learn its own PUBLIC URL (the apps' address from Settings → Remote access + the app's path) for building absolute links: Stripe success/cancel URLs, webhook endpoints, QR codes — and its `basePath`. Returns an empty URL when remote access is off or the app is not shared online (the admin opening it from outside does not give it one), so treat "no URL yet" as normal rather than an error. Issues the per-app secret. |
 | `comingSoon` | – | `true` marks this as a **teaser** for an app that is not released yet. The entry needs no repo, no image and no `compose` — the App Store renders it with a "Coming soon" badge and no install action, and the platform **refuses to install it** (`store.ts`). Use it to reserve a listing; drop the flag and add the `compose` when the app is ready. |
 
@@ -586,10 +586,13 @@ POST ${OPENMASJID_BASE_URL}/api/fabric/alert
 
 ---
 
-## Admin commands (`commands:` — things an admin can run from WhatsApp)
+## Admin commands (`commands:` — things an admin can run from a chat app)
 
-Declare commands an authorised admin can run against your app by sending a WhatsApp message to
-the masjid's number (`!<your-app-id>`). **The platform owns everything except the doing:** it
+Declare commands an authorised admin can run against your app by sending a message
+(`!<your-app-id>`) from WhatsApp, Discord or Signal. Your app is never told which one, or who sent
+it: the contract below is the same for all of them. With the masjid's AI assistant on, a command
+can also be asked for in plain English, so write a clear `label` and `description` (one whose
+wording mentions payments, passwords, keys, deleting or resetting can only be typed). **The platform owns everything except the doing:** it
 decides who may run what, renders the numbered menu, asks for confirmation, and formats the
 reply. You are asked only to execute one command you declared.
 
