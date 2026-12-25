@@ -174,20 +174,10 @@
       "disk": "Storage",
       "temp": "Temperature",
       "uptime": "Uptime",
+      "apps": "Apps running",
       "cores_one": "{{count}} core",
       "cores_other": "{{count}} cores",
       "coresSpeed": "{{cores}} · {{speed}} GHz"
-    },
-    "status": {
-      "healthy": "Healthy",
-      "busy": "Under heavy load",
-      "diskLow": "Storage almost full",
-      "checking": "Checking…",
-      "apps_one": "{{count}} app running",
-      "apps_other": "{{count}} apps running",
-      "storage": "{{percent}}% storage used",
-      "uptime": "Uptime {{uptime}}",
-      "details": "Details"
     },
     "installedApps": "Your apps",
     "noAppsTitle": "No apps installed yet",

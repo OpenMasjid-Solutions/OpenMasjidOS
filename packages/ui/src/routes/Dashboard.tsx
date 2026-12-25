@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * Home: the installed apps first — opening one is what people come here for — then
- * updates, then a one-line system status that opens to the live figures (tRPC
- * subscription, seeded by a query for instant first paint).
+ * Home: a live system-stats strip (tRPC subscription, seeded by a query for
+ * instant first paint) above the installed-apps grid, then any waiting updates.
  */
 import { useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { Cpu, MemoryStick, HardDrive, Thermometer, Clock, AlertTriangle, Sparkles, Download, Beaker, ChevronDown } from 'lucide-react';
+import { Cpu, MemoryStick, HardDrive, Thermometer, Clock, Boxes, AlertTriangle, Sparkles, Download, Beaker } from 'lucide-react';
 import { trpc } from '../lib/trpc';
 import { usePrefs } from '../lib/prefs';
 import { formatBytes, formatUptime, percent } from '../lib/format';
@@ -32,6 +31,7 @@ const MEMORY_ICON = <MemoryStick size={15} />;
 const DISK_ICON = <HardDrive size={15} />;
 const TEMP_ICON = <Thermometer size={15} />;
 const UPTIME_ICON = <Clock size={15} />;
+const APPS_ICON = <Boxes size={15} />;
 
 function greetingKey(): 'morning' | 'afternoon' | 'evening' {
   const h = new Date().getHours();
@@ -85,7 +85,8 @@ export function Dashboard() {
   // the WhatsApp gateway). They are reached from Settings, because opening them directly
   // is how the platform's session ownership and message pacing get broken — so they are
   // not cards here. They still count towards "apps running", which is a machine fact.
-  const apps = (appsQuery.data ?? []).filter((a) => !a.managed);
+  const allApps = appsQuery.data ?? [];
+  const apps = allApps.filter((a) => !a.managed);
 
   // Auto-check for a core update on load (and every ~6h while open) so a new
   // version surfaces right on the dashboard instead of going unnoticed.
@@ -97,7 +98,6 @@ export function Dashboard() {
   // meaningful on both channels and both banners can show together.
   const onDevChannel = updateQ.data?.channel === 'dev';
   const [updateOpen, setUpdateOpen] = useState(false);
-  const [statsOpen, setStatsOpen] = useState(false);
 
   // App updates — same idea as the core check: surface them right on the dashboard.
   const appUpdatesQ = trpc.apps.updates.useQuery(undefined, { refetchInterval: 21_600_000 });
@@ -201,6 +201,46 @@ export function Dashboard() {
         <p className={cn('page-sub', underLoad && 'page-sub--warn')}>{tagline}</p>
       </header>
 
+      <motion.section className="stat-strip" variants={staggerContainer} initial="initial" animate="animate" aria-label={t('dashboard.statsTitle')}>
+        <StatCard
+          label={t('dashboard.stats.cpu')}
+          icon={CPU_ICON}
+          value={`${stats?.cpuPercent ?? 0}%`}
+          sub={cpuSub}
+          percent={stats?.cpuPercent ?? 0}
+        />
+        <StatCard
+          label={t('dashboard.stats.memory')}
+          icon={MEMORY_ICON}
+          value={formatBytes(stats?.memUsed ?? 0)}
+          sub={`/ ${formatBytes(stats?.memTotal ?? 0)}`}
+          percent={percent(stats?.memUsed ?? 0, stats?.memTotal ?? 0)}
+        />
+        <StatCard
+          label={t('dashboard.stats.disk')}
+          icon={DISK_ICON}
+          value={formatBytes(stats?.diskUsed ?? 0)}
+          sub={diskSub}
+          percent={diskPct}
+          warn={diskLow}
+        />
+        <StatCard
+          label={t('dashboard.stats.temp')}
+          icon={TEMP_ICON}
+          value={stats?.cpuTempC != null ? `${stats.cpuTempC}°C` : '—'}
+        />
+        <StatCard
+          label={t('dashboard.stats.uptime')}
+          icon={UPTIME_ICON}
+          value={formatUptime(stats?.uptimeSec ?? 0)}
+        />
+        <StatCard
+          label={t('dashboard.stats.apps')}
+          icon={APPS_ICON}
+          value={stats?.appsRunning ?? allApps.filter((a) => a.running).length}
+        />
+      </motion.section>
+
       {restoreReport && (
         <div className="warn-banner glass" role="status">
           <AlertTriangle size={22} />
@@ -299,8 +339,8 @@ export function Dashboard() {
         </motion.div>
       )}
 
-      {/* Below the apps: the news that can wait, then the machine itself. What cannot wait
-          (a restore's leftovers, WhatsApp signed out, a full disk) stays above them. */}
+      {/* Below the apps: the news that can wait. What cannot (a restore's leftovers, WhatsApp
+          signed out, a full disk) stays above them. */}
       <div style={{ marginBlockStart: '1.75rem' }}>
         {updateReady && (
           <div className="warn-banner warn-banner--update glass" role="status">
@@ -375,79 +415,6 @@ export function Dashboard() {
           </div>
         )}
       </div>
-
-      <section className="status-strip glass" aria-label={t('dashboard.statsTitle')}>
-        <button
-          type="button"
-          className="status-strip__summary"
-          aria-expanded={statsOpen}
-          aria-controls="system-status-details"
-          onClick={() => setStatsOpen((v) => !v)}
-        >
-          <span
-            className={cn('status-dot', !stats ? 'status-dot--idle' : (underLoad || diskLow) && 'status-dot--warn')}
-            aria-hidden="true"
-          />
-          <span className="status-strip__facts">
-            <strong>
-              {!stats
-                ? t('dashboard.status.checking')
-                : diskLow
-                  ? t('dashboard.status.diskLow')
-                  : underLoad
-                    ? t('dashboard.status.busy')
-                    : t('dashboard.status.healthy')}
-            </strong>
-            {stats && (
-              <>
-                <span>{t('dashboard.status.apps', { count: stats.appsRunning })}</span>
-                <span>{t('dashboard.status.storage', { percent: Math.round(diskPct) })}</span>
-                <span>{t('dashboard.status.uptime', { uptime: formatUptime(stats.uptimeSec) })}</span>
-              </>
-            )}
-          </span>
-          <span className="status-strip__more">
-            {t('dashboard.status.details')} <ChevronDown size={16} aria-hidden="true" />
-          </span>
-        </button>
-        <div id="system-status-details" className={cn('status-strip__details', statsOpen && 'is-open')}>
-          <div>
-            <div className="stat-strip">
-              <StatCard
-                label={t('dashboard.stats.cpu')}
-                icon={CPU_ICON}
-                value={`${stats?.cpuPercent ?? 0}%`}
-                sub={cpuSub}
-                percent={stats?.cpuPercent ?? 0}
-              />
-              <StatCard
-                label={t('dashboard.stats.memory')}
-                icon={MEMORY_ICON}
-                value={formatBytes(stats?.memUsed ?? 0)}
-                sub={`/ ${formatBytes(stats?.memTotal ?? 0)}`}
-                percent={percent(stats?.memUsed ?? 0, stats?.memTotal ?? 0)}
-              />
-              <StatCard
-                label={t('dashboard.stats.disk')}
-                icon={DISK_ICON}
-                value={formatBytes(stats?.diskUsed ?? 0)}
-                sub={diskSub}
-                percent={diskPct}
-                warn={diskLow}
-              />
-              {/* Many machines (most virtual ones) have no sensor to read. */}
-              {stats?.cpuTempC != null && (
-                <StatCard label={t('dashboard.stats.temp')} icon={TEMP_ICON} value={`${stats.cpuTempC}°C`} />
-              )}
-              <StatCard
-                label={t('dashboard.stats.uptime')}
-                icon={UPTIME_ICON}
-                value={formatUptime(stats?.uptimeSec ?? 0)}
-              />
-            </div>
-          </div>
-        </div>
-      </section>
 
       <UpdateModal open={updateOpen} onClose={() => setUpdateOpen(false)} currentVersion={updateQ.data?.current ?? ''} />
     </Page>

@@ -662,10 +662,10 @@ This is **off by default**. It is enabled in **Settings → Advanced → "Allow 
 
 ## 12. Dashboard (home screen)
 
-The dashboard is the landing page after login, and the apps come first:
+The dashboard is the landing page after login. It has two regions:
 
-1. **Your apps**, right under the greeting (and a one-line notice on the Development channel): each app as a card showing icon, name, running/stopped state, and quick actions (Open, Stop/Start, ⋯ for logs/remove/update). Empty state invites the user to "Visit the App Store." Custom apps carry a small "Custom" tag. Only what cannot wait goes above them: a restore's leftovers, WhatsApp signed out, a nearly full disk. Update banners go below.
-2. **System status**: one line (*Healthy · 5 apps running · 34% storage used · Uptime 6h 51m*) that opens to cards for **CPU %**, **RAM used / total**, **Disk used / total**, **CPU temperature** (no card where the machine has no sensor) and **Uptime**. Values stream via a **tRPC subscription** (~2s cadence) from the `stats` router (host metrics through systeminformation).
+1. **System stats strip** (top): live cards for **CPU %**, **RAM used / total**, **Disk used / total**, **CPU temperature** ("—" where the machine has no sensor), **Uptime**, and **Apps running (N)**, always open: folding them into one status line was tried and Hasan asked for the cards back. Six across, 3 + 3 on a tablet, pairs on a phone. Values stream via a **tRPC subscription** (~2s cadence) from the `stats` router (host metrics through systeminformation).
+2. **Your apps**: each app as a card showing icon, name, running/stopped state, and quick actions (Open, Stop/Start, ⋯ for logs/remove/update). Empty state invites the user to "Visit the App Store." Custom apps carry a small "Custom" tag. Between the two go only the one-line Development notice and what cannot wait: a restore's leftovers, WhatsApp signed out, a nearly full disk. Update banners go below the apps.
 
 The dock shows a visible label on every item, and `--dock-clearance` (tokens.css) is the room every page leaves under its content for it.
 

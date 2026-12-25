@@ -290,58 +290,19 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── System status: one line, opening to the full cards ─────────────────── */
-.status-strip { margin-block-start: 1.75rem; }
-.status-strip__summary {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.85rem 1.1rem;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  text-align: start;
-}
-.status-strip__facts {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.15rem 1.1rem;
-  font-size: 0.9rem;
-  color: var(--color-ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-.status-strip__facts strong { color: var(--color-ink); font-weight: 600; }
-.status-strip__more {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--color-primary);
-}
-.status-strip__more svg { transition: transform var(--dur-settle) var(--ease-settle); }
-[aria-expanded="true"] .status-strip__more svg { transform: rotate(180deg); }
-.status-dot--warn { background: var(--color-warning); }
-.status-dot--warn::after { content: none; }
-/* 0fr → 1fr animates to the content's own height with no measuring. */
-.status-strip__details {
-  display: grid;
-  grid-template-rows: 0fr;
-  visibility: hidden;
-  transition: grid-template-rows var(--dur-settle) var(--ease-settle), visibility var(--dur-settle);
-}
-.status-strip__details.is-open { grid-template-rows: 1fr; visibility: visible; }
-.status-strip__details > div { overflow: hidden; min-height: 0; }
-
 /* ── Stat cards ─────────────────────────────────────────────────────────── */
 .stat-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.9rem;
-  padding: 0.5rem 1.1rem 1.1rem;
+  margin-block-end: 1.75rem;
+}
+/* Six cards in whole rows: 3 + 3 on a tablet, pairs on a phone. */
+@media (max-width: 68rem) {
+  .stat-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 40rem) {
+  .stat-strip { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
 }
 .stat-card {
   padding: 1rem 1.1rem;
@@ -361,7 +322,7 @@ button {
   column-gap: 0.4rem;
   white-space: nowrap;
   font-family: var(--font-display);
-  font-size: 1.4rem;
+  font-size: 1.6rem;
   font-weight: 600;
   margin-block-start: 0.35rem;
   font-variant-numeric: tabular-nums;

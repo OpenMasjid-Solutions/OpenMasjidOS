@@ -19,11 +19,14 @@ test('pages leave room for the dock, and the dock is centred without a transform
   assert.doesNotMatch(dock, /translate|left:/);
 });
 
-test('the dashboard shows the apps before the machine', () => {
+test('the dashboard shows all six system cards, always open, above the apps', () => {
   const src = read('routes', 'Dashboard.tsx');
-  const apps = src.indexOf('className="app-grid"');
-  const status = src.indexOf('className="status-strip glass"');
-  assert.ok(apps > 0 && status > apps);
+  const strip = src.indexOf('className="stat-strip"');
+  assert.ok(strip > 0 && src.indexOf('className="app-grid"') > strip);
+  const cards = src.slice(strip, src.indexOf('</motion.section>', strip));
+  for (const key of ['cpu', 'memory', 'disk', 'temp', 'uptime', 'apps']) {
+    assert.ok(cards.includes(`label={t('dashboard.stats.${key}')}`), key);
+  }
 });
 
 test('FROM OUTSIDE, THE CONTROLS THAT COULD CUT THE TUNNEL ARE LOCKED', () => {

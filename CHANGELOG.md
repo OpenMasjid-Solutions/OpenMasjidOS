@@ -44,10 +44,10 @@ sysadmin. One `## <version>` heading per release, then short bullets.
 
 ### Dashboard
 
-- **Your apps come first.** They are right under the greeting now. The hardware cards are one line
-  below them (*Healthy · 5 apps running · 34% storage used · Uptime 6h 51m*) that opens for the
-  details; Temperature is left out where the machine cannot measure it. While the apps load it no
-  longer says "No apps installed yet".
+- **The system cards are tidier.** Processor, Memory, Storage, Temperature, Uptime and Apps running
+  stay at the top, now in whole rows on tablets and phones, and a figure never breaks in the middle.
+  Update notices moved below your apps, the Development notice is one line, and while the apps load
+  it no longer says "No apps installed yet".
 - **Every dock item shows its name**, on phones too, the dock is centred, and pages leave room so
   nothing is stuck behind it. Messages appear at the top, clear of the dock. The welcome animation
   is much shorter.
