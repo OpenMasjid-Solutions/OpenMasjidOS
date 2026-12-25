@@ -368,15 +368,16 @@ export function setPersonIdentity(ref: string, channel: ChatChannel, raw: string
  * volunteer's phone that has since changed hands. So they go with everything else.
  *
  * Only that channel's identities go: somebody still linked on another channel stays, with
- * their permissions, and somebody left with no account at all is removed.
+ * their permissions, and somebody this leaves with no account at all is removed. Somebody
+ * who has not linked an account anywhere yet has nothing here to forget.
  *
  * One `commit()`, not one per person: the hook re-reconciles the connections and
  * resets conversations, and firing that per row would do the same work N times.
  */
 export function clearChannelIdentities(channel: ChatChannel): CommandPerson[] {
   const people = cache.people
-    .map((p) => ({ ...p, [IDENTITY[channel]]: null }))
-    .filter((p) => CHAT_CHANNELS.some((c) => identityOn(p, c) !== null));
+    .filter((p) => identityOn(p, channel) === null || CHAT_CHANNELS.some((c) => c !== channel && identityOn(p, c) !== null))
+    .map((p) => ({ ...p, [IDENTITY[channel]]: null }));
   commit({ ...cache, people });
   return cache.people;
 }

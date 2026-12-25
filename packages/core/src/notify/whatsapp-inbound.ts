@@ -44,7 +44,8 @@ import { maskDigits } from '../util/phone';
 import { gate, gateMessage, type GateOutcome } from '../commands/gate';
 import { normaliseInbound } from '../commands/normalise';
 import { resetConversations } from '../commands/conversation';
-import { gatewayStatus, resolveBaseUrl, resolveLidPhone, type GatewayStatus } from './whatsapp-gateway';
+import type { InboundMessage, VoiceNote } from '../commands/types';
+import { fetchVoiceNote, gatewayStatus, resolveBaseUrl, resolveLidPhone, type GatewayStatus } from './whatsapp-gateway';
 
 const RECONCILE_MS = 30_000;
 const STATUS_PROBE_MS = 60_000;
@@ -529,6 +530,29 @@ function scheduleRetry(why: string): void {
 
 // ── the message path ─────────────────────────────────────────────────────────────
 
+/**
+ * A voice note, described from the frame it came in. OpenWA puts up to 1 MiB of the sound
+ * inside the frame and keeps the rest to be asked for; either way nothing is decoded or
+ * asked for until `fetch`, which only runs for a message the gate has passed. It never says
+ * how long the recording is.
+ */
+function voiceNote(media: Record<string, unknown>, msg: InboundMessage): VoiceNote {
+  const inline = typeof media.data === 'string' && media.data !== '' ? media.data.length : null;
+  return {
+    mimeType: typeof media.mimetype === 'string' ? media.mimetype : '',
+    bytes: inline !== null ? Math.floor((inline * 3) / 4) : typeof media.sizeBytes === 'number' ? media.sizeBytes : null,
+    seconds: null,
+    fetch: async (maxBytes) => {
+      const { data } = media;
+      if (typeof data !== 'string' || data === '') return fetchVoiceNote(msg.chatId, msg.id, maxBytes);
+      // Off the frame, or a megabyte of somebody's voice is held until the answer is sent.
+      delete media.data;
+      if (data.length > Math.ceil(maxBytes / 3) * 4) throw new Error('over the size limit');
+      return Buffer.from(data, 'base64');
+    },
+  };
+}
+
 async function handleInbound(event: string, args: unknown[]): Promise<void> {
   const ctx = { now: Date.now(), connectedAt: connectedAt || Date.now() };
 
@@ -541,6 +565,7 @@ async function handleInbound(event: string, args: unknown[]): Promise<void> {
     outcome = gate(args, ctx);
   } else {
     let msg = parsed.msg;
+    if (parsed.voice) msg.voice = voiceNote(parsed.voice, msg);
     if (msg.senderJid) {
       const phone = await resolveLidPhone(msg.senderJid);
       if (phone) msg = { ...msg, senderId: phone };

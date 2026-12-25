@@ -36,7 +36,13 @@ import type { InboundMessage } from './types';
 export type { InboundMessage };
 
 export type NormaliseResult =
-  | { ok: true; msg: InboundMessage }
+  | {
+      ok: true;
+      msg: InboundMessage;
+      /** A voice note's `media` block, `{}` when the gateway could not download it, and null
+       *  for anything else. The block itself, not a copy: the sound may be inside it. */
+      voice: Bag | null;
+    }
   | {
       ok: false;
       reason: 'not-an-object' | 'no-chat' | 'no-body' | 'unknown-shape';
@@ -161,9 +167,14 @@ export function normaliseInbound(args: unknown[]): NormaliseResult {
       at(root, 'media') != null ||
       at(root, 'message.imageMessage') != null);
 
+  // 'voice' is OpenWA's one word for a voice note, whichever engine it runs. A song or any
+  // other sound file is 'audio', and stays a file.
+  const media = at(root, 'media');
+  const voice = type === 'voice' ? (isBag(media) ? media : {}) : null;
+
   const timestampMs = readTimestamp(root);
 
-  if (!body && !hasMedia) return { ok: false, reason: 'no-body', keys };
+  if (!body && !hasMedia && !voice) return { ok: false, reason: 'no-body', keys };
 
   // The domain half only. Safe to surface, and the one fact that tells an admin
   // whether the address space is the problem.
@@ -179,6 +190,7 @@ export function normaliseInbound(args: unknown[]): NormaliseResult {
 
   return {
     ok: true,
+    voice,
     msg: {
       channel: 'whatsapp',
       id,

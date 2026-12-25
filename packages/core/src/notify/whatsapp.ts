@@ -1189,8 +1189,8 @@ async function testBlocker(): Promise<string | null> {
   const s = await gatewayStatus();
   if (s.state === 'ready') return null;
   if (s.state === 'unreachable') return `Couldn't reach the WhatsApp gateway (${s.detail}).`;
-  if (s.state === 'bad-key') return 'The WhatsApp gateway turned down the API key. Paste it again in Settings → WhatsApp.';
-  return 'Link a phone first (Settings → WhatsApp), then send the test again.';
+  if (s.state === 'bad-key') return 'The WhatsApp gateway turned down the API key. Paste it again in Settings → Messaging → WhatsApp.';
+  return 'Link a phone first (Settings → Messaging → WhatsApp), then send the test again.';
 }
 
 /**

@@ -22,6 +22,9 @@ const signal = req('../src/store/signal') as typeof import('../src/store/signal'
 const pairing = req('../src/commands/pairing') as typeof import('../src/commands/pairing');
 const convo = req('../src/commands/conversation') as typeof import('../src/commands/conversation');
 const channels = req('../src/commands/channels') as typeof import('../src/commands/channels');
+const auth = req('../src/auth/store') as typeof import('../src/auth/store');
+const sessions = req('../src/auth/sessions') as typeof import('../src/auth/sessions');
+const { commandsRouter } = req('../src/trpc/routers/commands') as typeof import('../src/trpc/routers/commands');
 const { gateMessage, __resetGateForTests } = req('../src/commands/gate') as typeof import('../src/commands/gate');
 type Msg = Parameters<typeof gateMessage>[0];
 
@@ -123,6 +126,24 @@ test('a code links the account it was sent from, once, and only where it was mad
   assert.equal(!again.pass && again.drop, 'unknown-sender', 'a used code is a stranger again');
 });
 
+test('A CODE NOBODY CAN SEE ANY MORE IS NOT LEFT LIVE: linked by hand, or taken off the list', async () => {
+  auth.setCredentials('admin', '$argon2id$v=19$m=19456,t=2,p=1$aaaa$bbbb');
+  const { token, csrf } = sessions.createSession('admin', sessions.currentCredential());
+  const admin = commandsRouter.createCaller({
+    username: 'admin', sessionToken: token, csrf, viaTunnel: false, handedOver: false,
+  } as never);
+  store.addCommandPerson(null, 'Maryam');
+  const { id } = store.listCommandPeople()[0]!;
+
+  await admin.pair({ id, channel: 'discord' });
+  await admin.setIdentity({ id, channel: 'discord', value: DISCORD });
+  assert.deepEqual(pairing.openPairings(Date.now()), [], 'or whoever has it could take her place');
+
+  for (const channel of ['discord', 'signal'] as const) await admin.pair({ id, channel });
+  await admin.removePerson({ id });
+  assert.deepEqual(pairing.openPairings(Date.now()), []);
+});
+
 test('a code dies after ten minutes, and when another is made', () => {
   const first = pairing.createPairing('signal', 'p1', NOW).code;
   const second = pairing.createPairing('signal', 'p1', NOW).code;
@@ -142,6 +163,14 @@ test('deleting WhatsApp takes the phone numbers and leaves everybody else', () =
   assert.equal(left[0]!.phone, null);
   assert.deepEqual(left[0]!.scopes, ['os:read', 'os:control']);
   assert.equal(store.authoriseSender(DISCORD, 'discord')?.id, both.id);
+});
+
+test('removing a chat app keeps somebody who has not linked an account anywhere yet', () => {
+  store.addCommandPerson(null, 'New', ['os:read']);
+  store.addCommandPerson(null, 'Only Discord', ['os:read']);
+  store.setPersonIdentity(store.listCommandPeople().find((p) => p.label === 'Only Discord')!.id, 'discord', DISCORD);
+  store.clearChannelIdentities('discord');
+  assert.deepEqual(store.listCommandPeople().map((p) => p.label), ['New']);
 });
 
 test('with the assistant off, plain words from a listed person are still just conversation', () => {

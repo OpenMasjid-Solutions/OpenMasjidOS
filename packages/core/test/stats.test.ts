@@ -283,17 +283,22 @@ test('a cgroup with no memory limit is not believed over `free` (bare metal)', (
 test('an LXC with a memory limit is still read the way Proxmox reads it', () => {
   // lxcfs's meminfo can show most of an LXC's memory as free; its cgroup is authoritative.
   writeMeminfo({ MemTotal: 2 * 1024 * KB, MemFree: 1900 * KB, Buffers: 0, Cached: 0 });
-  const expected = { used: GiB, total: 2 * GiB };
+  // The cache it has used more than once is still counted as used here, and said apart.
+  const expected = { used: GiB, total: 2 * GiB, cache: 0.25 * GiB };
   withCgroup(
     {
       'memory/memory.limit_in_bytes': `${2 * GiB}\n`,
       'memory/memory.usage_in_bytes': `${1.5 * GiB}\n`,
-      'memory/memory.stat': `total_inactive_file ${0.5 * GiB}\n`,
+      'memory/memory.stat': `total_inactive_file ${0.5 * GiB}\ntotal_active_file ${0.25 * GiB}\n`,
     },
     () => assert.deepEqual(stats.__readHostMemoryForTests(), expected, 'cgroup v1'),
   );
   withCgroup(
-    { 'memory.max': `${2 * GiB}\n`, 'memory.current': `${1.5 * GiB}\n`, 'memory.stat': `inactive_file ${0.5 * GiB}\n` },
+    {
+      'memory.max': `${2 * GiB}\n`,
+      'memory.current': `${1.5 * GiB}\n`,
+      'memory.stat': `inactive_file ${0.5 * GiB}\nactive_file ${0.25 * GiB}\n`,
+    },
     () => assert.deepEqual(stats.__readHostMemoryForTests(), expected, 'cgroup v2'),
   );
 });

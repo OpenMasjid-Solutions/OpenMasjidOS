@@ -44,11 +44,13 @@ import { interpret } from '../ai/interpret';
 import { plainEnglishOn } from '../ai/models';
 import { transcribe } from '../ai/voice';
 import {
+  areCommandsEnabled,
   authoriseSender,
   COMMAND_PREFIX,
   OS_CONTROL,
   OS_READ,
   OS_SCOPE_WORD,
+  listCommandPeople,
   recordCommandUse,
   setPersonIdentity,
 } from '../store/commands';
@@ -69,6 +71,7 @@ import {
   menuText,
   pickAppText,
   say,
+  SLASH,
   statsText,
   updatesText,
   cap,
@@ -106,15 +109,20 @@ interface Ctx {
   name: string;
   now: number;
   sent: number;
-  /** Set while acting on the assistant's reading of a message, and holds what it read it
-   *  as. Everything but a plain look then needs a YES, whatever the command declares. */
+  /** Set while acting on a reading of a message rather than on a typed command, and holds
+   *  the command it was read as. Everything but a plain look then needs a YES, whatever the
+   *  command declares. */
   interpreted: string | null;
   /** What this sender may run, read once for this message. */
   namespaces: CommandNamespace[];
-  /** How many messages they had sent when this one was taken up (conversation.ts `turnOf`). */
+  /** Which of their messages this is (conversation.ts `turnOf`). */
   turn: number;
-  /** This message, being a fresh command, ended an app's exchange with them. */
+  /** This message, being a fresh command, ended an exchange that was waiting on them. */
   endedSession: boolean;
+  /** What they must type in front of an answer, where a bare one would never reach us. */
+  via: string;
+  /** Answer them. False when it could not be sent. */
+  send: (text: string) => Promise<boolean>;
   reply: (text: string) => Promise<void>;
 }
 
@@ -147,14 +155,15 @@ function makeCtx(
     namespaces,
     turn: convo.turnOf(key),
     endedSession: false,
-    reply: async (text: string) => {
+    via: msg.shape === 'slash' ? SLASH : '',
+    send: async (text: string) => {
       if (ctx.sent >= MAX_REPLIES) {
         log.warn(`${tag}: refusing a third reply to one message.`);
-        return;
+        return false;
       }
       if (!repliable) {
         log.warn(`${tag}: refusing to message someone who did not just message us.`);
-        return;
+        return false;
       }
       ctx.sent += 1;
       const out = await (replyVia ? replyVia(cap(text)) : SEND[channel](senderId, cap(text)));
@@ -163,10 +172,19 @@ function makeCtx(
         // arriving forty minutes later is confusing, not helpful.
         log.warn(`${tag}: could not reply to ${who} (${out.error ?? 'unknown'}).`);
       }
+      return out.ok;
+    },
+    reply: async (text: string) => {
+      await ctx.send(text);
     },
   };
   return ctx;
 }
+
+const withNote = (text: string, note: string) => `${cap(text, MAX_REPLY_CHARS - note.length - 2)}\n\n${note}`;
+
+/** Something that wants an answer, and how to give one where a bare one would not reach us. */
+const asking = (text: string, ctx: Ctx) => (ctx.via ? withNote(text, say.answerWithSlash()) : text);
 
 /** The transport's handler. Never throws. */
 export async function handleInboundCommand(outcome: GateOutcome): Promise<void> {
@@ -221,11 +239,19 @@ export async function handleInboundCommand(outcome: GateOutcome): Promise<void> 
         // A held confirmation answers its own prompt only. Any other command abandons it, so
         // a reflexive "ok" later cannot run it.
         if (result.kind !== 'confirm' && result.kind !== 'cancel') convo.clearPending(ctx.key);
+        // The same goes for the assistant's "which app?".
+        if (convo.takeAsked(ctx.key, now)) ctx.endedSession = true;
+        // Without the prefix, a sentence that begins with an app's name looks just like a
+        // command with some text: "display 1 is frozen". It is read back before it is run.
+        if (!prefixed && result.kind === 'run' && result.ns.word !== OS_SCOPE_WORD && result.text !== undefined) {
+          ctx.interpreted = COMMAND_PREFIX + body;
+        }
         return await dispatch(result, ctx);
       }
     }
     doing = 'plain English';
-    convo.clearPending(ctx.key);
+    // Not for something said in passing: a prompt still on its way to them has to survive that.
+    if (prefixed || msg.addressed) convo.clearPending(ctx.key);
     await handlePlainEnglish(body.replace(/^!+/, '').trim(), ctx, prefixed || msg.addressed === true);
   } catch (err) {
     // The MESSAGE only. Passing the error object as `extra` would print whatever it
@@ -239,6 +265,8 @@ export async function handleInboundCommand(outcome: GateOutcome): Promise<void> 
 async function linkAccount(code: string, msg: InboundMessage, senderId: string): Promise<void> {
   const pairing = takePairing(code);
   if (!pairing) return; // spent a moment ago by the same message delivered twice
+  // Taken off the list since: whoever this is, they are a stranger again.
+  if (!listCommandPeople().some((p) => p.id === pairing.personId)) return;
   const now = Date.now();
   // They are not on the list yet, so the gate did not record that they wrote to us.
   convo.touch(senderKey(msg.channel, senderId), now);
@@ -246,7 +274,7 @@ async function linkAccount(code: string, msg: InboundMessage, senderId: string):
   try {
     const person = setPersonIdentity(pairing.personId, msg.channel, senderId);
     log.info(`${ctx.tag}: ${ctx.who} was linked with a code.`);
-    await ctx.reply(say.linked(person.label));
+    await ctx.reply(say.linked(person.label, person.scopes.length > 0));
   } catch (err) {
     log.warn(`${ctx.tag}: a code from ${ctx.who} could not be used — ${(err as Error).message}`);
     await ctx.reply(say.notLinked());
@@ -286,7 +314,14 @@ async function handleVoice(voice: NonNullable<InboundMessage['voice']>, ctx: Ctx
  * silence it always got.
  */
 async function handlePlainEnglish(text: string, ctx: Ctx, answer: boolean): Promise<void> {
+  // A voice note takes a while to hear. Leave what was asked since for its own answer.
+  if (overtaken(ctx)) return answer ? ctx.reply(say.overtaken()) : undefined;
   const before = convo.takeAsked(ctx.key, ctx.now);
+  // We asked them something, so this is no passing conversation.
+  answer ||= Boolean(before);
+  // "stop" may be the answer to "start it or stop it?".
+  const word = bareWord(text);
+  if (before && word !== 'stop' && (EXIT_WORDS.has(word) || BARE_NO_WORDS.has(word))) return ctx.reply(say.cancelled());
   const words = before ? `${before}\n${text}` : text;
 
   let waiting: Promise<void> | null = null;
@@ -299,6 +334,8 @@ async function handlePlainEnglish(text: string, ctx: Ctx, answer: boolean): Prom
   } catch (err) {
     if (!(err instanceof AssistantError)) throw err;
     log.warn(`${ctx.tag}: plain English from ${ctx.who} was not read — ${err.code}.`);
+    // They are about to be told to try again, and will only repeat the answer.
+    if (before && !overtaken(ctx)) convo.setAsked(ctx.key, before, Date.now());
     if (answer) await ctx.reply(err.message);
     return;
   } finally {
@@ -309,9 +346,10 @@ async function handlePlainEnglish(text: string, ctx: Ctx, answer: boolean): Prom
   // All of that may have taken a minute. Whatever has changed since the message arrived —
   // who is allowed what, what they have asked meanwhile — is what counts now.
   const person = authoriseSender(ctx.senderId, ctx.channel);
-  if (!person) return;
-  if (convo.turnOf(ctx.key) !== ctx.turn) {
-    if (answer) await ctx.reply(say.overtaken());
+  if (!person || !areCommandsEnabled(ctx.channel)) return;
+  if (overtaken(ctx)) {
+    // Said whenever it WAS a request, or that request would be lost without a word.
+    if (answer || read.kind !== 'unsupported') await ctx.reply(say.overtaken());
     return;
   }
   ctx.now = Date.now();
@@ -326,7 +364,7 @@ async function handlePlainEnglish(text: string, ctx: Ctx, answer: boolean): Prom
   if (read.kind === 'clarify') {
     convo.setAsked(ctx.key, words, ctx.now);
     log.info(`${ctx.tag}: plain English from ${ctx.who} — asked to be clearer.`);
-    return ctx.reply(read.question);
+    return ctx.reply(asking(read.question, ctx));
   }
   // The command it settled on goes through the ordinary parser, against the ordinary
   // permissions. Anything but a clean, runnable command is not run.
@@ -340,6 +378,13 @@ async function handlePlainEnglish(text: string, ctx: Ctx, answer: boolean): Prom
   return runResolved(result.ns, result.command, result.text, ctx);
 }
 
+/** Have they sent something newer? Nothing remembered (0) is not that: a change to the list
+ *  of people forgets every conversation, and any message since would have a number. */
+function overtaken(ctx: Ctx): boolean {
+  const latest = convo.turnOf(ctx.key);
+  return latest !== 0 && latest !== ctx.turn;
+}
+
 /** Words that end an exchange. Bare, because typing `!exit` mid-conversation is the
  *  friction this whole feature exists to remove. */
 const EXIT_WORDS = new Set(['exit', 'quit', 'done', 'cancel', 'stop', 'nevermind', 'never mind']);
@@ -347,19 +392,19 @@ const EXIT_WORDS = new Set(['exit', 'quit', 'done', 'cancel', 'stop', 'nevermind
  *  parser knows, because these only count while the platform is asking. */
 const BARE_YES_WORDS = new Set(['yes', 'y', 'yeah', 'yep', 'ok', 'okay']);
 const BARE_NO_WORDS = new Set(['no', 'n', 'nope']);
+const bareWord = (body: string): string => body.trim().toLowerCase().replace(/[.!?]+$/, '');
 
 /**
  * A message with no prefix, which the gate only let through because we are waiting on
  * an answer. Two things can be waiting: an app mid-question, or a confirmation.
  */
 async function handleBareReply(body: string, ctx: Ctx): Promise<void> {
-  const word = body.toLowerCase().replace(/[.!?]+$/, '');
+  const word = bareWord(body);
 
   if (EXIT_WORDS.has(word)) {
-    const hadPending = convo.hasPending(ctx.key, ctx.now);
+    const hadPending = convo.clearPending(ctx.key, ctx.now);
     const hadSession = convo.getSession(ctx.key, ctx.now) !== null;
     convo.clearSession(ctx.key);
-    convo.clearPending(ctx.key);
     // "stop" said to "Stop Donations?" must read as "left alone", never as "done".
     if (hadPending) return ctx.reply(say.cancelled());
     return ctx.reply(hadSession ? say.sessionEnded() : say.nothingToCancel());
@@ -369,7 +414,9 @@ async function handleBareReply(body: string, ctx: Ctx): Promise<void> {
   // and inside an exchange the platform has just asked THIS question, so a plain yes
   // is unambiguous — which was the only reason the code existed.
   if (convo.hasPending(ctx.key, ctx.now)) {
-    if (BARE_YES_WORDS.has(word)) {
+    // To a prompt nobody typed a command for, only the word it asks for: it can arrive in the
+    // middle of a chat with a volunteer, where "ok" is meant for them.
+    if (convo.pendingWasChosen(ctx.key) ? word === 'yes' : BARE_YES_WORDS.has(word)) {
       const taken = convo.takeConfirmed(ctx.key, ctx.now);
       if (!taken.ok) return ctx.reply(say.expiredConfirm());
       return runConfirmed(taken.action, ctx);
@@ -378,7 +425,7 @@ async function handleBareReply(body: string, ctx: Ctx): Promise<void> {
       convo.clearPending(ctx.key);
       return ctx.reply(say.cancelled());
     }
-    return ctx.reply(say.answerYesOrNo());
+    return ctx.reply(asking(say.answerYesOrNo(), ctx));
   }
 
   const session = convo.getSession(ctx.key, ctx.now);
@@ -432,10 +479,7 @@ async function dispatch(r: ReturnType<typeof parseCommand>, ctx: Ctx): Promise<v
       return ctx.reply(say.unwantedArgument(r.ns, r.command));
 
     case 'cancel': {
-      if (convo.hasPending(ctx.key, ctx.now)) {
-        convo.clearPending(ctx.key);
-        return ctx.reply(say.cancelled());
-      }
+      if (convo.clearPending(ctx.key, ctx.now)) return ctx.reply(say.cancelled());
       return ctx.reply(ctx.endedSession ? say.sessionEnded() : say.nothingToCancel());
     }
 
@@ -464,25 +508,28 @@ async function dispatch(r: ReturnType<typeof parseCommand>, ctx: Ctx): Promise<v
 
 // ── running things ───────────────────────────────────────────────────────────────
 
-/** Must the sender say yes first? When the assistant chose the command, everything but a
- *  look at the server does: an app's command that declares no `confirm` might still change
- *  something, and nobody typed it. */
+/** Must the sender say yes first? When nobody typed the command, everything but a look at the
+ *  server does: an app's command that declares no `confirm` might still change something. */
 function mustAsk(command: CommandEntry, ctx: Ctx): boolean {
   if (command.confirm) return true;
   if (ctx.interpreted === null) return false;
   return command.scope !== OS_READ || getAssistantConfig().confirmReadOnly;
 }
 
-/** Hold the action and ask. `question` and `consequence` are for a typed command; the
- *  assistant's reading of one is always spelled out in full instead. */
-function askFirst(action: convo.PendingAction, question: string, consequence: string, ctx: Ctx): Promise<void> {
-  const code = convo.setPending(ctx.key, action, ctx.now);
+/** Hold the action and ask. `question` and `consequence` are for a typed command; a reading
+ *  of one is always spelled out in full instead. */
+async function askFirst(action: convo.PendingAction, question: string, consequence: string, ctx: Ctx): Promise<void> {
+  // Finding the app takes a moment, in which they may have asked for something else.
+  if (ctx.interpreted !== null && overtaken(ctx)) return ctx.reply(say.overtaken());
+  const code = convo.setPending(ctx.key, action, null, ctx.interpreted !== null);
   log.info(`${ctx.tag}: "${action.command.id}" from ${ctx.who} — asked to confirm.`);
-  return ctx.reply(
+  const sent = await ctx.send(
     ctx.interpreted === null
-      ? confirmText(question, consequence, code)
-      : intendedText(question.replace(/\?$/, ''), ctx.interpreted, consequence),
+      ? confirmText(question, consequence, code, ctx.via)
+      : intendedText(question.replace(/\?$/, ''), ctx.interpreted, consequence, ctx.via),
   );
+  // Only now can they have read what a yes would run, and only now do the ninety seconds start.
+  convo.promptSent(ctx.key, code, sent ? Date.now() : null);
 }
 
 async function runResolved(
@@ -753,11 +800,10 @@ async function runAppVerb(
       // reach the app. Say so rather than leave the question hanging.
       if (!convo.getSession(ctx.key, ctx.now)) {
         log.info(`${ctx.tag}: "${command.id}" from ${ctx.who} — exchange too long (${word}).`);
-        const note = say.finishOnDashboard();
-        return ctx.reply(`${cap(out.text, MAX_REPLY_CHARS - note.length - 2)}\n\n${note}`);
+        return ctx.reply(withNote(out.text, say.finishOnDashboard()));
       }
       log.info(`${ctx.tag}: "${command.id}" from ${ctx.who} — awaiting a reply (${word}).`);
-      return ctx.reply(out.text);
+      return ctx.reply(asking(out.text, ctx));
     }
     convo.clearSession(ctx.key);
     log.info(`${ctx.tag}: "${command.id}" from ${ctx.who} — done (${word}).`);

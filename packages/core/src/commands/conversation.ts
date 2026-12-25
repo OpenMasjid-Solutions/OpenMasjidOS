@@ -40,8 +40,13 @@ export type PendingAction =
 
 export interface PendingConfirm {
   code: string;
-  askedAt: number;
+  /** When the prompt reached them. Null until it has: on WhatsApp it is "typed" for some
+   *  seconds first, and a yes in that time is meant for somebody else. */
+  askedAt: number | null;
   action: PendingAction;
+  /** They typed no command for it. That prompt can turn up in the middle of a conversation
+   *  with somebody else, and it asks for a YES and shows no code. */
+  chosen: boolean;
 }
 
 /**
@@ -85,14 +90,22 @@ interface Entry {
   /** What they had said when the assistant asked them to be clearer. */
   asked: { text: string; at: number } | null;
   lastInboundAt: number;
-  /** Counts their messages, so slow work can tell that a newer one has arrived. */
+  /** Which message was their latest, so slow work can tell that a newer one has arrived. */
   turn: number;
-  tokens: number;
-  tokensAt: number;
+  commands: Bucket;
+  chat: Bucket;
   throttledAt: number;
 }
 
+interface Bucket {
+  tokens: number;
+  at: number;
+}
+
 const state = new Map<SenderKey, Entry>();
+/** Numbers every message, and never starts again: `state` is cleared whenever the list of
+ *  people changes, and a turn that began at 1 again could match an older message's. */
+let turns = 0;
 
 function fresh(now: number): Entry {
   return {
@@ -103,8 +116,8 @@ function fresh(now: number): Entry {
     asked: null,
     lastInboundAt: now,
     turn: 0,
-    tokens: BUCKET_CAP,
-    tokensAt: now,
+    commands: { tokens: BUCKET_CAP, at: now },
+    chat: { tokens: BUCKET_CAP, at: now },
     throttledAt: 0,
   };
 }
@@ -131,12 +144,13 @@ function entry(who: SenderKey, now: number): Entry {
 export function touch(who: SenderKey, now: number): void {
   const e = entry(who, now);
   e.lastInboundAt = now;
-  e.turn += 1;
+  e.turn = ++turns;
   sweep(now);
 }
 
-/** Which of their messages is the latest. The assistant can take a minute, and an answer
- *  to an older message must not replace what they have asked since. */
+/** Which of their messages is the latest; 0 when nothing is remembered about them. The
+ *  assistant can take a minute, and an answer to an older message must not replace what
+ *  they have asked since. */
 export function turnOf(who: SenderKey): number {
   return state.get(who)?.turn ?? 0;
 }
@@ -150,17 +164,19 @@ export function recentlyInbound(who: SenderKey, now: number): boolean {
 
 // ── inbound rate limiting ────────────────────────────────────────────────────────
 
-/** Spend a token. False means "too many commands", not "not allowed". */
-export function takeToken(who: SenderKey, now: number): boolean {
-  const e = entry(who, now);
-  const refill = Math.floor((now - e.tokensAt) / BUCKET_REFILL_MS);
+/** Spend a token. False means "too many commands", not "not allowed". `chat` is for a
+ *  message only the assistant might make something of: it has an allowance of its own, so
+ *  conversation never uses up what an exact command needs. */
+export function takeToken(who: SenderKey, now: number, of: 'commands' | 'chat' = 'commands'): boolean {
+  const b = entry(who, now)[of];
+  const refill = Math.floor((now - b.at) / BUCKET_REFILL_MS);
   if (refill > 0) {
-    e.tokens = Math.min(BUCKET_CAP, e.tokens + refill);
+    b.tokens = Math.min(BUCKET_CAP, b.tokens + refill);
     // Keep the part of an interval already waited, or every refill would lose it.
-    e.tokensAt = e.tokens === BUCKET_CAP ? now : e.tokensAt + refill * BUCKET_REFILL_MS;
+    b.at = b.tokens === BUCKET_CAP ? now : b.at + refill * BUCKET_REFILL_MS;
   }
-  if (e.tokens <= 0) return false;
-  e.tokens -= 1;
+  if (b.tokens <= 0) return false;
+  b.tokens -= 1;
   return true;
 }
 
@@ -212,11 +228,21 @@ export function makeCode(length = 4): string {
 }
 
 /** Ask for confirmation. Replaces any previous pending action — two live codes is how
- *  the wrong one gets confirmed. */
-export function setPending(who: SenderKey, action: PendingAction, now: number): string {
+ *  the wrong one gets confirmed. `now` is null while the prompt is still on its way, and
+ *  nothing can confirm it until `promptSent`. */
+export function setPending(who: SenderKey, action: PendingAction, now: number | null, chosen = false): string {
   const code = makeCode();
-  entry(who, now).pending = { code, askedAt: now, action };
+  entry(who, now ?? Date.now()).pending = { code, askedAt: now, action, chosen };
   return code;
+}
+
+/** The prompt with this code has reached them — or never will (null), and is dropped. Nothing
+ *  happens if something newer has taken its place meanwhile. */
+export function promptSent(who: SenderKey, code: string, at: number | null): void {
+  const e = state.get(who);
+  if (e?.pending?.code !== code) return;
+  if (at === null) e.pending = null;
+  else e.pending.askedAt = at;
 }
 
 export type TakePending =
@@ -228,12 +254,13 @@ export type TakePending =
 export function takePending(who: SenderKey, code: string, now: number): TakePending {
   const e = state.get(who);
   const p = e?.pending;
-  if (!e || !p) return { ok: false, why: 'none' };
+  if (!e || !p || p.askedAt === null) return { ok: false, why: 'none' };
   if (now - p.askedAt > CONFIRM_TTL_MS) {
     e.pending = null;
     return { ok: false, why: 'expired' };
   }
-  if (p.code !== code.toUpperCase()) return { ok: false, why: 'wrong-code' };
+  // The assistant's prompt shows no code, so there is none to type after `!yes`.
+  if (p.code !== code.toUpperCase() && !(p.chosen && !code)) return { ok: false, why: 'wrong-code' };
   e.pending = null;
   return { ok: true, action: p.action };
 }
@@ -249,7 +276,7 @@ export function takePending(who: SenderKey, code: string, now: number): TakePend
 export function takeConfirmed(who: SenderKey, now: number): TakePending {
   const e = state.get(who);
   const p = e?.pending;
-  if (!e || !p) return { ok: false, why: 'none' };
+  if (!e || !p || p.askedAt === null) return { ok: false, why: 'none' };
   if (now - p.askedAt > CONFIRM_TTL_MS) {
     e.pending = null;
     return { ok: false, why: 'expired' };
@@ -277,7 +304,12 @@ export function takeConfirmed(who: SenderKey, now: number): TakePending {
  */
 export function hasPending(who: SenderKey, now: number): boolean {
   const p = state.get(who)?.pending;
-  return Boolean(p && now - p.askedAt <= CONFIRM_TTL_MS);
+  return Boolean(p && p.askedAt !== null && now - p.askedAt <= CONFIRM_TTL_MS);
+}
+
+/** Is what is being held something they typed no command for? */
+export function pendingWasChosen(who: SenderKey): boolean {
+  return state.get(who)?.pending?.chosen === true;
 }
 
 // ── app sessions ─────────────────────────────────────────────────────────────────
@@ -345,9 +377,14 @@ export function takeAsked(who: SenderKey, now: number): string | null {
   return now - a.at <= SESSION_IDLE_MS ? a.text : null;
 }
 
-export function clearPending(who: SenderKey): void {
+/** Drop what is waiting for a YES. True when it could still have been answered: a live prompt,
+ *  or one on its way to them, which must not come alive after they said to leave it. */
+export function clearPending(who: SenderKey, now = Date.now()): boolean {
   const e = state.get(who);
-  if (e) e.pending = null;
+  const p = e?.pending;
+  if (!e || !p) return false;
+  e.pending = null;
+  return p.askedAt === null || now - p.askedAt <= CONFIRM_TTL_MS;
 }
 
 /** Everything, for a listener teardown or any change to who is allowed in. A removed

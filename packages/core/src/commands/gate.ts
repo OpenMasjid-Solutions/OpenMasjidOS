@@ -223,8 +223,7 @@ export function gateMessage(msg: InboundMessage, ctx: GateContext): GateOutcome 
 
   // 12. The prefix. MUST come before the rate limiter: otherwise an admin having an
   //     ordinary conversation with the masjid's number drains their own bucket and is
-  //     then told "too many commands" — and ordinary chat would be metered at all,
-  //     which it must not be.
+  //     then told "too many commands". With the assistant off, chat is not metered at all.
   //     It is waived only where a message cannot be ordinary conversation, or where the
   //     admin asked for plain words to be read:
   //       - the platform has just asked this person something — an app mid-question, or a
@@ -235,8 +234,9 @@ export function gateMessage(msg: InboundMessage, ctx: GateContext): GateOutcome 
   const deliberate = body.startsWith(COMMAND_PREFIX) || msg.addressed === true || voice || awaitingReply(who, ctx.now);
   if (!deliberate && !plainEnglishOn()) return { pass: false, drop: 'no-prefix', senderId };
 
-  // 13. Per-sender rate limit. Only command ATTEMPTS are metered.
-  if (!takeToken(who, ctx.now)) {
+  // 13. Per-sender rate limit. What may only be conversation has its own allowance: it
+  //     bounds the assistant's work, and never leaves an exact command refused.
+  if (!takeToken(who, ctx.now, deliberate ? 'commands' : 'chat')) {
     return {
       pass: false,
       drop: 'rate-limited',
