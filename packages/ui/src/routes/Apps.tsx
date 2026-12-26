@@ -37,7 +37,7 @@ import { showToast } from '../console/Toast';
 import { Toggle } from '../console/Toggle';
 import type { Status } from '../console/types';
 import { useListUrl } from '../console/useListUrl';
-import { AppMenu, TAG, useAppActions, useAppUpdates, type AppActions, type UpdateCheck } from '../lib/appActions';
+import { AppMenu, tagOf, useAppActions, useAppUpdates, type AppActions, type UpdateCheck } from '../lib/appActions';
 import { isRemoteSession } from '../lib/apps';
 import { trpc } from '../lib/trpc';
 import type { InstalledApp } from '../lib/types';
@@ -46,11 +46,17 @@ import './devices-apps.css';
 const FILTERS = { status: ['on', 'off'], update: ['ready'], shared: ['yes', 'no'] } as const;
 
 /** What `?status=on&update=ready` and the boxes go by. */
-const facts = (app: InstalledApp, check?: UpdateCheck) => ({
+const facts = (app: InstalledApp, onlineAt: string | null, check?: UpdateCheck) => ({
   status: app.running ? 'on' : 'off',
   update: check?.updateAvailable ? 'ready' : '',
-  shared: app.exposed ? 'yes' : 'no',
+  shared: onlineAt ? 'yes' : 'no',
 });
+
+/** Whether a shared app has an internet address. Until Remote access is set up, being shared is only a choice. */
+function useSharesOnline() {
+  const cf = trpc.cloudflare.status.useQuery().data;
+  return !cf || (cf.enabled && !!cf.domain);
+}
 
 /** `/apps/<id>`, from a bookmark or an alert's email, is that app's panel now. */
 export function ToAppPanel() {
@@ -72,6 +78,8 @@ export function Apps() {
   // Read them from there once the server adds them.
   const checks = trpc.useQueries((q) => apps.map((a) => q.apps.checkUpdate({ id: a.id })));
   const checkOf = (app: InstalledApp) => checks[apps.indexOf(app)]?.data;
+  const sharesOnline = useSharesOnline();
+  const onlineAt = (app: InstalledApp) => (app.exposed && sharesOnline ? `/${app.path}` : null);
 
   const list = useListUrl(FILTERS);
   const [search, setSearch] = useState('');
@@ -114,8 +122,8 @@ export function Apps() {
   const wanted = search.trim().toLowerCase();
   const rows = apps.filter(
     (app) =>
-      matchesTicked(list.ticked, facts(app, checkOf(app))) &&
-      [app.name, t(TAG[app.kind].key), says(app).words, checkOf(app)?.current, app.exposed && app.path].join(' ').toLowerCase().includes(wanted),
+      matchesTicked(list.ticked, facts(app, onlineAt(app), checkOf(app))) &&
+      [app.name, t(tagOf(app).key), says(app).words, checkOf(app)?.current, onlineAt(app)].join(' ').toLowerCase().includes(wanted),
   );
   // From the platform's own list as it says on `apps`, so not from `rows` or `apps`.
   const open = installed.data?.find((a) => a.id === list.panel);
@@ -149,10 +157,10 @@ export function Apps() {
       phone: true,
       sort: (app) => app.name,
       cell: (app) => (
-        <span className="c-cell">
+        <span className="c-cell apps-name">
           <AppIcon app={app} size={28} />
           <bdi>{app.name}</bdi>
-          <Badge tone={app.kind === 'catalog' ? 'accent' : 'neutral'}>{t(TAG[app.kind].key)}</Badge>
+          <Badge tone={app.kind === 'catalog' ? 'accent' : 'neutral'}>{t(tagOf(app).key)}</Badge>
         </span>
       ),
     },
@@ -195,8 +203,8 @@ export function Apps() {
     {
       id: 'shared',
       header: t('console.apps.shared'),
-      sort: (app) => (app.exposed ? app.path : null),
-      cell: (app) => (app.exposed ? `/${app.path}` : '-'),
+      sort: onlineAt,
+      cell: (app) => onlineAt(app) ?? '-',
     },
     {
       id: 'actions',
@@ -229,7 +237,7 @@ export function Apps() {
   const box = (section: keyof typeof FILTERS, value: string, label: string) => (
     <FilterCheck
       label={label}
-      count={installed.data && apps.filter((a) => facts(a, checkOf(a))[section] === value).length}
+      count={installed.data && apps.filter((a) => facts(a, onlineAt(a), checkOf(a))[section] === value).length}
       checked={list.ticked[section]!.includes(value)}
       onChange={(on) => list.tick(section, value, on)}
     />
@@ -355,7 +363,7 @@ function Overview({
   const address = app.openPort === null ? null : isRemoteSession() ? publicUrl : `${window.location.hostname}:${app.openPort}`;
 
   return (
-    <>
+    <div className="apps-panel">
       {app.review && (
         <Card panel title={t(app.review.kind === 'refusal' ? 'appReview.panelTitleRefused' : 'appReview.panelTitle')}>
           <p>{t(REVIEW_BODY[app.review.kind])}</p>
@@ -415,10 +423,10 @@ function Overview({
       <Card panel>
         <KeyValue label={t('console.apps.status')} value={says.words} tone={says.status} />
         <KeyValue label={t('console.apps.version')} value={check?.current || '-'} />
-        <KeyValue label={t('console.apps.from')} value={t(TAG[app.kind].key)} />
+        <KeyValue label={t('console.apps.from')} value={t(tagOf(app).key)} />
         <KeyValue label={t('console.apps.address')} value={address || '-'} />
       </Card>
-    </>
+    </div>
   );
 }
 
@@ -440,19 +448,21 @@ function UpdateLines({ children }: { children: string }) {
 function AppSettings({ app, actions }: { app: InstalledApp; actions: AppActions }) {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
-  const routes = trpc.cloudflare.routes.useQuery().data;
+  // Asked again until it is answered: nothing can be shared before.
+  const routes = trpc.cloudflare.routes.useQuery(undefined, { refetchInterval: (q) => !q.state.data && 8_000 }).data;
   const route = routes?.apps.find((r) => r.id === app.id);
   const setExposed = trpc.cloudflare.setExposed.useMutation();
+  const sharesOnline = useSharesOnline();
   const doing = actions.workingOn(app.id);
 
   async function share(exposed: boolean) {
     await setExposed.mutateAsync({ id: app.id, exposed });
-    showToast(exposed ? t('settings.cfExposedOn') : t('settings.cfExposedOff'));
+    showToast(t(!exposed ? 'settings.cfExposedOff' : sharesOnline ? 'settings.cfExposedOn' : 'appDetail.internetPending'));
     await Promise.all([utils.cloudflare.routes.invalidate(), utils.apps.list.invalidate()]);
   }
 
   return (
-    <>
+    <div className="apps-panel">
       {/* Only an app with a web page has anything to share, and one that is off doesn't say
           whether it has: changing this would also turn it on. */}
       <Card panel title={t('settings.cfEnable')}>
@@ -495,6 +505,6 @@ function AppSettings({ app, actions }: { app: InstalledApp; actions: AppActions 
         </div>
         {doing && <p role="status">{doing}</p>}
       </Card>
-    </>
+    </div>
   );
 }

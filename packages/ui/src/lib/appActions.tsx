@@ -36,12 +36,14 @@ import { trpc } from './trpc';
 import type { InstalledApp, RouterOutputs } from './types';
 import type { AppUpdateEnding } from './update-endings';
 
-/** Where an app came from. `cls` is the old dashboard's tag. */
-export const TAG: Record<InstalledApp['kind'], { cls: string; key: string }> = {
+const TAG: Record<InstalledApp['kind'], { cls: string; key: string }> = {
   catalog: { cls: 'tag--official', key: 'tags.official' },
   community: { cls: 'tag--community', key: 'tags.community' },
   custom: { cls: 'tag--custom', key: 'tags.custom' },
 };
+/** Where an app came from. `cls` is the old dashboard's tag. An app's record is read from its
+ *  folder as it is, so it can name a kind nobody knows. */
+export const tagOf = ({ kind }: InstalledApp) => TAG[kind] ?? TAG.custom;
 
 export type UpdateCheck = RouterOutputs['apps']['checkUpdate'];
 
@@ -81,12 +83,9 @@ export function useAppActions({ webTerminal, onUpdate, onLogs, onUninstalled }: 
   const [ask, setAsk] = useState<Ask | null>(null);
   const close = () => setAsk(null);
 
-  const refresh = () => {
-    void utils.apps.list.invalidate();
-    void utils.cloudflare.routes.invalidate();
-  };
+  const refresh = () => Promise.all([utils.apps.list.invalidate(), utils.cloudflare.routes.invalidate()]);
 
-  /** Shows `doing` beside the app while it happens, then says it is done, or why it isn't. True when done. */
+  /** Shows `doing` beside the app until the list says what came of it, and says it is done, or why it isn't. True when done. */
   async function work(app: InstalledApp, doing: string, call: () => Promise<unknown>, done?: string) {
     if (working[app.id]) return false;
     setWorking((w) => ({ ...w, [app.id]: doing }));
@@ -98,8 +97,8 @@ export function useAppActions({ webTerminal, onUpdate, onLogs, onUninstalled }: 
       showToast(errorText(e, t('errors.generic')), { tone: 'bad' });
       return false;
     } finally {
+      await refresh();
       setWorking(({ [app.id]: _, ...rest }) => rest);
-      refresh();
     }
   }
 
@@ -206,8 +205,8 @@ export function useAppActions({ webTerminal, onUpdate, onLogs, onUninstalled }: 
             if (ask?.what !== 'uninstall') return;
             await remove.mutateAsync({ id: ask.app.id, deleteData: ask.ticked });
             showToast(t('console.apps.removed', { name }));
-            refresh();
             onUninstalled?.(ask.app);
+            await refresh();
           }}
         />
         <Confirm

@@ -10,7 +10,7 @@ import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { MoreVertical, RefreshCw, ScrollText } from 'lucide-react';
-import { AppMenu, TAG, useAppActions } from '../lib/appActions';
+import { AppMenu, tagOf, useAppActions } from '../lib/appActions';
 import { launchApp } from '../lib/apps';
 import { AppIcon } from './AppIcon';
 import { AppLogs } from './AppLogs';
@@ -50,7 +50,7 @@ export const AppCard = memo(function AppCard({ app, webTerminal }: { app: Instal
   });
 
   const held = app.review;
-  const tag = TAG[app.kind] ?? TAG.custom;
+  const tag = tagOf(app);
   const doing = actions.workingOn(app.id);
 
   return (

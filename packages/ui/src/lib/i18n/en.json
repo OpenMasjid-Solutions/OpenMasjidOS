@@ -254,7 +254,7 @@
     "removing": "Removing the app…",
     "checkUpdate": "Check for update",
     "checking": "Checking for updates…",
-    "upToDate": "This app is up to date.",
+    "upToDate": "This app already has the newest version in the App Store.",
     "updateTitle": "Update {{name}}?",
     "updateBody": "Version {{latest}} is available. You have {{current}}. The app will restart. Its data is kept.",
     "updateNow": "Update now"
@@ -1096,7 +1096,7 @@
       "logsFailed": "Couldn't read this app's logs just now.",
       "ended": {
         "updated": "{{name}} is up to date now.",
-        "unchanged": "{{name}} was not updated, and nothing was changed.",
+        "unchanged": "This update of {{name}} changed nothing. Its messages say why.",
         "notRunning": "{{name}} was updated, but it isn't staying on.",
         "stopped": "The update of {{name}} stopped before it could finish. Check the app in a minute.",
         "lost": "We lost touch with the update of {{name}}. It may still be finishing, so check it in a minute.",
@@ -1136,6 +1136,8 @@
       "appTooOld": "{{app}} needs an update before its devices can show here.",
       "emptyTitle": "No devices yet",
       "emptyBody": "Screens, kiosks, cameras and encoders show here once they are set up in Display or Kiosk.",
+      "unsureTitle": "Can't see your devices just now",
+      "unsureBody": "See above for why, and what you can do.",
       "failedTitle": "Couldn't load your devices",
       "failedBody": "The devices themselves are not affected. Try again in a moment.",
       "needsALook": "A device needs a look"
