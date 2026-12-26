@@ -28,9 +28,12 @@ const AppDetail = lazy(() => import('./routes/AppDetail').then((m) => ({ default
 const Files = lazy(() => import('./routes/Files').then((m) => ({ default: m.Files })));
 const Settings = lazy(() => import('./routes/Settings').then((m) => ({ default: m.Settings })));
 const NotFound = lazy(() => import('./routes/NotFound').then((m) => ({ default: m.NotFound })));
-// Pages of the console redesign that are not built yet (console/Placeholders.tsx).
+const Topology = lazy(() => import('./routes/Topology').then((m) => ({ default: m.Topology })));
+const Devices = lazy(() => import('./routes/Devices').then((m) => ({ default: m.Devices })));
+const Apps = lazy(() => import('./routes/Apps').then((m) => ({ default: m.Apps })));
+const Alerts = lazy(() => import('./routes/Alerts').then((m) => ({ default: m.Alerts })));
+// The console page that is not built yet (console/Placeholders.tsx).
 const Soon = lazy(() => import('./console/Placeholders').then((m) => ({ default: m.Soon })));
-const AlertsForNow = lazy(() => import('./console/Placeholders').then((m) => ({ default: m.AlertsForNow })));
 // The primitive gallery. Lazy like every other non-Dashboard route, so it costs
 // nothing on the path a masjid actually uses.
 const DesignSystem = lazy(() => import('./routes/DesignSystem').then((m) => ({ default: m.DesignSystem })));
@@ -109,12 +112,12 @@ export function Root() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/store" element={<Store />} />
             <Route path="/store/custom" element={<StoreCustom />} />
-            <Route path="/topology" element={<Soon page="topology" />} />
-            <Route path="/devices" element={<Soon page="devices" />} />
-            <Route path="/apps" element={<Soon page="apps" />} />
+            <Route path="/topology" element={<Topology />} />
+            <Route path="/devices" element={<Devices />} />
+            <Route path="/apps" element={<Apps />} />
             <Route path="/apps/:id" element={<AppDetail />} />
             <Route path="/activity" element={<Soon page="activity" />} />
-            <Route path="/alerts" element={<AlertsForNow />} />
+            <Route path="/alerts" element={<Alerts />} />
             <Route path="/files" element={<Files />} />
             <Route path="/settings" element={<Settings />} />
             {/* Each settings section has its own address, so the dashboard, an app's page
