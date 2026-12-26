@@ -1,59 +1,76 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useId, type CSSProperties, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CloudOff, type LucideIcon } from 'lucide-react';
+import { EmptyState } from '../../console/EmptyState';
+import { Button } from '../../console/Button';
+import { Skeleton } from '../../console/Skeleton';
+import { TechnicalDetails } from '../../console/Notice';
+import { InfoTip } from '../../console/Tip';
+import { errorText } from '../../lib/errors';
 
-/** A small red/green/grey status dot. `online` undefined = unknown (grey). */
-export function StatusDot({ online, label: override }: { online: boolean | undefined; label?: string }) {
-  const { t } = useTranslation();
-  const color = online === undefined ? 'var(--color-ink-muted)' : online ? '#22c55e' : '#ef4444';
-  // `override` exists for states that are not simply up or down. "Connected, but the
-  // gateway has sent nothing" is red because the feature does not work — but calling
-  // it "Offline" sends the admin to check a connection that is fine.
-  const label =
-    override ?? (online === undefined ? t('settings.statusChecking') : online ? t('settings.statusOnline') : t('settings.statusOffline'));
+/** A titled part of a settings page. */
+export function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <span
-      title={label}
-      aria-label={label}
-      role="img"
-      style={{
-        display: 'inline-block',
-        width: 9,
-        height: 9,
-        borderRadius: '50%',
-        background: color,
-        flexShrink: 0,
-        boxShadow: online ? '0 0 6px rgba(34,197,94,0.6)' : undefined,
-      }}
-    />
+    <section className="st-group">
+      <h2 className="st-group__title">{title}</h2>
+      {children}
+    </section>
   );
 }
 
-/**
- * A labelled form field whose label is TIED to its control, so a screen reader names
- * the box and a click on the label lands in it. `children` is handed the id to put on
- * the control — the same idea as CheckboxField, for everything that is not a tick.
- */
-export function Field({
-  label,
-  hint,
-  style,
-  children,
-}: {
-  label: string;
-  hint?: ReactNode;
-  style?: CSSProperties;
-  children: (id: string) => ReactNode;
-}) {
-  const id = useId();
+/** A FormRow whose right side isn't one control: a fact, buttons, a switch with its state. */
+export function Row({ label, info, hint, children }: { label: string; info?: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <div className="field" style={style}>
-      <label className="label" htmlFor={id}>
-        {label}
-      </label>
-      {children(id)}
-      {hint && <span className="hint">{hint}</span>}
+    <div className="c-row">
+      <div className="c-row__label">
+        <span>{label}</span>
+        {info && <InfoTip text={info} />}
+      </div>
+      <div className="c-row__control">
+        {children}
+        {hint && <div className="c-row__note">{hint}</div>}
+      </div>
     </div>
   );
+}
+
+/** A card's heading with its icon, for <Card title>. */
+export function CardTitle({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return (
+    <span className="st-card__title">
+      <Icon className="c-icon" aria-hidden />
+      {children}
+    </span>
+  );
+}
+
+interface Query<T> {
+  data: T | undefined;
+  error: unknown;
+  isFetching: boolean;
+  refetch: () => unknown;
+}
+
+/**
+ * What a section shows before it knows what is saved. A form is drawn only once there is an
+ * answer, so it starts from the saved values and an empty box is never mistaken for one.
+ */
+export function Loaded<T>({ query, rows, children }: { query: Query<T>; rows?: number; children: (data: T) => ReactNode }) {
+  const { t } = useTranslation();
+  if (query.data !== undefined) return <>{children(query.data)}</>;
+  if (query.error && !query.isFetching) {
+    return (
+      <EmptyState
+        icon={CloudOff}
+        title={t('console.settings.loadFailed')}
+        action={<Button onClick={() => void query.refetch()}>{t('common.tryAgain')}</Button>}
+        details={<TechnicalDetails>{query.error instanceof Error ? query.error.message : String(query.error)}</TechnicalDetails>}
+      >
+        {errorText(query.error, t('console.settings.loadFailedBody'))}
+      </EmptyState>
+    );
+  }
+  return <Skeleton rows={rows ?? 6} />;
 }

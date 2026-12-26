@@ -19,10 +19,10 @@
  */
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { trpc } from '../lib/trpc';
 import { isPrerelease } from '../lib/version';
 import { appUpdateEnding } from '../lib/update-endings';
+import { StatusDot } from '../console/StatusDot';
 import { LogStream } from './LogStream';
 
 interface PendingApp {
@@ -99,8 +99,8 @@ export function ChannelMigrate({
   }, [appsDone, utils]);
 
   return (
-    <div>
-      <p className="setting-row__hint" style={{ marginBlockEnd: '0.7rem' }}>
+    <div className="st-stack">
+      <p role="status">
         {appsDone
           ? osStarted
             ? osUnchanged
@@ -144,13 +144,8 @@ export function ChannelMigrate({
       )}
 
       {appsDone && !plan?.os && (
-        <p style={{ marginBlockStart: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          {allMoved ? (
-            <CheckCircle2 size={16} style={{ color: 'var(--color-success)' }} />
-          ) : (
-            <AlertTriangle size={16} style={{ color: 'var(--color-warning)' }} />
-          )}
-          {appsSummary}
+        <p>
+          <StatusDot status={allMoved ? 'ok' : 'attention'} showLabel label={appsSummary} />
         </p>
       )}
     </div>

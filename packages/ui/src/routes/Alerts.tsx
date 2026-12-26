@@ -1,23 +1,184 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Page } from '../components/Page';
+import { BellRing, SearchX, Webhook } from 'lucide-react';
+import { trpc } from '../lib/trpc';
+import { errorText } from '../lib/errors';
+import { Button } from '../console/Button';
+import { DetailPanel } from '../console/DetailPanel';
+import { Confirm } from '../console/Dialog';
+import { EmptyState } from '../console/EmptyState';
+import { FilterCheck } from '../console/FilterCheck';
+import { FilterPanel } from '../console/FilterPanel';
+import { FilterSection } from '../console/FilterSection';
+import { KeyValue } from '../console/KeyValue';
+import { matchesTicked } from '../console/list';
+import { Notice } from '../console/Notice';
+import { Page } from '../console/Page';
+import { showToast } from '../console/Toast';
+import { useListUrl } from '../console/useListUrl';
 import { AlertsPanel } from './settings/AlertsPanel';
+import { useAlertChannels, type AlertChannel } from './settings/channels';
 import { NotificationsPanel } from './settings/NotificationsPanel';
+import { Loaded } from './settings/shared';
+import './settings/settings.css';
 
-/**
- * Not an empty page: /settings/alerts redirects here, so today's two alert panels have to
- * be here or a masjid could no longer choose where its alerts go.
- */
+/** Every alert, and where each one goes. */
 export function Alerts() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const list = trpc.alerts.list.useQuery();
+  const rows = list.data ?? [];
+  const sources = [...new Map(rows.map((r) => [r.source, r.sourceLabel]))];
+  const { ticked, tick, clear, panel, openPanel, closePanel } = useListUrl({ from: sources.map(([id]) => id) });
+  const [search, setSearch] = useState('');
+  const channels = useAlertChannels();
+
+  const wanted = search.trim().toLocaleLowerCase();
+  const shown = rows.filter(
+    (r) =>
+      matchesTicked(ticked, { from: r.source }) &&
+      [r.label, r.description ?? '', r.sourceLabel].some((w) => w.toLocaleLowerCase().includes(wanted)),
+  );
+  function clearAll() {
+    clear();
+    setSearch('');
+  }
+
+  // The panel asks before it closes over something typed and not saved.
+  const [unsaved, setUnsaved] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  // One test over each way out that works, through the same calls their own pages make.
+  const email = trpc.email.test.useMutation();
+  const webhook = trpc.notifications.test.useMutation();
+  const whatsapp = trpc.whatsapp.test.useMutation();
+  const testing = email.isPending || webhook.isPending || whatsapp.isPending;
+  const working = channels.filter((c) => c.on);
+  async function sendTest() {
+    const send = { email: () => email.mutateAsync({}), webhook: () => webhook.mutateAsync(), whatsapp: () => whatsapp.mutateAsync({}) };
+    const sent: string[] = [];
+    for (const c of working) {
+      try {
+        await send[c.id]();
+        sent.push(c.name);
+      } catch (e) {
+        showToast(t('console.alerts.testFailed', { channel: c.name, reason: errorText(e, t('errors.generic')) }), { tone: 'bad' });
+      }
+    }
+    if (sent.length) showToast(t('console.alerts.testSent', { channels: names(sent) }));
+  }
+
+  const names = (all: string[]) => new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(all);
+  // A switch that is on for a way out that is not: the alert goes nowhere, so say so.
+  const off = channels.filter((c) => c.on === false && rows.some((r) => r.channels[c.id]));
+  const nothing = channels.every((c) => c.on === false);
+
+  const setUp = (c: AlertChannel, words: string) =>
+    c.id === 'webhook' ? (
+      <button type="button" className="c-link" data-opens="webhook" onClick={() => openPanel('webhook')}>
+        {words}
+      </button>
+    ) : (
+      <Link className="c-link" to={c.to}>
+        {words}
+      </Link>
+    );
+
   return (
-    <Page>
-      <div className="page-head">
-        <h1 className="page-title">{t('console.pages.alerts')}</h1>
-      </div>
-      <NotificationsPanel />
-      <AlertsPanel />
+    <Page
+      title={t('console.pages.alerts')}
+      filters={
+        <FilterPanel
+          id="alerts"
+          search={{ value: search, onChange: setSearch, label: t('console.alerts.search') }}
+          links={
+            <>
+              <button type="button" className="c-link" onClick={clearAll}>
+                {t('console.lists.clearFilters')}
+              </button>
+              <button type="button" className="c-link" disabled={testing || working.length === 0} onClick={() => void sendTest()}>
+                {testing ? t('settings.notificationsTesting') : t('console.alerts.sendTest')}
+              </button>
+            </>
+          }
+        >
+          <FilterSection title={t('console.alerts.from')}>
+            {sources.map(([id, label]) => (
+              <FilterCheck
+                key={id}
+                label={label}
+                count={rows.filter((r) => r.source === id).length}
+                checked={ticked.from?.includes(id) ?? false}
+                onChange={(on) => tick('from', id, on)}
+              />
+            ))}
+          </FilterSection>
+          <FilterSection title={t('console.alerts.where')}>
+            {channels.map((c) => (
+              <KeyValue key={c.id} label={c.name} tone={c.tone} value={setUp(c, c.state)} />
+            ))}
+          </FilterSection>
+        </FilterPanel>
+      }
+      panel={
+        panel === 'webhook' && (
+          <DetailPanel
+            key="webhook"
+            id="webhook"
+            title={t('settings.alertsWebhook')}
+            onClose={() => (unsaved ? setLeaving(true) : closePanel())}
+            tabs={[
+              { id: 'webhook', label: t('settings.alertsWebhook'), icon: Webhook, content: <NotificationsPanel onDirty={setUnsaved} /> },
+            ]}
+          />
+        )
+      }
+    >
+      <Loaded query={list} rows={10}>
+        {() => (
+          <>
+            {off.length > 0 && (
+              <div className="al-notice">
+                <Notice tone={nothing ? 'warn' : 'info'} action={setUp(off[0]!, t('console.alerts.setUpNamed', { channel: off[0]!.name }))}>
+                  {nothing
+                    ? t('console.alerts.nothingSent', { count: off.length, channels: names(off.map((c) => c.name)) })
+                    : t('console.alerts.someOff', { count: off.length, channels: names(off.map((c) => c.name)) })}
+                </Notice>
+              </div>
+            )}
+            {rows.length === 0 ? (
+              <EmptyState icon={BellRing} title={t('console.alerts.none')}>
+                {t('settings.alertsNone')}
+              </EmptyState>
+            ) : shown.length === 0 ? (
+              <EmptyState
+                icon={SearchX}
+                title={t('console.lists.noMatch')}
+                action={
+                  <Button kind="quiet" onClick={clearAll}>
+                    {t('console.lists.clearFilters')}
+                  </Button>
+                }
+              >
+                {t('console.lists.noMatchBody')}
+              </EmptyState>
+            ) : (
+              <AlertsPanel rows={shown} />
+            )}
+          </>
+        )}
+      </Loaded>
+      <Confirm
+        open={leaving}
+        onClose={() => setLeaving(false)}
+        title={t('console.leave.title')}
+        body={t('console.leave.body')}
+        action={t('console.leave.action')}
+        danger
+        onConfirm={closePanel}
+      />
     </Page>
   );
 }

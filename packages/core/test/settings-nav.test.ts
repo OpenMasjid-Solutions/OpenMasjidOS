@@ -96,9 +96,10 @@ test('NO PANEL WAS ORPHANED by the split', () => {
     'SslSection',
     'SshAccess',
   ];
-  // The shell and every panel file: a panel may be rendered by another panel (the logo
-  // by the Appearance pane), as Groups and Commands always were.
-  const everywhere = [settings, ...tsxFiles(PANES).map((f) => fs.readFileSync(f, 'utf8'))].join('\n');
+  // The shell, every panel file and the Alerts page: a panel may be rendered by another
+  // panel (the logo by the Appearance pane), as Groups and Commands always were.
+  const files = [path.join(UI, 'routes', 'Alerts.tsx'), ...tsxFiles(PANES)];
+  const everywhere = [settings, ...files.map((f) => fs.readFileSync(f, 'utf8'))].join('\n');
   for (const p of panels) {
     assert.match(everywhere, new RegExp(`<${p}[\\s/>]`), `${p} is defined but no longer rendered anywhere`);
   }
@@ -141,7 +142,7 @@ test('the dialogs stay outside the section panes', () => {
   // unrelated panel near the top, so it passed whatever the dialogs did.) Arrow functions
   // are blanked first, same length, so an `=>` in an attribute is not read as a tag's end.
   const src = settings.replace(/=>/g, '=~');
-  const open = src.indexOf('<div className="settings-pane">');
+  const open = src.indexOf('<div className="settings-pane"');
   assert.ok(open > 0, 'expected to find the section pane');
   let depth = 0;
   let paneEnd = -1;
@@ -171,8 +172,8 @@ test('the dialogs stay outside the section panes', () => {
 
 test('IN-PRODUCT LINKS point at the section they name, not at bare /settings', () => {
   // Splitting Settings into panes silently broke every existing cross-page link: they all
-  // pointed at `/settings`, which now renders only the Appearance pane. A link whose own
-  // text says "Settings → Payments" landing on theme and wallpaper is the page telling the
+  // pointed at `/settings`, which now renders only the Overview. A link whose own
+  // text says "Settings → Payments" landing on a summary of everything is the page telling the
   // admin where it is taking them and then not doing it.
   //
   // The Dock is the deliberate exception — it is the generic way in, not a link to any
@@ -187,12 +188,12 @@ test('IN-PRODUCT LINKS point at the section they name, not at bare /settings', (
       if (line.includes('to="/settings"')) offenders.push(`routes/${f}:${i + 1}`);
     });
   }
-  assert.deepEqual(offenders, [], 'these link to bare /settings and will land on Appearance');
+  assert.deepEqual(offenders, [], 'these link to bare /settings and will land on the Overview');
 });
 
 test('every section a deep link targets actually exists', () => {
   // A link to /settings/billing when the section is called "payments" falls back to
-  // Appearance silently — the same failure, just spelled differently.
+  // the Overview silently — the same failure, just spelled differently.
   const ids = sectionIds();
   const targets = new Set<string>();
   for (const dir of ['routes', 'components']) {

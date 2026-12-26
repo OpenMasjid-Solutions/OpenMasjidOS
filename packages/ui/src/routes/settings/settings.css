@@ -1,0 +1,170 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (C) 2026 OpenMasjid-Solutions */
+/*
+ * Settings and Alerts. Only what the console components don't already draw: the list of
+ * sections, a form's groups, and the few things only these pages show.
+ */
+
+/* ── The list of sections ──────────────────────────────── */
+.st-nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  inline-size: var(--settings-nav-w);
+  overflow-y: auto;
+  padding: calc(var(--gap) * 2) var(--gap);
+  border-inline-end: 1px solid var(--line);
+}
+.st-nav .c-search { margin-block-end: var(--gap); }
+.st-nav a {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  min-block-size: 36px;
+  padding-inline: 9px;
+  border-radius: var(--r-sm);
+  color: var(--text-1);
+}
+.st-nav a:hover { background: var(--row-hover); }
+.st-nav a[aria-current] { background: var(--surface-2); color: var(--accent); }
+.st-nav hr { flex: none; inline-size: 100%; margin: var(--gap) 0; border: 0; border-block-start: 1px solid var(--line); }
+.st-nav h2 { padding: 4px 9px; color: var(--text-1); font-size: var(--fs-mini); font-weight: 600; }
+.st-nav__none { padding: var(--gap) 9px; color: var(--text-4); font-size: var(--fs-small); }
+.st-nav__foot { margin-block-start: auto; padding: calc(var(--gap) * 2) 9px 0; color: var(--text-4); font-size: var(--fs-small); }
+
+@media (max-width: 899.98px) {
+  /* A strip you can swipe, above the section. */
+  .c-page:has(> .st-nav) { flex-direction: column; }
+  .st-nav { flex-direction: row; inline-size: auto; overflow: auto hidden; padding: var(--gap); border: 0; border-block-end: 1px solid var(--line); }
+  .st-nav a { white-space: nowrap; }
+  .st-nav :is(hr, h2, .c-search, .st-nav__foot) { display: none; }
+}
+@media (pointer: coarse) {
+  .st-nav a { min-block-size: 44px; }
+}
+
+/* ── A form's groups ───────────────────────────────────── */
+.st-group { padding-inline: calc(var(--gap) * 2); }
+.settings-pane > .st-group:first-child { padding-block-start: calc(var(--gap) / 2); }
+.st-group__title { padding-block: calc(var(--gap) * 2) calc(var(--gap) / 2); color: var(--text-1); font-weight: 600; }
+.st-group .c-row__control :is(.c-input, .c-search) { max-inline-size: 320px; }
+.st-group .c-row__control :is(textarea.c-input, .st-wide) { max-inline-size: none; }
+.st-group .c-row__label { color: var(--text-2); }
+.settings-pane > .c-notice { margin-block-end: var(--pad); }
+.st-group .c-notice { flex-basis: 100%; margin-block: calc(var(--gap) / 2); }
+.settings-pane > .c-card { margin-block-end: var(--gap); padding-inline: calc(var(--gap) * 2); }
+.settings-pane > .c-card > .c-card__head { margin-block-end: 0; }
+.settings-pane > .c-card > .c-card__head .c-card__title { font-weight: inherit; }
+.settings-pane > .c-card > .st-note { margin-block: var(--gap); }
+.st-group + .c-card { margin-block-start: calc(var(--gap) * 1.5); }
+.settings-pane > .c-card + .c-savebar, .st-group + .c-savebar { margin-block-start: calc(var(--gap) * 2); }
+/* The bar reaches the page's own edges, past the padding of the scroll box it sticks in. */
+.settings-pane .c-savebar { inset-block-end: calc(var(--gap) * -3); margin: calc(var(--gap) * 2) calc(var(--gap) * -2) calc(var(--gap) * -3); }
+.st-value { min-inline-size: 0; unicode-bidi: plaintext; overflow-wrap: anywhere; color: var(--text-1); }
+.st-strong { font-weight: 600; }
+.st-ok { color: var(--ok); }
+.st-warn { color: var(--warn); }
+.st-bad { color: var(--bad); }
+.st-note { color: var(--text-4); font-size: var(--fs-small); }
+@media (min-width: 900px) {
+  /* A first line of plain words is as tall as a control, so it sits level with its label. */
+  .st-group .c-row__control::before { content: ''; block-size: var(--control-h); margin-inline-end: calc(var(--pad) * -1); }
+}
+/* A line of its own in a row whose other parts sit side by side. */
+.st-line { flex-basis: 100%; min-inline-size: 0; }
+.st-gap { margin-block-start: var(--gap); }
+.st-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap) var(--pad); }
+.st-steps { display: grid; gap: calc(var(--gap) / 2); padding-inline-start: calc(var(--gap) * 2.5); list-style: decimal; }
+.st-bullets { display: grid; gap: calc(var(--gap) / 2); padding-inline-start: calc(var(--gap) * 2.5); list-style: disc; }
+.st-stack { display: grid; gap: var(--pad); }
+.st-more { flex-basis: 100%; color: var(--text-3); }
+.st-more > summary { inline-size: fit-content; color: var(--accent); cursor: pointer; }
+.st-more[open] > summary { margin-block-end: var(--gap); }
+.st-short { max-inline-size: 120px; }
+.st-code { color: var(--text-1); font: var(--fs-small)/1.6 var(--mono); overflow-wrap: anywhere; }
+.st-codebox { display: block; inline-size: fit-content; max-inline-size: 100%; padding: var(--gap) var(--pad); border-radius: var(--r-sm); background: var(--surface-1); }
+.st-out { inline-size: auto; max-block-size: 176px; margin-block-start: var(--gap); overflow: auto; white-space: pre-wrap; }
+/* Views of one thing, between its switch and its settings. */
+.st-tabs { max-inline-size: 512px; padding: var(--pad) calc(var(--gap) * 2) 0; }
+
+/* A list of things in a form: what each is, and what can be done with it. */
+.st-list { max-inline-size: 736px; margin-block: var(--gap); }
+.st-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap) var(--pad); padding-block: var(--gap); border-block-end: 1px solid var(--line); }
+.st-list__text { flex: 1 1 240px; min-inline-size: 0; }
+
+/* A row in a dialog has no room for a column of labels. */
+.c-dialog .c-row { grid-template-columns: minmax(0, 1fr); }
+.c-dialog .c-row__label { align-items: end; min-block-size: 28px; }
+.c-panel .c-row { grid-template-columns: minmax(0, 1fr); }
+.c-panel .c-row__label { align-items: end; min-block-size: 28px; }
+.c-panel .c-savebar { inset-block-end: calc(var(--gap) * -2); margin: 0 calc(var(--pad) * -1) calc(var(--gap) * -2); }
+/* What a long job prints needs more room than a question does. */
+.c-dialog:has(.st-stream) { inline-size: min(760px, 100%); }
+
+/* A link and a button that belong together, with a line between. */
+.st-pair { display: inline-flex; align-items: center; }
+.st-pair > * + * { margin-inline-start: var(--gap); padding-inline-start: var(--gap); border-inline-start: 1px solid var(--line-strong); }
+
+/* ── Tables that are part of a form ────────────────────── */
+.st-card__title { display: flex; align-items: center; gap: var(--gap); }
+.st-card__title .c-icon { color: var(--accent); }
+.st-card__foot { padding-block-start: calc(var(--gap) * 1.25); }
+.st-table { overflow-x: auto; }
+.st-table .c-table th, .st-table .c-table td { padding-block: 0; }
+.st-table .c-table td { max-inline-size: none; }
+/* What it says matters more than one line: a long name or reason wraps. */
+.st-table td { white-space: normal; overflow-wrap: break-word; }
+.st-table .st-pair { white-space: nowrap; }
+.st-table .c-toggle, .al-list .c-toggle { vertical-align: middle; }
+.st-path { display: inline-flex; align-items: center; color: var(--text-1); }
+.st-path .c-input { inline-size: 120px; block-size: 24px; }
+
+/* ── Appearance ────────────────────────────────────────── */
+.st-swatches { display: flex; flex-wrap: wrap; gap: var(--pad); }
+.st-swatch { position: relative; inline-size: 28px; block-size: 28px; border-radius: var(--r-sm); }
+.st-swatch[aria-pressed='true'] { outline: 2px solid var(--text-1); outline-offset: 1px; }
+.console .st-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.st-logo { max-inline-size: 160px; max-block-size: 56px; padding: calc(var(--gap) / 2); border-radius: var(--r-sm); background: var(--on-solid); object-fit: contain; } /* most logos are drawn for white paper */
+@media (pointer: coarse) {
+  .st-swatch::after { content: ''; position: absolute; inset: -8px; }
+}
+
+/* ── Alerts ────────────────────────────────────────────── */
+.al-notice { margin-block-end: var(--pad); }
+.c-table .al-group { block-size: var(--row-h); color: var(--text-3); font-size: var(--fs-mini); }
+/* What it is for matters more than one line. */
+.c-table .al-when { max-inline-size: none; padding-block: calc(var(--gap) * .75); color: var(--text-3); white-space: normal; }
+.c-filters .c-kv { padding-inline: var(--gap); }
+@media (max-width: 899.98px) {
+  .c-table .al-alert { max-inline-size: none; white-space: normal; }
+}
+
+/* ── Two-step sign-in and phones ───────────────────────── */
+.st-qr { inline-size: min(232px, 100%); }
+.st-codes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); padding: var(--pad); border-radius: var(--r-sm); background: var(--surface-1); }
+.st-phone { display: flex; flex-wrap: wrap; gap: var(--pad); inline-size: 100%; max-inline-size: 320px; }
+.st-phone select.c-input { flex: 0 1 130px; min-inline-size: 0; }
+.st-phone > input.c-input { flex: 1 1 140px; min-inline-size: 0; }
+.st-pairing { color: var(--text-1); font: 600 var(--fs-page)/1.4 var(--mono); letter-spacing: .2em; }
+
+/* ── Forms in a dialog ─────────────────────────────────── */
+.st-fieldset { display: grid; justify-items: start; margin-block-start: var(--gap); border: 0; }
+.st-fieldset legend { padding-block: calc(var(--gap) / 2); color: var(--text-1); }
+.c-dialog .c-notice { margin-block-start: var(--pad); }
+.st-keys { display: flex; flex-wrap: wrap; gap: 0 var(--gap); }
+.st-refusals { display: grid; margin-block-start: var(--gap); }
+.st-refusals > li { padding-block: var(--gap); border-block-start: 1px solid var(--line); color: var(--text-1); }
+
+/* ── On a phone ────────────────────────────────────────── */
+@media (max-width: 899.98px) {
+  .c-row__label:has(> :empty) { display: none; }
+  .st-group, .st-tabs { padding-inline: 0; }
+  .st-table th { white-space: normal; }
+  /* Too much for a phone's width, and none of it to be hidden: a row takes several lines. */
+  .st-table--stack thead { display: none; }
+  .st-table--stack tr { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--gap) / 2) var(--pad); padding-block: var(--gap); border-block-end: 1px solid var(--line); }
+  .st-table--stack .c-table td { flex: 1 1 100%; block-size: auto; padding: 0; border: 0; }
+  .st-table--stack .c-table td:first-child { flex: 1 1 0; }
+  .st-table--stack .c-table td:nth-child(2) { flex: none; }
+}

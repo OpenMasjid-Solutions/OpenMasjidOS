@@ -33,17 +33,18 @@ test('the dashboard shows all six system cards, always open, above the apps', ()
 
 test('FROM OUTSIDE, THE CONTROLS THAT COULD CUT THE TUNNEL ARE LOCKED', () => {
   const src = read('routes', 'settings', 'CloudflarePanel.tsx');
-  // Each control, from its opening tag to the handler that acts.
-  for (const [name, call] of [
-    ['the switch', 'setEnabled.mutate('],
-    ['Save', 'save.mutate('],
-    ['Remove tunnel', 'clear.mutate('],
+  // What acts, once each, and the lock on the only way to it. Save is the page's own bar,
+  // shared with the apps' addresses, so its lock is in what it sends; Remove asks first, so
+  // its lock is on the button that asks.
+  for (const [name, call, locked] of [
+    ['the switch', 'setEnabled.mutate', /<Toggle\s+checked=\{cf\.enabled\}\s+disabled=\{remote \|\|[^/]*?setEnabled\.mutateAsync\(/],
+    ['Save', 'save.mutate', /if \(!remote && \([^)]*\)\) \{\s*const r = await save\.mutateAsync\(/],
+    ['Remove tunnel', 'clear.mutate', /<Button kind="danger" disabled=\{remote \|\| [^}]*\} onClick=\{\(\) => setRemoving\(true\)\}/],
   ] as const) {
     assert.equal(src.split(call).length, 2, `${name} has one place that acts`);
-    const at = src.indexOf(call);
-    const tag = src.slice(Math.max(src.lastIndexOf('<button', at), src.lastIndexOf('<Toggle', at)), at);
-    assert.match(tag, /disabled=\{remote \|\|/, `${name} must be locked from outside`);
+    assert.match(src, locked, `${name} must be locked from outside`);
   }
+  assert.equal(src.split('setRemoving(true)').length, 2, 'only the locked button asks to remove the tunnel');
   const address = src.slice(src.indexOf('setDomain(e.target.value)'));
   assert.match(address.slice(0, address.indexOf('/>')), /disabled=\{remote\}/, 'the address must be locked from outside');
 });

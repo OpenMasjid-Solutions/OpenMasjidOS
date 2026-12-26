@@ -3,16 +3,21 @@
 import { useTranslation } from 'react-i18next';
 import { Heart } from 'lucide-react';
 
-/** Easter egg — shown when the "Check for updates" button is spam-clicked. */
+/** Easter egg, shown when "Check for updates" is pressed again and again. */
 export function EagerNote({ sourceUrl }: { sourceUrl?: string }) {
   const { t } = useTranslation();
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '0.85rem', padding: '0.5rem 0.25rem' }}>
-      <Heart size={40} style={{ color: 'var(--color-primary)' }} />
-      <h3 style={{ margin: 0, fontFamily: 'var(--font-display)' }}>{t('settings.eagerTitle')}</h3>
-      <p style={{ color: 'var(--color-ink-muted)', maxWidth: '30rem', lineHeight: 1.55 }}>{t('settings.eagerBody')}</p>
-      <a className="btn btn--primary" href={sourceUrl ?? 'https://github.com/OpenMasjid-Solutions/OpenMasjidOS'} target="_blank" rel="noopener noreferrer">
-        <Heart size={15} /> {t('settings.eagerDonate')}
+    <div className="c-empty">
+      <Heart className="c-icon c-icon--lg" aria-hidden />
+      <h3 className="c-empty__title">{t('settings.eagerTitle')}</h3>
+      <p className="c-empty__text">{t('settings.eagerBody')}</p>
+      <a
+        className="c-btn c-btn--solid"
+        href={sourceUrl ?? 'https://github.com/OpenMasjid-Solutions/OpenMasjidOS'}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {t('settings.eagerDonate')}
       </a>
     </div>
   );
