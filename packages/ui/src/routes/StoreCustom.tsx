@@ -29,7 +29,7 @@ import { Segmented } from '../console/Segmented';
 import { Skeleton } from '../console/Skeleton';
 import { showToast } from '../console/Toast';
 import { useListUrl } from '../console/useListUrl';
-import { AppHead, panelShows, useSlash } from './Store';
+import { AppHead, keepFocus, panelShows, useSlash } from './Store';
 import './store-files-signin.css';
 
 function parseEnv(text: string): Record<string, string> {
@@ -85,6 +85,14 @@ export function StoreCustom() {
   });
   const lastTry = tries.filter((x) => x.compose === confirmApp?.compose).at(-1);
   const installing = lastTry?.status === 'pending';
+
+  // Forward opens the panel again without openConfirm, and must not find the risk accepted.
+  const panelOpen = confirmApp !== null && url.panel === confirmApp.id;
+  useEffect(() => {
+    if (panelOpen) return;
+    setAck(false);
+    setExpose(false);
+  }, [panelOpen]);
 
   function openConfirm(app: CommunityApp) {
     setConfirmApp(app);
@@ -152,8 +160,7 @@ export function StoreCustom() {
     <Page
       title={t('community.title')}
       panel={
-        confirmApp &&
-        url.panel === confirmApp.id && (
+        panelOpen && (
           <DetailPanel
             id={confirmApp.id}
             title={t('community.installTitle', { name: confirmApp.name })}
@@ -181,7 +188,7 @@ export function StoreCustom() {
                       onChange={setExpose}
                       hint={t('custom.shareOnlineHint', { name: confirmApp.name })}
                     />
-                    <div className="store-acts">
+                    <div className="store-acts store-acts--stay" tabIndex={-1}>
                       {check.isError ? (
                         <Notice tone="bad">{errorText(check.error, t('community.checkError'))}</Notice>
                       ) : (
@@ -189,13 +196,23 @@ export function StoreCustom() {
                       )}
                       {installing && <p role="status">{t('community.installing')}</p>}
                       {check.isError ? (
-                        <Button onClick={() => check.mutate({ compose: confirmApp.compose })}>{t('common.tryAgain')}</Button>
+                        <Button
+                          onClick={(e) => {
+                            keepFocus(e);
+                            check.mutate({ compose: confirmApp.compose });
+                          }}
+                        >
+                          {t('common.tryAgain')}
+                        </Button>
                       ) : (
                         <Button
                           kind="solid"
                           busy={installing}
                           disabled={!check.data || refusals.length > 0 || (dangers.length > 0 && !ack)}
-                          onClick={confirmInstall}
+                          onClick={(e) => {
+                            keepFocus(e);
+                            confirmInstall();
+                          }}
                         >
                           {t('actions.install')}
                         </Button>
@@ -393,9 +410,9 @@ function CommunityTab({ onInstall }: { onInstall: (app: CommunityApp) => void })
         <EmptyState
           icon={StoreIcon}
           title={t('console.store.noCommunity')}
-          action={repos.data?.length ? <Button onClick={() => void apps.refetch()}>{t('common.tryAgain')}</Button> : undefined}
+          action={repos.data?.length === 0 ? undefined : <Button onClick={() => void apps.refetch()}>{t('common.tryAgain')}</Button>}
         >
-          {repos.data?.length ? t('community.noApps') : t('community.noRepos')}
+          {repos.data?.length === 0 ? t('community.noRepos') : t('community.noApps')}
         </EmptyState>
       ) : visibleApps.length === 0 ? (
         <EmptyState
@@ -537,11 +554,12 @@ function ComposeTab() {
       />
 
       {error?.at === 'install' && <Notice tone="bad">{error.text}</Notice>}
-      <div className="store-bar">
+      <div className="store-bar" tabIndex={-1}>
         <Button
           busy={check.isPending}
           disabled={!compose.trim()}
-          onClick={() => {
+          onClick={(e) => {
+            keepFocus(e);
             setError(null);
             check.mutate({ compose });
           }}
@@ -555,10 +573,11 @@ function ComposeTab() {
           // `check.data` is undefined, so without this the server would reject it with
           // "please confirm the risk" while the confirm box was never on screen.
           disabled={!check.data || refusals.length > 0 || (dangers.length > 0 && !ack)}
-          onClick={() => {
+          onClick={(e) => {
             setError(null);
             if (!name.trim()) return setError({ at: 'name', text: t('custom.nameRequired') });
             if (!compose.trim()) return setError({ at: 'compose', text: t('custom.composeRequired') });
+            keepFocus(e);
             install.mutate({
               name,
               compose,

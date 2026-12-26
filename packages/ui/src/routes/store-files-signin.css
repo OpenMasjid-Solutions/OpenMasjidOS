@@ -18,9 +18,10 @@
 .store-stack { display: grid; align-content: start; gap: var(--gap); min-inline-size: 0; }
 .store-stack .c-row { grid-template-columns: minmax(0, 1fr); }
 .store-stack .c-row__label { align-items: end; min-block-size: 28px; }
-/* What to press stays in reach under a long description. */
-/* Down over the panel's own padding too, or the form would show again under it. */
-.store-acts { --under: calc(var(--gap) * 2); position: sticky; inset-block-end: calc(var(--under) * -1); display: grid; gap: var(--gap); margin-block-end: calc(var(--under) * -1); padding-block: var(--pad) var(--under); background: var(--bg); }
+.store-acts { --under: calc(var(--gap) * 2); display: grid; gap: var(--gap); margin-block-end: calc(var(--under) * -1); padding-block: var(--pad) var(--under); background: var(--bg); }
+/* What to press stays in reach under a long description. Down over the panel's own padding
+   too, or the form would show again under it. */
+.store-acts--stay { position: sticky; inset-block-end: calc(var(--under) * -1); }
 
 /* ── App Store and Custom apps ─────────────────────────── */
 .store-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: var(--gap); }

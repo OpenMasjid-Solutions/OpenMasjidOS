@@ -24,7 +24,8 @@ export function ShareOnlineChoice({
 }) {
   const { t } = useTranslation();
   const cf = trpc.cloudflare.status.useQuery(undefined, { enabled: value });
-  const remoteReady = cf.data?.enabled === true && Boolean(cf.data?.domain);
+  // Not when it couldn't be read: that is not knowing, and it may well be on.
+  const noRemote = cf.data !== undefined && !(cf.data.enabled && cf.data.domain);
   return (
     <Card panel>
       <div className="store-check store-stack">
@@ -38,7 +39,7 @@ export function ShareOnlineChoice({
             </>
           }
         />
-        {value && !cf.isLoading && !remoteReady && (
+        {value && noRemote && (
           <p role="status">
             {t('store.shareOnlineNoRemote')}
             <Link to="/settings/remote" className="c-link store-link">

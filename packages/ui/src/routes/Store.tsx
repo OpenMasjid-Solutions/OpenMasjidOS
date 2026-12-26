@@ -4,13 +4,14 @@
  * App Store: browse the OpenMasjidAPPS catalog and install. "Custom apps" only appears when
  * they are allowed (CLAUDE.md §11).
  */
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getMutationKey } from '@trpc/react-query';
 import { useMutationState } from '@tanstack/react-query';
 import { Boxes, Check, CloudOff, Download, ExternalLink, Info, LoaderCircle, RefreshCw, Search, Store as StoreIcon } from 'lucide-react';
 import { trpc } from '../lib/trpc';
+import { cn } from '../lib/cn';
 import { errorText } from '../lib/errors';
 import { launchApp } from '../lib/apps';
 import type { CatalogApp, CommunityApp, InstalledApp } from '../lib/types';
@@ -50,7 +51,8 @@ export function Store() {
   const settings = trpc.settings.get.useQuery();
   const refresh = trpc.store.refresh.useMutation({
     onSuccess: async () => {
-      await utils.store.catalog.invalidate();
+      // A newer list can hold newer versions.
+      await Promise.all([utils.store.catalog.invalidate(), utils.apps.updates.invalidate()]);
       showToast(t('console.store.refreshed'));
     },
     onError: (e) => showToast(errorText(e, t('console.store.loadBody')), { tone: 'bad' }),
@@ -195,6 +197,7 @@ export function Store() {
       );
     }
     if (shown === 'updates') {
+      if (updates.isPending) return <Skeleton rows={8} />;
       return (
         <EmptyState
           icon={updates.isError ? CloudOff : Check}
@@ -302,12 +305,23 @@ export function Store() {
         nothing()
       ) : (
         <div className="store-grid">
-          {filtered.map((app) => (
-            <article key={app.id} className="c-card store-card">
-              <AppHead app={app} as="h2" />
-              <div className="store-card__foot">{footOf(app)}</div>
-            </article>
-          ))}
+          {filtered.map((app) => {
+            const up = updateById.get(app.id);
+            return (
+              <article key={app.id} className="c-card store-card">
+                <AppHead app={app} as="h2" />
+                {/* A move to the other channel can go to an older version, so it says what it is. */}
+                {up?.reason === 'channel' && (
+                  <p className="store-muted">
+                    {up.channel === 'dev'
+                      ? t('dashboard.appRowChannelToDev', { name: app.name, latest: up.latest })
+                      : t('dashboard.appRowChannelToStable', { name: app.name, latest: up.latest })}
+                  </p>
+                )}
+                <div className="store-card__foot">{footOf(app)}</div>
+              </article>
+            );
+          })}
         </div>
       )}
     </Page>
@@ -317,6 +331,11 @@ export function Store() {
 /** Asked when an install ends: by then its panel may be closed, or the page left. */
 export function panelShows(page: string, id: string): boolean {
   return window.location.pathname === page && new URLSearchParams(window.location.search).get('panel') === id;
+}
+
+/** For a button that is disabled while it works, which drops the focus to the top of the page. Keeps it beside the button. */
+export function keepFocus(e: MouseEvent<HTMLElement>) {
+  e.currentTarget.closest<HTMLElement>('[tabindex="-1"]')?.focus({ preventScroll: true });
 }
 
 /** "/" goes to the search, as on the list pages. */
@@ -492,6 +511,9 @@ function AppPanel({
   }
 
   const asks = !mine && !app.comingSoon && !installing;
+  // Then Install comes after the last question. Always in reach, it could be pressed with the
+  // share box still out of sight below, ticked: an app made public without anyone being asked.
+  const unread = asks && !failed && (fields.length > 0 || takesPayments || wantsTunnel);
   return (
     <div className="store-stack">
       <Card panel>
@@ -531,7 +553,7 @@ function AppPanel({
         <ShareOnlineChoice value={expose} onChange={setExpose} hint={t('store.shareOnlineHint', { name: app.name })} />
       )}
 
-      <div className="store-acts">
+      <div className={cn('store-acts', !unread && 'store-acts--stay')} tabIndex={-1}>
         {Boolean(failed) && asks && <Notice tone="bad">{errorText(failed, t('store.installError'))}</Notice>}
         {mine ? (
           <>
@@ -547,7 +569,10 @@ function AppPanel({
               kind="solid"
               busy={installing}
               disabled={(hasStripeField || takesPayments) && stripeAccounts.isLoading}
-              onClick={() => onInstall({ settings: values, expose, stripeAccounts: hasStripeField ? [] : mayUse })}
+              onClick={(e) => {
+                keepFocus(e);
+                onInstall({ settings: values, expose, stripeAccounts: hasStripeField ? [] : mayUse });
+              }}
             >
               {t('store.installCta')}
             </Button>
@@ -560,17 +585,18 @@ function AppPanel({
 
 /**
  * What an app says about itself. Written in Markdown and wrapped by hand, but it only ever
- * uses paragraphs, lists and bold, so those are all that is drawn. Never as HTML: the
- * catalogue is outside data.
+ * uses headings, paragraphs, lists and bold, so those are all that is drawn. Never as HTML:
+ * the catalogue is outside data.
  */
 function About({ text }: { text: string }) {
+  const upright = (s: string) => s.replace(/\*(\S[^*]*)\*/g, '$1');
   const words = (s: string) =>
     s
       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
       .replace(/`/g, '')
       .split(/\*\*(.+?)\*\*/s)
-      .map((part, i) => (i % 2 ? <strong key={i} className="store-strong">{part}</strong> : part.replace(/\*(\S[^*]*)\*/g, '$1')));
-  const blocks = text.trim().split(/\n\s*\n/).map((block) => block.split(/\n(?=\s*[-*]\s)/));
+      .map((part, i) => (i % 2 ? <strong key={i} className="store-strong">{upright(part)}</strong> : upright(part)));
+  const blocks = text.trim().split(/\n\s*\n/).map((block) => block.split(/\n(?=\s*(?:[-*]|\d+\.)\s)/));
   return (
     <div className="store-about" dir="auto">
       {blocks.map((lines, i) => {
@@ -579,7 +605,9 @@ function About({ text }: { text: string }) {
         return (
           <div key={i} className="store-about">
             {before.map((l, j) => (
-              <p key={j}>{words(l.replace(/^#+\s*/, ''))}</p>
+              <p key={j} className={/^#[^\n]*$/.test(l) ? 'store-strong' : undefined}>
+                {words(l.replace(/^#+\s*/, ''))}
+              </p>
             ))}
             {bullets.length > 0 && (
               <ul>
