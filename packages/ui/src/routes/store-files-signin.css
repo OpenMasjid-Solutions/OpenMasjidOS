@@ -1,0 +1,90 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (C) 2026 OpenMasjid-Solutions */
+/*
+ * store-files-signin.css — the App Store, Custom apps, Files and the sign-in screen: what
+ * console.css does not already draw. The px left are the drawn size of a small part.
+ */
+
+/* ── Shared by the four ────────────────────────────────── */
+.store-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); margin-block-end: var(--pad); }
+.store-bar .c-search { inline-size: min(320px, 100%); }
+.store-bar__end { display: flex; flex-wrap: wrap; gap: var(--gap); margin-inline-start: auto; }
+.store-strong { color: var(--text-1); font-weight: 600; }
+.store-muted { color: var(--text-3); }
+.store-hint { color: var(--text-4); font-size: var(--fs-small); }
+.store-link { margin-inline-start: calc(var(--gap) / 2); }
+
+/* A form in the detail panel or a dialog: too narrow for a label beside its box. */
+.store-stack { display: grid; align-content: start; gap: var(--gap); min-inline-size: 0; }
+.store-stack .c-row { grid-template-columns: minmax(0, 1fr); }
+.store-stack .c-row__label { align-items: end; min-block-size: 28px; }
+/* What to press stays in reach under a long description. */
+/* Down over the panel's own padding too, or the form would show again under it. */
+.store-acts { --under: calc(var(--gap) * 2); position: sticky; inset-block-end: calc(var(--under) * -1); display: grid; gap: var(--gap); margin-block-end: calc(var(--under) * -1); padding-block: var(--pad) var(--under); background: var(--bg); }
+
+/* ── App Store and Custom apps ─────────────────────────── */
+.store-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: var(--gap); }
+.store-card.c-card { display: flex; flex-direction: column; gap: var(--pad); padding: calc(var(--gap) * 2); }
+.store-card:hover { border-color: var(--line-strong); }
+.store-card .app-icon, .store-stack .app-icon { border-radius: var(--r-md); }
+.store-card__head { display: flex; align-items: start; gap: var(--pad); }
+.store-card__words { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.store-card__words p { margin-block-start: 2px; }
+.store-card__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--gap); margin-block-start: auto; }
+.store-card__foot .c-icon { inline-size: 14px; block-size: 14px; }
+.store-card__state { margin-inline-end: auto; }
+span.store-card__state { display: flex; align-items: center; gap: var(--gap); }
+.store-card__foot span.store-card__state > .c-icon { inline-size: 16px; block-size: 16px; }
+.store-about { display: grid; gap: var(--gap); overflow-wrap: anywhere; }
+.store-about ul { display: grid; gap: calc(var(--gap) / 2); padding-inline-start: calc(var(--gap) * 2.5); list-style: disc; }
+
+.store-sections { display: grid; gap: var(--pad); min-inline-size: 0; }
+.store-sections > .store-bar { margin-block-end: 0; }
+.store-found { display: flex; align-items: center; gap: var(--gap); color: var(--text-1); }
+.store-found .c-icon { color: var(--ok); }
+.store-list { margin-block: calc(var(--gap) / 2); padding-inline-start: calc(var(--gap) * 2.5); list-style: disc; overflow-wrap: anywhere; }
+.store-source { display: flex; align-items: center; gap: var(--gap); min-block-size: 40px; border-block-end: 1px solid var(--line); }
+.store-source > span { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.store-add { display: flex; flex: 1 1 100%; gap: var(--gap); }
+.store-code { font: var(--fs-small)/1.6 var(--mono); }
+.store-check .c-check { align-items: start; padding-inline: 0; }
+.store-check .c-check input { margin-block-start: 1px; }
+.store-check .store-hint { display: block; }
+.store-port { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); min-block-size: 40px; }
+.store-port .c-input { inline-size: 96px; border-color: var(--line-strong); background: var(--bg); }
+
+/* ── Files ─────────────────────────────────────────────── */
+.files-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); min-inline-size: 0; overflow-wrap: anywhere; }
+.files-crumbs > .c-icon { inline-size: 14px; block-size: 14px; }
+.files-acts { display: flex; }
+.files-acts .files-delete { color: var(--bad); }
+.files-name { overflow: hidden; text-overflow: ellipsis; }
+.files-under { margin-block-start: var(--pad); }
+.files-text { min-block-size: 52vh; }
+.files-media { max-inline-size: 100%; max-block-size: 70vh; margin-inline: auto; border-radius: var(--r-sm); }
+audio.files-media { inline-size: 100%; }
+.files-drop { position: fixed; inset: var(--gap); z-index: 30; display: grid; place-content: center; justify-items: center; gap: var(--gap); border: 2px dashed var(--accent); border-radius: var(--r-md); background: var(--bg); color: var(--accent); font-weight: 600; opacity: .92; pointer-events: none; }
+
+/* ── Sign in ───────────────────────────────────────────── */
+/* The box is opaque, so its words read the same on every wallpaper. */
+.signin { display: grid; place-items: center; min-block-size: 100vh; min-block-size: 100dvh; padding: calc(var(--gap) * 3); }
+.signin__box { display: grid; gap: calc(var(--gap) * 1.75); inline-size: min(360px, 100%); padding: calc(var(--gap) * 3.5) calc(var(--gap) * 3); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-pop); }
+.signin__form { display: grid; gap: calc(var(--gap) * 1.75); }
+.signin__brand { display: flex; align-items: center; gap: var(--gap); color: var(--text-3); }
+.signin__brand img { inline-size: 32px; block-size: 32px; object-fit: contain; }
+.signin__mark { color: var(--accent); }
+.signin h1 { color: var(--text-1); font-size: var(--fs-page); font-weight: 600; overflow-wrap: anywhere; }
+.signin .c-row { grid-template-columns: minmax(0, 1fr); gap: calc(var(--gap) / 2); }
+.signin .c-row__label, .signin .c-row__control { min-block-size: 0; padding: 0; }
+.signin__or { color: var(--text-3); text-align: center; }
+.signin__strength { display: flex; flex-basis: 100%; gap: calc(var(--gap) / 2); margin-block-start: calc(var(--gap) / 2); }
+.signin__strength i { flex: 1; block-size: 4px; border-radius: 1px; background: var(--surface-2); }
+.signin__strength[data-score='1'] i:nth-child(-n + 1) { background: var(--bad-fill); }
+.signin__strength[data-score='2'] i:nth-child(-n + 2) { background: var(--warn-fill); }
+.signin__strength[data-score='3'] i:nth-child(-n + 3) { background: var(--caution); }
+.signin__strength[data-score='4'] i { background: var(--ok); }
+.signin__cmd { margin-block: var(--gap); padding: var(--gap) var(--pad); border-radius: var(--r-sm); background: var(--surface-1); color: var(--text-1); font: var(--fs-small)/1.6 var(--mono); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (pointer: coarse) {
+  .signin .c-link, .files-crumbs .c-link, .store-link { display: inline-flex; align-items: center; min-block-size: 44px; }
+}
