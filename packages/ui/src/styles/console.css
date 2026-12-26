@@ -364,10 +364,9 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 /* Table. A cell gives way before the page scrolls sideways: its words end in "…". */
 .c-list { container-type: inline-size; }
 .c-table { inline-size: 100%; border-collapse: collapse; white-space: nowrap; scroll-margin-block-start: -32px; /* the header is its own */ }
+/* The row sticks, not each cell: cells become a layer each, and some of their words are drawn thinner. */
+.c-table thead { position: sticky; inset-block-start: 0; z-index: 2; }
 .c-table th {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 2;
   block-size: 32px;
   padding: 0;
   padding-inline-end: var(--pad);
