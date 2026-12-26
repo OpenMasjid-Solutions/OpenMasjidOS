@@ -319,7 +319,16 @@ export function Files() {
           <Button icon={Upload} busy={busy} onClick={() => fileInput.current?.click()}>
             {t('files.upload')}
           </Button>
-          <input ref={fileInput} type="file" multiple hidden onChange={(e) => onUpload(e.target.files)} />
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              crumbs.current?.focus(); // Upload is disabled while it works, and would drop the focus
+              void onUpload(e.target.files);
+            }}
+          />
         </div>
       </div>
 

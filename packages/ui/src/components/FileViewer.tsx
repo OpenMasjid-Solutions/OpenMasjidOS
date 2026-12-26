@@ -81,7 +81,8 @@ function TextEditor({ path, name, onDirty }: { path: string; name: string; onDir
   });
 
   if (read.isLoading) return <Skeleton rows={6} />;
-  if (read.error) return <Notice tone="bad">{errorText(read.error, t('files.genericError'))}</Notice>;
+  // With the text already here, a later read that failed must not take what was typed with it.
+  if (read.error && !read.data) return <Notice tone="bad">{errorText(read.error, t('files.genericError'))}</Notice>;
   return (
     <>
       <TextArea
