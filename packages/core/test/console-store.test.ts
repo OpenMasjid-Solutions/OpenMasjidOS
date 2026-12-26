@@ -32,6 +32,46 @@ test('SHARING ONLINE STARTS TICKED ONLY FOR A STORE APP THAT ASKS FOR IT', () =>
   assert.match(store, /onInstall\(\{ settings: values, expose, stripeAccounts: hasStripeField \? \[\] : mayUse \}\)/);
 });
 
+test('INSTALL COMES AFTER THE LAST QUESTION, so nothing goes online with its tick unseen', () => {
+  // Kept in reach at the bottom of the panel, over a description as long as OpenMasjid
+  // Companion's, it could be pressed before the ticked share box had been on the screen.
+  assert.match(store, /const unread = asks && !failed && \(fields\.length > 0 \|\| takesPayments \|\| wantsTunnel\);/);
+  assert.match(store, /cn\('store-acts', !unread && 'store-acts--stay'\)/);
+  const css = read('routes', 'store-files-signin.css');
+  assert.deepEqual(css.match(/[^\n{]*\{[^}]*position: sticky/g)?.map((rule) => rule.split(' {')[0]), ['.store-acts--stay']);
+});
+
+test('what an install asks, and what it sends, is all still there', () => {
+  assert.match(store, /Object\.fromEntries\(fields\.map\(\(f\) => \[f\.key, f\.default \?\? ''\]\)\)/, 'the answers start as the app set them');
+  assert.match(store, /disabled=\{\(hasStripeField \|\| takesPayments\) && stripeAccounts\.isLoading\}/, 'not before the accounts are known');
+  assert.match(store, /if \(app\.comingSoon\) \{\s*return \(\s*<Button size="sm" disabled>/);
+  assert.match(store, /\) : app\.comingSoon \? \(\s*<Button disabled>/);
+  assert.match(store, /if \(app\.managed\) \{\s*return \(\s*<Link to="\/settings\/whatsapp"/, 'an engine the platform drives is not opened from here');
+  assert.equal(custom.match(/<PortConflicts conflicts=\{conflicts\} remap=\{portRemap\} onChange=\{setPortRemap\} \/>/g)?.length, 2);
+  assert.equal(custom.match(/<ShareOnlineChoice\s+value=\{expose\}\s+onChange=\{setExpose\}/g)?.length, 2);
+  assert.match(custom, /\^https\?:\\\/\\\/\/i\.test\(confirmApp\.icon\) \? confirmApp\.icon : undefined/, 'the server refuses an icon that is not an address');
+  assert.match(custom, /env: parseEnv\(env\),/);
+});
+
+test('what could not be asked, or has not been yet, is not said to be so', () => {
+  inOrder(store, ["if (shown === 'updates') {", 'if (updates.isPending) return <Skeleton', "t('console.store.noUpdates')"], 'the Updates tab');
+  assert.match(store, /Promise\.all\(\[utils\.store\.catalog\.invalidate\(\), utils\.apps\.updates\.invalidate\(\)\]\)/, 'Refresh asks for the updates again too');
+  assert.match(store, /up\?\.reason === 'channel' && \(/, 'a move to the other channel, maybe to an older version, says that it is one');
+  assert.match(read('components', 'ShareOnlineChoice.tsx'), /const noRemote = cf\.data !== undefined && /);
+  assert.match(custom, /repos\.data\?\.length === 0 \? t\('community\.noRepos'\) : t\('community\.noApps'\)/);
+});
+
+test('THE FOCUS STAYS BESIDE A BUTTON THAT IS DISABLED WHILE IT WORKS', () => {
+  assert.equal(store.match(/keepFocus\(e\);\s*onInstall\(/g)?.length, 1);
+  assert.equal(custom.match(/keepFocus\(e\);\s*(check\.mutate|confirmInstall|setError|install\.mutate)\(/g)?.length, 4, 'try again, install, check, install');
+  assert.equal(`${store}${custom}`.match(/className=[^\n]*(store-acts|"store-bar")[^\n]* tabIndex=\{-1\}>/g)?.length, 3, 'and has somewhere to stay');
+  inOrder(files, ['type="file"', 'crumbs.current?.focus();', 'onUpload(e.target.files)'], 'Upload');
+});
+
+test('an app update started from the store is locked until it is done', () => {
+  inOrder(store, ['locked: true', '<AppUpdate', 'onDone={() => windows.setLocked(winId, false)}'], 'as from every other page (update-lock.test.ts)');
+});
+
 test('a Stripe account starts ticked only when there is just one to choose', () => {
   assert.match(store, /ticked \?\? \(stripeAccounts\.data\?\.length === 1 \? \[stripeAccounts\.data\[0\]!\.id\] : \[\]\)/);
   assert.match(store, /to="\/settings\/payments"/, 'and with none yet, the way to add one');
@@ -66,6 +106,11 @@ test('NOTHING RISKY INSTALLS WITHOUT ITS OWN TICK, and what is refused has none'
   assert.equal(custom.match(/\[ack, setAck\] = useState\(false\)/g)?.length, 2);
   assert.equal(custom.match(/acknowledgeRisk: ack,/g)?.length, 2);
   inOrder(custom.slice(custom.indexOf('function openConfirm')), ['setAck(false)', 'setExpose(false)', 'check.reset()', 'check.mutate('], 'the next app starts from nothing');
+  inOrder(
+    custom,
+    ['const panelOpen = confirmApp !== null && url.panel === confirmApp.id;', 'if (panelOpen) return;', 'setAck(false);', 'setExpose(false);', '}, [panelOpen]);', 'panelOpen && (', '<DetailPanel'],
+    'and so does the same one opened again with Forward, which never runs openConfirm',
+  );
   inOrder(custom, ['setCompose(e.target.value);', 'check.reset();', 'setAck(false);'], 'an edited file has to be checked and accepted again');
   assert.match(custom, /\{refusals\.length === 0 && \(\s*<div className="store-check">\s*<Checkbox/, 'a refusal offers nothing to accept');
   assert.equal(custom.match(/portRemap: conflicts\.length > 0 \? portRemap : undefined/g)?.length, 2);
@@ -85,6 +130,8 @@ test('TEXT THAT IS NOT SAVED IS ASKED ABOUT however it is left', () => {
   assert.equal(files.match(/letGo\(full\) && /g)?.length, 2, 'renaming or deleting the open file asks first');
   const viewer = read('components', 'FileViewer.tsx');
   assert.match(viewer, /<SaveBar\s+dirty=\{dirty\}/, 'and leaving the page');
+  assert.match(viewer, /utils\.files\.read\.setData\(\{ path: vars\.path \}/, 'a saved file opens again as it was saved');
+  assert.match(viewer, /if \(read\.error && !read\.data\) return/, 'a later read that fails leaves the text, and the question, where they are');
   assert.doesNotMatch(`${files}${viewer}`, /[`'"]\/api\/files/, 'the addresses that carry the key are made in lib/files.ts alone');
 });
 
@@ -119,6 +166,10 @@ test('THE SIGN-IN CALLS, WHAT THEY SEND AND THEIR ORDER', () => {
   assert.match(auth, /setChallenge\(null\);[\s\S]{0,200}setError\(reason \? \{ text: reason \} : null\)/, 'back at the password, with the reason');
   assert.match(auth, /fetch\('\/api\/restore\/upload'[\s\S]{0,160}'x-omos-csrf': getCsrf\(\)/, 'first-run restore');
   assert.match(auth, /<RestoreModal open=\{restoreOpen\}/);
+});
+
+test('a wrong password is said under the password, anything else above the button', () => {
+  assert.match(auth, /const wrong = err instanceof TRPCClientError && err\.data\?\.code === 'UNAUTHORIZED';\s*setError\(\{ at: wrong \? 'password' : undefined,/);
 });
 
 test('the sign-in screen asks whether there is a logo before asking for one', () => {
