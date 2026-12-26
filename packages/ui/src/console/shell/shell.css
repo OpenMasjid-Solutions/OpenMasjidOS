@@ -125,7 +125,7 @@ body:has(.c-shell) .scene { display: none; }
 .c-menu__scroll { max-block-size: 60vh; overflow-y: auto; }
 .c-menu__scroll .c-dot { margin-inline-start: auto; }
 .c-menu__item[aria-current='page'] { color: var(--accent); }
-.c-menu__foot { padding: calc(var(--gap) / 2) calc(var(--gap) * 1.25); color: var(--text-4); font-size: var(--fs-small); text-align: start; }
+.c-menu__foot { padding: calc(var(--gap) / 2) calc(var(--gap) * 1.25); color: var(--text-4); font-size: var(--fs-small); }
 
 /* ── Rail ──────────────────────────────────────────────── */
 .c-rail { grid-area: rail; position: relative; z-index: 25; display: flex; flex-direction: column; padding-block-start: calc(var(--gap) * 1.25); border-inline-end: 1px solid var(--line); }
@@ -181,7 +181,7 @@ body:has(.c-shell) .scene { display: none; }
 .c-updates__app { display: flex; align-items: center; gap: var(--gap); min-block-size: 44px; }
 .c-updates__app .c-link { align-self: stretch; }
 .c-updates__name { flex: 1; display: grid; min-inline-size: 0; color: var(--text-1); overflow-wrap: anywhere; }
-.c-updates__versions { color: var(--text-4); font-size: var(--fs-small); text-align: start; }
+.c-updates__versions { justify-self: start; color: var(--text-4); font-size: var(--fs-small); }
 
 /* ── Phones ────────────────────────────────────────────── */
 @media (min-width: 900px) { .c-tray .c-phone-only { display: none; } }

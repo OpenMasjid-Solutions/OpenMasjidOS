@@ -124,8 +124,8 @@ function AccountMenu({ onSignedOut }: { onSignedOut: () => void }) {
         {t('profile.signOut')}
       </MenuItem>
       {version && (
-        <div className="c-menu__foot" dir="ltr">
-          OpenMasjidOS v{version}
+        <div className="c-menu__foot">
+          <bdi dir="ltr">OpenMasjidOS v{version}</bdi>
         </div>
       )}
     </Menu>
