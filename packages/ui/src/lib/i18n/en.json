@@ -1053,6 +1053,55 @@
       "activity": "Activity",
       "alerts": "Alerts"
     },
+    "device": {
+      "kind": {
+        "timetable": "Timetable",
+        "camera": "Camera",
+        "encoder": "RTSP encoder",
+        "screen": "Screen",
+        "kiosk": "Kiosk",
+        "reader": "Card reader"
+      },
+      "state": {
+        "ok": "Working",
+        "attention": "Needs attention",
+        "offline": "Offline",
+        "idle": "Not in use",
+        "unknown": "Can't tell right now"
+      },
+      "reason": {
+        "off": "Turned off",
+        "notMapped": "Not on a screen",
+        "noPicture": "No picture",
+        "lastSeen": "Last seen {{ago}}",
+        "batteryLow": "Battery low",
+        "battery": "Battery {{n, number(style: percent)}}",
+        "notConnected": "Not connected",
+        "staleTimes": "Prayer times out of date"
+      },
+      "help": {
+        "unknown": "{{app}} isn't answering, so we can't tell how this is doing. It will show here again by itself.",
+        "staleTimes": "This screen is on, but the prayer times on it are out of date. Open {{app}} to update them.",
+        "noPicture": "A screen is asking for this picture and none is arriving. Check that it is switched on and connected to the network.",
+        "screenNotSeen": "This screen isn't picking up its picture. Check that the screen and the box behind it are switched on and connected to the network.",
+        "notSeen": "This hasn't been in touch. Check that it is switched on and connected to the network.",
+        "batteryLow": "Put this card reader on charge soon, so it can keep taking donations.",
+        "notConnected": "Donations can't be taken by card until it's back. Check that the card reader is charged, switched on and near its kiosk.",
+        "attention": "Open {{app}} to see what this needs."
+      },
+      "why": {
+        "usual": "Usual content",
+        "onSchedule": "On a schedule",
+        "schedule": "Schedule: {{rule}}",
+        "byHand": "Changed by hand",
+        "byHandUntil": "Changed by hand until {{time}}"
+      },
+      "when": {
+        "everyDay": "Every day",
+        "from": "{{days}}, from {{start}}",
+        "fromTo": "{{days}}, {{start}} to {{end}}"
+      }
+    },
     "soon": {
       "title": "This page isn't ready yet",
       "body": "It's coming in a later update. Everything you can do today is still where it was."

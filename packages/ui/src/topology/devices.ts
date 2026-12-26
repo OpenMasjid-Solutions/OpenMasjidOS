@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 OpenMasjid-Solutions
+/**
+ * What the map and the device list both work out from `topology.get`. React-free, so a core
+ * test can check it (packages/ui has no test runner).
+ */
+import type { RouterOutputs } from '../lib/types';
+
+export type TopologyApp = RouterOutputs['topology']['get']['apps'][number];
+type Snapshot = NonNullable<TopologyApp['snapshot']>;
+export type DeviceKind = Snapshot['devices'][number]['kind'];
+
+/** An app's own ids are unique inside that app only. This one is unique on the page, and is what `?panel=` holds. */
+export const deviceKey = (appId: string, deviceId: string) => `${appId}:${deviceId}`;
+
+/** A device, and the app that told us about it. `parentKey`: a reader's kiosk. */
+export type Device = Snapshot['devices'][number] & { key: string; parentKey?: string; app: TopologyApp };
+/** `from` and `to` are device keys here. */
+export type DeviceLink = Snapshot['links'][number];
+
+/**
+ * An app that stops answering keeps its devices on the page, as "can't tell": Display
+ * restarting must neither empty the map nor turn every screen red. `memory` is each app's last
+ * good answer. One too old to answer never had one.
+ */
+export function withLastKnown(apps: TopologyApp[], memory: Map<string, Snapshot>): TopologyApp[] {
+  return apps.map((app) => {
+    if (app.snapshot) memory.set(app.id, app.snapshot);
+    const last = !app.snapshot && app.status !== 'too-old' && memory.get(app.id);
+    if (!last) return app;
+    const devices = last.devices.map((d) => ({ ...d, state: 'unknown' as const, reason: 'cannot-tell' as const, battery: undefined }));
+    return { ...app, snapshot: { ...last, devices } };
+  });
+}
+
+/** Every device and link of every app, in the order they came. */
+export function flatten(apps: TopologyApp[]): { devices: Device[]; links: DeviceLink[] } {
+  return {
+    devices: apps.flatMap((app) =>
+      (app.snapshot?.devices ?? []).map((d) => ({
+        ...d,
+        key: deviceKey(app.id, d.id),
+        parentKey: d.parentId === undefined ? undefined : deviceKey(app.id, d.parentId),
+        app,
+      })),
+    ),
+    links: apps.flatMap((app) =>
+      (app.snapshot?.links ?? []).map((l) => ({ ...l, from: deviceKey(app.id, l.from), to: deviceKey(app.id, l.to) })),
+    ),
+  };
+}
