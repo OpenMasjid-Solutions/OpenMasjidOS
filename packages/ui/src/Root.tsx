@@ -13,7 +13,8 @@ import { errorText } from './lib/errors';
 import { setRemoteOpener, setRemoteSession } from './lib/apps';
 import { useToast } from './components/ToastProvider';
 import { AuthScreen } from './components/AuthScreen';
-import { AppShell } from './components/AppShell';
+import { ConsoleShell } from './console/shell/ConsoleShell';
+import { Skeleton } from './console/Skeleton';
 import { Splash } from './components/Splash';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MasjidMark } from './components/Glyphs';
@@ -92,7 +93,7 @@ export function Root() {
   );
 
   return (
-    <AppShell onSignedOut={reload}>
+    <ConsoleShell onSignedOut={reload}>
       {/* A page's code is fetched when it is first opened. After an update the old
           file is gone, and that failure used to blank the whole dashboard; now it is
           caught here, for that page alone, and says what to do. Keyed on the page, so
@@ -103,7 +104,7 @@ export function Root() {
         key={location.pathname.startsWith('/settings') ? '/settings' : location.pathname}
         fallback={<PageLoadFailed />}
       >
-        <Suspense fallback={<Splash />}>
+        <Suspense fallback={<Skeleton rows={8} />}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/store" element={<Store />} />
@@ -126,7 +127,7 @@ export function Root() {
           </Routes>
         </Suspense>
       </ErrorBoundary>
-    </AppShell>
+    </ConsoleShell>
   );
 }
 

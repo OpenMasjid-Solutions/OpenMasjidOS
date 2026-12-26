@@ -332,6 +332,10 @@ test('no user-facing aria-label is hardcoded English', () => {
     ['components', 'WindowManager.tsx'],
     ['components', 'Clock.tsx'],
     ['routes', 'Files.tsx'],
+    ['console', 'shell', 'TopBar.tsx'],
+    ['console', 'shell', 'AppTabs.tsx'],
+    ['console', 'shell', 'Rail.tsx'],
+    ['console', 'shell', 'UpdatesPanel.tsx'],
   ] as const) {
     const src = readUi(...f);
     const hard = [...src.matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1]);

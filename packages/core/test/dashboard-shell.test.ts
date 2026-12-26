@@ -10,13 +10,15 @@ import path from 'node:path';
 const UI = path.join(__dirname, '..', '..', 'ui', 'src');
 const read = (...p: string[]) => fs.readFileSync(path.join(UI, ...p), 'utf8');
 
-test('pages leave room for the dock, and the dock is centred without a transform', () => {
-  assert.match(read('styles', 'tokens.css'), /--dock-clearance:\s*calc\(/, 'an undefined variable drops the padding silently');
-  const css = read('styles', 'app.css');
-  assert.match(css, /\.app-main \{[^}]*var\(--dock-clearance\)/);
-  const dock = /\n\.dock \{([^}]*)\}/.exec(css)?.[1] ?? '';
-  assert.match(dock, /margin-inline:\s*auto/);
-  assert.doesNotMatch(dock, /translate|left:/);
+test('an older page keeps its width and its room at the end, and no bar is drawn over it', () => {
+  const css = read('console', 'shell', 'shell.css');
+  assert.match(css, /\.c-shell \{[^}]*--dock-clearance:\s*calc\(/, 'an undefined variable drops the padding silently');
+  assert.match(css, /\.c-main > :not\(\.c-page\) \{[^}]*max-inline-size[^}]*var\(--dock-clearance\)/);
+  // The rail is a place in the grid: beside the page, and on a phone a row under it.
+  assert.match(css, /grid-template: 'top' [^;]*'main' minmax\(0, 1fr\) 'rail' var\(--phonebar-h\)/);
+  const rail = [...css.matchAll(/\.c-rail \{([^}]*)\}/g)].map((m) => m[1]).join();
+  assert.match(rail, /grid-area: rail/);
+  assert.doesNotMatch(rail, /position:\s*(fixed|absolute|sticky)/);
 });
 
 test('the dashboard shows all six system cards, always open, above the apps', () => {

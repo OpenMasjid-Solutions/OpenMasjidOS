@@ -1,0 +1,217 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (C) 2026 OpenMasjid-Solutions */
+/*
+ * shell.css — the frame around every page. Only `.c-main` and what is inside a page scrolls.
+ *
+ * A console page's root is `.c-page`: it fills `.c-main` and scrolls inside itself. Anything
+ * else in `.c-main` is an older page, and gets the width and padding it was drawn for.
+ */
+
+.c-shell {
+  /* Older pages leave this much room at their end. It was the floating dock's height. */
+  --dock-clearance: calc(var(--gap) * 4);
+  display: grid;
+  grid-template: 'top top' var(--topbar-h) 'rail lost' auto 'rail main' minmax(0, 1fr) / var(--rail-w) minmax(0, 1fr);
+  block-size: 100vh;
+  block-size: 100dvh;
+  /* Clear of a camera cut-out and the home bar, which stay put when the page is mirrored. */
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  isolation: isolate;
+  /* The closed updates panel waits outside the edge. */
+  overflow: clip;
+  background: var(--bg);
+}
+/* The shell is exactly the window, so the page behind it must not be taller and scroll too.
+   Nothing of the wallpaper shows through, so it doesn't run. */
+:is(html, body, #root):has(.c-shell) { min-block-size: 0; background: var(--bg); }
+body:has(.c-shell) .scene { display: none; }
+
+.c-main {
+  grid-area: main;
+  position: relative;
+  isolation: isolate;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.c-main:focus { outline: none; }
+.c-main > :not(.c-page) {
+  max-inline-size: 1140px;
+  margin-inline: auto;
+  padding: 1.75rem 1.5rem var(--dock-clearance);
+}
+
+/* ── No answer from the server ─────────────────────────── */
+.c-lost { grid-area: lost; padding: var(--gap) var(--pad); }
+/* What is on screen may no longer be so: no colours that say on or off. Small grey text starts
+   a step stronger, to stay readable. */
+.c-shell--lost :is(.c-main, .c-apptabs) { --text-4: var(--text-3); filter: grayscale(1); opacity: .85; }
+
+.c-skip {
+  position: absolute;
+  inset-block-start: var(--gap);
+  inset-inline-start: var(--gap);
+  z-index: 40;
+  padding: var(--gap) var(--pad);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-pop);
+}
+.c-skip:not(:focus-visible) { opacity: 0; pointer-events: none; }
+
+/* ── Top bar ───────────────────────────────────────────── */
+.c-topbar { grid-area: top; position: relative; z-index: 30; display: flex; align-items: stretch; }
+.c-topbar.console { background: var(--surface-2); }
+/* The bar is the height of its links, so a ring outside them would be cut off. */
+.c-topbar a:focus-visible, .c-topbar .c-apptab:focus-visible { outline-offset: -2px; }
+.c-masjid { display: flex; align-items: center; gap: var(--gap); max-inline-size: 220px; padding-inline: calc(var(--gap) * 2); color: var(--text-1); }
+.c-masjid > span { flex: none; color: var(--accent); }
+.c-masjid > bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-apptabs { flex: 1; display: flex; min-inline-size: 0; }
+.c-apptabs--drop { outline: 1px dashed var(--accent); outline-offset: -4px; }
+/* Named with the bar throughout, to win over .c-iconbtn on the "More apps" button and the round ones. */
+.c-topbar .c-apptab {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--gap) * 1.25);
+  min-inline-size: 44px; /* TAB_W in tabs.ts */
+  block-size: auto;
+  padding-inline: var(--pad);
+  border-radius: 0;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.c-topbar .c-apptab:hover:not(:disabled) { background: color-mix(in srgb, var(--bg) 40%, transparent); }
+.c-topbar .c-apptab--on, .c-topbar .c-apptab--on:hover:not(:disabled) { background: var(--bg); color: var(--accent); font-size: var(--fs-app); }
+.c-apptab--dragging { opacity: .4; }
+.c-apptab--wait { pointer-events: none; }
+.c-apptab--wait > .c-skel__bar { inline-size: 20px; block-size: 20px; border-radius: var(--r-xs); }
+.c-apptab > .c-dot { position: absolute; inset-block-end: 9px; inset-inline-end: 9px; }
+.c-topbar .app-icon, .c-menu .app-icon, .c-updates .app-icon { border-radius: var(--r-xs); font-size: var(--fs-mini); }
+.c-wordmark {
+  position: absolute;
+  inset: 0;
+  inline-size: max-content;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  color: var(--text-3);
+  font-weight: 600;
+  letter-spacing: .01em;
+  pointer-events: none;
+}
+.c-wordmark--off { visibility: hidden; }
+
+.c-tray { display: flex; align-items: center; gap: var(--pad); padding-inline: calc(var(--gap) * 2); }
+/* "PM 8:37" is what a right-to-left page makes of it otherwise. */
+.c-tray .clock-widget { line-height: 1.25em; }
+.c-tray .clock-widget span { unicode-bidi: plaintext; }
+.c-tray .clock-time { color: var(--text-1); font-size: inherit; font-weight: 600; }
+.c-tray .clock-date { color: var(--text-3); font-size: var(--fs-mini); white-space: nowrap; }
+/* The circle stays 28 where the button grows to 44 for a finger. */
+.c-tray .c-roundbtn { position: relative; isolation: isolate; color: var(--text-2); }
+.c-roundbtn::before { content: ''; position: absolute; inset: 0; z-index: -1; inline-size: 28px; block-size: 28px; margin: auto; border-radius: 50%; background: var(--bg); }
+.c-tray .c-roundbtn:hover:not(:disabled) { background: none; }
+.c-count {
+  position: absolute;
+  inset-block-start: calc(50% - 19px);
+  inset-inline-end: calc(50% - 20px);
+  min-inline-size: 16px;
+  padding-inline: calc(var(--gap) / 2);
+  border-radius: var(--gap);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.c-menu__scroll { max-block-size: 60vh; overflow-y: auto; }
+.c-menu__scroll .c-dot { margin-inline-start: auto; }
+.c-menu__item[aria-current='page'] { color: var(--accent); }
+.c-menu__foot { padding: calc(var(--gap) / 2) calc(var(--gap) * 1.25); color: var(--text-4); font-size: var(--fs-small); }
+
+/* ── Rail ──────────────────────────────────────────────── */
+.c-rail { grid-area: rail; position: relative; z-index: 25; display: flex; flex-direction: column; padding-block-start: calc(var(--gap) * 1.25); border-inline-end: 1px solid var(--line); }
+/* They close up in a short window rather than scroll: a scroll box would cut the labels off. */
+.c-rail__item { position: relative; flex: 0 1 var(--rail-pitch); display: grid; place-items: center; min-block-size: 0; color: var(--text-2); }
+.c-rail__item:hover { color: var(--text-1); }
+.c-rail__item[aria-current='page'] { color: var(--accent); }
+.c-rail__item:focus-visible { outline-offset: -2px; }
+.c-rail hr { flex: none; align-self: center; inline-size: 24px; margin-block: calc(var(--gap) * .75); border: 0; border-block-start: 1px solid var(--line-strong); }
+.c-rail__label {
+  position: absolute;
+  inset-inline-start: calc(100% - var(--gap) / 2);
+  padding: calc(var(--gap) * .75) calc(var(--gap) * 1.25);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-pop);
+  color: var(--text-1);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.c-rail__item:focus-visible .c-rail__label { opacity: 1; }
+@media (hover: hover) { .c-rail__item:hover .c-rail__label { opacity: 1; } }
+
+/* ── Updates panel ─────────────────────────────────────── */
+.c-updates {
+  grid-area: main;
+  justify-self: end;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(var(--panel-w), 100%);
+  min-block-size: 0;
+  box-shadow: var(--shadow-panel);
+  transform: translateX(110%);
+  visibility: hidden;
+  transition: transform var(--t-panel) var(--ease), visibility var(--t-panel);
+}
+[dir='rtl'] .c-updates { transform: translateX(-110%); }
+.c-updates--open, [dir='rtl'] .c-updates--open { transform: none; visibility: visible; }
+/* Visible at once when it opens, the title too: something still hidden cannot take the focus,
+   and with reduced motion tokens.css gives everything a very short transition. */
+.c-updates--open { transition-property: transform; }
+.c-updates__head, .c-updates__head h2 { transition-property: none; }
+.c-updates__head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-block-size: 40px; padding: calc(var(--gap) * .75) var(--pad); }
+.c-updates__head h2 { grid-column: 2; color: var(--text-1); font-weight: 600; }
+.c-updates__head h2:focus { outline: none; }
+.c-updates__head button { justify-self: end; }
+.c-updates__body { display: grid; align-content: start; gap: var(--gap); padding: 0 var(--pad) calc(var(--gap) * 2); overflow-y: auto; }
+.c-updates__what { margin-block-end: calc(var(--gap) / 2); color: var(--text-1); }
+.c-updates__go { inline-size: 100%; margin-block-start: var(--pad); }
+.c-updates__app { display: flex; align-items: center; gap: var(--gap); min-block-size: 44px; }
+.c-updates__app .c-link { align-self: stretch; }
+.c-updates__name { flex: 1; display: grid; min-inline-size: 0; color: var(--text-1); overflow-wrap: anywhere; }
+.c-updates__versions { justify-self: start; color: var(--text-4); font-size: var(--fs-small); }
+
+/* ── Phones ────────────────────────────────────────────── */
+@media (min-width: 900px) { .c-tray .c-phone-only { display: none; } }
+@media (max-width: 899.98px), (pointer: coarse) {
+  .c-tray { gap: 0; padding-inline: var(--gap); }
+  .c-tray .c-iconbtn { inline-size: 44px; block-size: 44px; }
+  .c-tray .clock-widget { margin-inline-end: var(--gap); }
+}
+@media (max-width: 899.98px) {
+  .c-shell {
+    --phonebar-h: 56px;
+    grid-template: 'top' var(--topbar-h) 'lost' auto 'main' minmax(0, 1fr) 'rail' var(--phonebar-h) / minmax(0, 1fr);
+  }
+  .c-topbar .c-apptab--on, .c-apptabs, .c-wordmark, .c-tray .clock-widget { display: none; }
+  .c-masjid { flex: 1; min-inline-size: 0; max-inline-size: none; }
+  .c-rail { flex-direction: row; padding: 0; border-inline-end: 0; border-block-start: 1px solid var(--line); }
+  .c-rail hr, .c-rail__item--more { display: none; }
+  /* The page that is open is behind this button. */
+  .c-shell:has(.c-rail__item--more[aria-current='page']) .c-phone-only { color: var(--accent); }
+  /* A finger has no hover to ask an icon its name with, so here the names stay. */
+  .c-rail__item { flex: 1; align-content: center; gap: calc(var(--gap) / 2); min-inline-size: 0; }
+  .c-rail__label { position: static; max-inline-size: 100%; padding: 0; overflow: hidden; background: none; box-shadow: none; color: inherit; font-size: var(--fs-micro); text-overflow: ellipsis; opacity: 1; }
+  /* Above the bar, not on it. */
+  body:has(.c-shell) .c-toasts { inset-block-end: calc(56px + env(safe-area-inset-bottom, 0px) + var(--gap)); }
+}

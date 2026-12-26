@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { usePrefs } from '../lib/prefs';
 import { ambient } from '../lib/ambient';
 
-function format(now: Date, clock24h: boolean, tz: string): { time: string; date: string } {
+export function format(now: Date, clock24h: boolean, tz: string): { time: string; date: string } {
   const timeOpts: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', hour12: !clock24h };
   const dateOpts: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric' };
   try {

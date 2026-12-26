@@ -1030,6 +1030,22 @@
       "body": "The changes you made on this page haven't been saved, and will be lost.",
       "action": "Leave without saving"
     },
+    "shell": {
+      "skip": "Skip to the page",
+      "appOff": "{{name}} (turned off)",
+      "moveHint": "To move this app, hold Shift and press the left or right arrow key.",
+      "moreApps": "More apps",
+      "morePages": "More pages",
+      "openWindows": "Open windows",
+      "updates": "Updates",
+      "updatesReady_one": "{{count}} update is ready",
+      "updatesReady_other": "{{count}} updates are ready",
+      "update": "Update",
+      "updateNamed": "Update {{name}}",
+      "lost": "Lost contact with the server. Trying again…",
+      "lostSince": "What you see here is from {{date}}, {{time}}.",
+      "appsUnsure": "Couldn't check your apps for updates just now. Reload this page to try again."
+    },
     "pages": {
       "topology": "Topology",
       "devices": "Devices",
