@@ -47,9 +47,11 @@ export function UpdateChannel({ onUpdateAll }: { onUpdateAll?: () => void }) {
     void utils.apps.list.invalidate();
     // The store's catalogue is now a different channel's file.
     void utils.store.catalog.invalidate();
+    // The answer itself, not a second request that can fail: moving the apps back starts
+    // from what is pending NOW.
+    utils.system.channel.setData(undefined, (old) => old && { ...old, channel: res.channel, label: label(res.channel), pending: res.pending });
+    void utils.system.channel.invalidate();
     showToast(t('settings.channelSwitched', { label: label(res.channel) }));
-    // Waited for: moving the apps back starts from the list of what is pending NOW.
-    await utils.system.channel.invalidate();
 
     // Asymmetric on purpose, and this is the behaviour Hasan asked for:
     //   → Development is OPT-IN per app. You switched to try something; you decide

@@ -51,16 +51,15 @@ function EmailForm({ stored }: { stored: EmailConfig }) {
   const [form, setForm] = useState(() => formOf(stored));
   const [tried, setTried] = useState(false);
   const set = (part: Partial<typeof form>) => setForm((f) => ({ ...f, ...part }));
-  function fill(d: EmailConfig) {
-    setWas(d);
-    setForm(formOf(d));
-    setTried(false);
-  }
 
   const save = trpc.email.save.useMutation({
-    onSuccess: (r) => {
-      // Show what was stored, as the server tidied it.
-      fill(r);
+    onMutate: () => form,
+    onSuccess: (r, _sent, pressed) => {
+      // Show what was stored, as the server tidied it. Trying the provider takes a while, so
+      // anything typed since Save was pressed stays.
+      setWas(r);
+      setForm((now) => (now === pressed ? formOf(r) : now));
+      setTried(false);
       void utils.email.get.invalidate();
       void utils.email.status.invalidate();
       // Another mail account pauses emailed sign-in codes too.
@@ -79,6 +78,11 @@ function EmailForm({ stored }: { stored: EmailConfig }) {
   const fromOk = provider === 'none' || EMAIL_OK.test(from);
   const base = formOf(was);
   const dirty = (Object.keys(base) as (keyof typeof base)[]).some((k) => form[k] !== base[k]);
+
+  function undo() {
+    setForm(base);
+    setTried(false);
+  }
 
   function onSave() {
     setTried(true);
@@ -187,7 +191,7 @@ function EmailForm({ stored }: { stored: EmailConfig }) {
           {save.isPending && t('console.settings.emailTrying')}
         </p>
       </Group>
-      <SaveBar dirty={dirty} saving={save.isPending} onSave={onSave} onUndo={() => fill(was)} />
+      <SaveBar dirty={dirty} saving={save.isPending} onSave={onSave} onUndo={undo} />
     </>
   );
 }

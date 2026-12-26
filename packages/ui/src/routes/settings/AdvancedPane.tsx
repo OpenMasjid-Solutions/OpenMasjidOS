@@ -273,7 +273,7 @@ export function AdvancedPane({ onUpdate, onRestore, onReboot, restoring }: Advan
       </Group>
 
       <SaveBar
-        dirty={retention !== undefined && retention !== String(backups.data?.retention)}
+        dirty={!!backups.data?.configured && retention !== undefined && retention !== String(backups.data?.retention)}
         saving={updateBackups.isPending}
         onSave={saveRetention}
         onUndo={() => setRetention(undefined)}

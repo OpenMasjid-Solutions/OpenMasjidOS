@@ -147,6 +147,8 @@ function Tunnel({ cf }: { cf: RouterOutputs['cloudflare']['status'] }) {
   const clear = trpc.cloudflare.clear.useMutation();
   const setRemoteAdmin = trpc.cloudflare.setRemoteAdmin.useMutation();
   const setExposed = trpc.cloudflare.setExposed.useMutation();
+  // Saving restarts the tunnel, which takes a while: nothing can be typed that it would then clear.
+  const saving = save.isPending || setPath.isPending;
 
   function undo() {
     setToken('');
@@ -254,6 +256,7 @@ function Tunnel({ cf }: { cf: RouterOutputs['cloudflare']['status'] }) {
                   setDomainEdited(true);
                 }}
                 disabled={remote}
+                readOnly={saving}
               />
             </FormRow>
             <FormRow label={t('settings.cfToken')} hint={remote ? t('settings.cfTokenRemote') : t('settings.cfTokenHint')}>
@@ -263,6 +266,7 @@ function Tunnel({ cf }: { cf: RouterOutputs['cloudflare']['status'] }) {
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
                 autoComplete="off"
+                readOnly={saving}
                 // From outside the server refuses a new token (a wrong one would cut this
                 // window off), so the field says so instead of letting someone paste one.
                 disabled={remote}
@@ -395,6 +399,7 @@ function Tunnel({ cf }: { cf: RouterOutputs['cloudflare']['status'] }) {
                                     value={paths[r.id] ?? bare(r.path)}
                                     onChange={(e) => setPaths((p) => ({ ...p, [r.id]: e.target.value }))}
                                     aria-label={t('console.settings.pathNamed', { name: r.name })}
+                                    readOnly={saving}
                                   />
                                 </span>
                               ) : (
@@ -416,7 +421,7 @@ function Tunnel({ cf }: { cf: RouterOutputs['cloudflare']['status'] }) {
 
       <TunnelRefusals port={port} />
 
-      <SaveBar dirty={dirty} saving={save.isPending || setPath.isPending} onSave={() => void saveAll()} onUndo={undo} />
+      <SaveBar dirty={dirty} saving={saving} onSave={() => void saveAll()} onUndo={undo} />
 
       <Confirm
         open={removing}

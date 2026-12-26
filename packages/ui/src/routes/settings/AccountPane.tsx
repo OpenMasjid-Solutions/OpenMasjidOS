@@ -37,11 +37,13 @@ function Account({ me }: { me: RouterOutputs['auth']['me'] }) {
   const dirty = form.name !== saved.name || form.email !== saved.email || form.phone !== saved.phone;
 
   const save = trpc.auth.updateProfile.useMutation({
-    onSuccess: (stored) => {
+    onMutate: () => form,
+    onSuccess: (stored, _sent, pressed) => {
       // Show what the server STORED, its answer, rather than what was typed: a cleared
       // email keeps the old address, and the boxes must not go on looking saved blank.
+      // Anything typed since Save was pressed stays.
       setSaved(detailsOf(stored));
-      setForm(detailsOf(stored));
+      setForm((now) => (now === pressed ? detailsOf(stored) : now));
       void utils.auth.me.invalidate();
       // A new address pauses emailed sign-in codes (core auth/twofactor.ts), and two-step
       // sign-in is just below: without this it went on showing them as on.

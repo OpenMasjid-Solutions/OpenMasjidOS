@@ -25,6 +25,8 @@ export function OverviewPane() {
   const channel = trpc.system.channel.useQuery();
   const stats = trpc.stats.get.useQuery(undefined, { refetchInterval: 60_000 });
   const backups = trpc.backups.status.useQuery();
+  // Asked every minute, so it is what notices a server that has stopped answering.
+  const away = !!stats.error;
 
   const manage = (to: string) => (
     <p className="st-card__foot">
@@ -113,13 +115,13 @@ export function OverviewPane() {
                 rows={[
                   {
                     id: 'server',
-                    status: 'ok',
-                    state: t('settings.statusOnline'),
+                    status: away ? 'unknown' : 'ok',
+                    state: away ? t('console.settings.unknown') : t('settings.statusOnline'),
                     cells: [
                       'OpenMasjidOS',
                       sys.version,
                       channel.data ? <Tag>{channel.data.label}</Tag> : '-',
-                      stats.data ? formatUptime(stats.data.uptimeSec) : '-',
+                      stats.data && !away ? formatUptime(stats.data.uptimeSec) : '-',
                       !b ? (
                         '-'
                       ) : !b.configured ? (

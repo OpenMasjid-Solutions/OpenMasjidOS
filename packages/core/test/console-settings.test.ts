@@ -115,8 +115,46 @@ test('A SAVED SECRET IS NEVER SHOWN, AND LEFT BLANK IT IS NEVER SENT', () => {
     ['EmailPanel.tsx', 'apiKey: form.apiKey || undefined'],
     ['CloudflarePanel.tsx', 'token: token.trim() || undefined'],
     ['WhatsAppPanel.tsx', 'apiKey: apiKey.trim() || undefined'],
+    ['StripePanel.tsx', 'secretKey: secretKey.trim() || undefined'],
+    ['StripePanel.tsx', 'webhookSecret: webhookSecret.trim() || undefined'],
   ] as const)
     assert.ok(src(file).includes(blank), `${file}: a blank box must leave the saved one alone (${blank})`);
+  // A pasted private key is gone once its window closes, whichever way it closed.
+  const ssl = src('SslSection.tsx');
+  assert.match(ssl, /function closeUpload\(\) \{\s*setUploadOpen\(false\);\s*setCert\(''\);\s*setKey\(''\);/);
+  assert.equal(ssl.split('setUploadOpen(false)').length, 2, 'every way out must go through closeUpload');
+});
+
+test('WHAT IS TYPED WHILE A SAVE RUNS IS KEPT', () => {
+  // Saving email signs in to the provider first, which takes long enough to go on typing.
+  for (const [file, refill] of [
+    ['EmailPanel.tsx', 'setForm((now) => (now === pressed ? formOf(r) : now))'],
+    ['AccountPane.tsx', 'setForm((now) => (now === pressed ? detailsOf(stored) : now))'],
+    ['WhatsAppPanel.tsx', 'setForm((now) => (now === pressed.form ? boxesOf(r) : now))'],
+    ['WhatsAppPanel.tsx', "setApiKey((now) => (now === pressed.apiKey ? '' : now))"],
+  ] as const)
+    assert.ok(src(file).includes(refill), `${file}: the answer must not replace what was typed since`);
+});
+
+test('the Save bar only offers what is still on the page', () => {
+  // Both sit in a part that can go while something in it is typed and not saved.
+  assert.match(src('AdvancedPane.tsx'), /dirty=\{!!backups\.data\?\.configured && retention !== undefined/);
+  assert.match(src('NotificationsPanel.tsx'), /\{\(n\.enabled \|\| dirty\) && \(/);
+});
+
+test('WHAT THESE PAGES SAY IS SO, STILL IS', () => {
+  // A failed backup is recorded as well: the line went on saying the last one succeeded.
+  const run = /backups\.runNow\.useMutation\(\{[\s\S]*?\n  \}\);/.exec(src('ScheduledBackupPanel.tsx'))![0];
+  assert.match(run, /onSettled: \(\) => void refresh\(\)/);
+  // The channel comes from the switch's own answer: a second request that failed left the
+  // old one showing, and the apps were never offered the way back.
+  const change = /async function change[\s\S]*?\n  \}/.exec(src('UpdateChannel.tsx'))![0];
+  assert.match(change, /system\.channel\.setData\([^;]*channel: res\.channel[^;]*pending: res\.pending/);
+  assert.ok(change.indexOf('channel.setData') < change.indexOf('onUpdateAll()'));
+  // Nothing is online because it once answered.
+  const overview = src('OverviewPane.tsx');
+  assert.match(overview, /const away = !!stats\.error/);
+  assert.match(overview, /status: away \? 'unknown' : 'ok'/);
 });
 
 test('which alert may go where is the server’s to say', () => {

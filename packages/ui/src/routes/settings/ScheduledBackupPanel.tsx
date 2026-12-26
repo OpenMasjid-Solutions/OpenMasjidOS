@@ -54,11 +54,10 @@ export function ScheduledBackupPanel({ retention, onRetention }: Props) {
     onError: failed,
   });
   const runNow = trpc.backups.runNow.useMutation({
-    onSuccess: () => {
-      void refresh();
-      showToast(t('settings.backupRunDone'));
-    },
+    onSuccess: () => showToast(t('settings.backupRunDone')),
     onError: failed,
+    // A failed run is recorded too, and the line below must not go on saying "succeeded".
+    onSettled: () => void refresh(),
   });
 
   const b = status.data;

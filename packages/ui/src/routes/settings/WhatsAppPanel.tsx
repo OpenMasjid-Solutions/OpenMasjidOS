@@ -85,12 +85,6 @@ function WhatsApp({ cfg }: { cfg: WhatsAppConfig }) {
   const [was, setWas] = useState(() => boxesOf(cfg));
   const [form, setForm] = useState(was);
   const [apiKey, setApiKey] = useState('');
-  function fill(d: { provider: WhatsAppConfig['provider']; baseUrl: string; sessionName: string }) {
-    setProvider(d.provider);
-    setWas(boxesOf(d));
-    setForm(boxesOf(d));
-    setApiKey('');
-  }
 
   const [linkPhone, setLinkPhone] = useState('');
   const [askEnable, setAskEnable] = useState(false);
@@ -148,10 +142,14 @@ function WhatsApp({ cfg }: { cfg: WhatsAppConfig }) {
   }
 
   const save = trpc.whatsapp.save.useMutation({
-    onSuccess: (r) => {
+    onMutate: () => ({ form, apiKey }),
+    onSuccess: (r, _sent, pressed) => {
       // What is stored now, the switch included, so it is on only once turning it on
-      // has actually been accepted.
-      fill(r);
+      // has actually been accepted. Anything typed since Save was pressed stays.
+      setProvider(r.provider);
+      setWas(boxesOf(r));
+      setForm((now) => (now === pressed.form ? boxesOf(r) : now));
+      setApiKey((now) => (now === pressed.apiKey ? '' : now));
       refresh();
       // Turning the feature on or off changes whether the gateway app is listed at all,
       // so the store's cached catalog is now stale.
@@ -178,7 +176,11 @@ function WhatsApp({ cfg }: { cfg: WhatsAppConfig }) {
         // The boxes are filled ONCE and then owned here, so after a delete they still hold
         // the old address and connection name, and one press of Save would write them
         // straight back. Emptying them is what makes the delete actually stick.
-        fill({ provider: 'none', baseUrl: '', sessionName: '' });
+        const empty = { baseUrl: '', sessionName: '' };
+        setProvider('none');
+        setWas(empty);
+        setForm(empty);
+        setApiKey('');
         setLinkPhone('');
         setPairing(null);
         setGatewayCrash(null);

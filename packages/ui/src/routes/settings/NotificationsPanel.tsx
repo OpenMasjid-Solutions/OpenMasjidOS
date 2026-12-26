@@ -79,7 +79,8 @@ function Webhook({ n, onDirty }: { n: Notifications; onDirty: (dirty: boolean) =
       <Row label={t('settings.notificationsEnable')}>
         <Toggle checked={n.enabled} onChange={(enabled) => patch({ enabled })} label={t('settings.notificationsEnable')} />
       </Row>
-      {n.enabled && (
+      {/* Something typed and not saved stays in sight: the bar below still offers to save it. */}
+      {(n.enabled || dirty) && (
         <>
           <Row label={t('settings.notificationsService')}>
             <Segmented

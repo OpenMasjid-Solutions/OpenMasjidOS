@@ -22,15 +22,19 @@ export function SslSection() {
   const [askRegenerate, setAskRegenerate] = useState(false);
   const [cert, setCert] = useState('');
   const [key, setKey] = useState('');
+  // A private key is not kept in the page once its box has closed.
+  function closeUpload() {
+    setUploadOpen(false);
+    setCert('');
+    setKey('');
+  }
 
   const refresh = () => void utils.system.tlsInfo.invalidate();
   const regenerate = trpc.system.regenerateCert.useMutation();
   const setCustom = trpc.system.setCustomCert.useMutation({
     onSuccess: () => {
       refresh();
-      setUploadOpen(false);
-      setCert('');
-      setKey('');
+      closeUpload();
       showToast(t('settings.sslSaved'));
     },
   });
@@ -111,13 +115,13 @@ export function SslSection() {
 
       <Dialog
         open={uploadOpen}
-        onClose={() => setUploadOpen(false)}
+        onClose={closeUpload}
         title={t('settings.sslUploadTitle')}
         // A click beside it must not throw away what was pasted.
         locked={setCustom.isPending || !!cert || !!key}
         actions={
           <>
-            <Button kind="quiet" disabled={setCustom.isPending} onClick={() => setUploadOpen(false)}>
+            <Button kind="quiet" disabled={setCustom.isPending} onClick={closeUpload}>
               {t('common.cancel')}
             </Button>
             <Button
