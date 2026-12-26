@@ -469,6 +469,10 @@ export const DASHBOARD_SEGMENTS = [
   'apps',
   'files',
   'settings',
+  'topology',
+  'devices',
+  'activity',
+  'alerts',
   'design-system',
 ] as const;
 

@@ -25,6 +25,10 @@ export const RESERVED_PATH_SEGMENTS: ReadonlySet<string> = new Set([
   'apps',
   'files',
   'settings',
+  'topology',
+  'devices',
+  'activity',
+  'alerts',
   'design-system',
 ]);
 
