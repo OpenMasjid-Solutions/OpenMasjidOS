@@ -133,8 +133,8 @@ test('the update dialog and window cannot be dismissed while running', () => {
     /locked=\{phase === 'running' \|\| phase === 'restarting'\}/,
   );
 
-  // App updates open in a window instead, and both launchers must lock it.
-  for (const rel of ['ui/src/components/AppCard.tsx', 'ui/src/routes/Dashboard.tsx']) {
+  // App updates open in a window instead, and every launcher must lock it.
+  for (const rel of ['ui/src/components/AppCard.tsx', 'ui/src/routes/Dashboard.tsx', 'ui/src/console/shell/UpdatesPanel.tsx']) {
     assert.match(codeOf(rel), /locked: true/, `${rel} must open the update window locked`);
     assert.match(codeOf(rel), /setLocked\(winId, false\)/, `${rel} must release it when done`);
   }

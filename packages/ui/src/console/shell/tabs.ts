@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 OpenMasjid-Solutions
+/** What the app tabs do, without React, so packages/core/test/console-shell.test.ts can cover it. */
+
+/** One tab, and the "More apps" button: 44px wide, as `.c-apptab` is. */
+export const TAB_W = 44;
+
+/** Clear space kept on each side of the wordmark. */
+const AIR = 16;
+
+/** The ids behind the tabs: the pins, or the first five running apps while nothing is pinned. */
+export function tabOrder(apps: { id: string; running: boolean }[], pinned: string[]): string[] {
+  if (pinned.some((id) => apps.some((a) => a.id === id))) return pinned;
+  return apps.filter((a) => a.running).slice(0, 5).map((a) => a.id);
+}
+
+/** `order` with `src` put beside `target`. The same array when that changes nothing. */
+export function moveTab(order: string[], src: string, target: string, after: boolean): string[] {
+  const next = order.filter((id) => id !== src);
+  const at = next.indexOf(target);
+  if (at === -1 || next.length === order.length) return order;
+  next.splice(after ? at + 1 : at, 0, src);
+  return next.every((id, i) => id === order[i]) ? order : next;
+}
+
+/** Widths in px. `lead` is what sits before the tabs, `room` what they may fill. */
+export interface TabSpace {
+  bar: number;
+  lead: number;
+  room: number;
+  wordmark: number;
+}
+
+/**
+ * How many tabs show, and whether the wordmark does. The tabs come first: the wordmark, which
+ * is centred on the bar whatever is beside it, goes as soon as anything would touch it.
+ */
+export function fitTabs(count: number, { bar, lead, room, wordmark }: TabSpace): { shown: number; wordmark: boolean } {
+  const slots = Math.floor(room / TAB_W);
+  const all = count <= slots;
+  // When they don't all fit, one place goes to the "More apps" button.
+  const shown = all ? count : Math.max(0, slots - 1);
+  const end = lead + (all ? count : shown + 1) * TAB_W;
+  const half = wordmark / 2 + AIR;
+  return { shown, wordmark: end <= bar / 2 - half && lead + room >= bar / 2 + half };
+}

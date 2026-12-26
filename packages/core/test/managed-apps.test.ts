@@ -48,9 +48,9 @@ test('a managed app with no gate wired up stays hidden', () => {
   assert.match(fn.slice(0, fn.indexOf('\n}')), /return false/, 'the default branch must hide, not show');
 });
 
-test('the dashboard and the dock both drop managed apps', () => {
+test('the dashboard and the app tabs both drop managed apps', () => {
   // Two independent surfaces list installed apps; hiding it from one is not hiding it.
-  for (const rel of ['ui/src/routes/Dashboard.tsx', 'ui/src/components/Dock.tsx']) {
+  for (const rel of ['ui/src/routes/Dashboard.tsx', 'ui/src/console/shell/AppTabs.tsx']) {
     assert.match(codeOf(rel), /filter\(\(a\) => !a\.managed\)/, `${rel} must not show managed apps`);
   }
 });
