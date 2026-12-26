@@ -38,6 +38,14 @@ export function moveTab(order: string[], src: string, target: string, after: boo
   return next.every((id, i) => id === order[i]) ? order : next;
 }
 
+/**
+ * Whether the tabs' own poll shows the server has stopped answering. An error the server sent
+ * is still an answer. A browser that knows it is offline holds the poll back: it never fails.
+ */
+export function lostContact(poll: { fetchStatus: string; error: { data?: { code?: unknown } | null } | null }): boolean {
+  return poll.fetchStatus === 'paused' || (poll.error !== null && !poll.error.data?.code);
+}
+
 /** Widths in px. `lead` is what sits before the tabs, `room` what they may fill. */
 export interface TabSpace {
   bar: number;

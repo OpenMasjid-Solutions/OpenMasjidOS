@@ -6,11 +6,16 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence } from 'motion/react';
 import { AppearanceSync } from '../../components/AppearanceSync';
+import { format } from '../../components/Clock';
 import { Splash } from '../../components/Splash';
 import { WindowManager } from '../../components/WindowManager';
 import { WindowsProvider } from '../../components/Windows';
+import { cn } from '../../lib/cn';
 import { usePrefs } from '../../lib/prefs';
+import { trpc } from '../../lib/trpc';
+import { Notice } from '../Notice';
 import { Rail } from './Rail';
+import { lostContact } from './tabs';
 import { TopBar } from './TopBar';
 import { UpdatesPanel, useUpdates } from './UpdatesPanel';
 import './shell.css';
@@ -41,6 +46,10 @@ export function ConsoleShell({ children, onSignedOut }: { children: ReactNode; o
     const id = setTimeout(() => setShowSplash(false), 250);
     return () => clearTimeout(id);
   }, [showSplash]);
+
+  // The app tabs' poll. It goes on trying, so this clears by itself.
+  const poll = trpc.apps.list.useQuery(undefined, { refetchInterval: 8000 });
+  const lost = lostContact(poll);
 
   const main = useRef<HTMLElement>(null);
   const updatesButton = useRef<HTMLButtonElement>(null);
@@ -76,7 +85,7 @@ export function ConsoleShell({ children, onSignedOut }: { children: ReactNode; o
           </div>
         )}
       </AnimatePresence>
-      <div className="c-shell">
+      <div className={cn('c-shell', lost && 'c-shell--lost')}>
         <button type="button" className="c-skip console" onClick={() => main.current?.focus()}>
           {t('console.shell.skip')}
         </button>
@@ -88,6 +97,15 @@ export function ConsoleShell({ children, onSignedOut }: { children: ReactNode; o
           updatesButton={updatesButton}
         />
         <Rail />
+        {lost && (
+          <div className="c-lost console">
+            <Notice tone="bad">
+              {t('console.shell.lost')}{' '}
+              {poll.dataUpdatedAt > 0 &&
+                t('console.shell.lostSince', format(new Date(poll.dataUpdatedAt), prefs.clock24h, prefs.timezone))}
+            </Notice>
+          </div>
+        )}
         <main ref={main} className="c-main" tabIndex={-1}>
           {children}
         </main>

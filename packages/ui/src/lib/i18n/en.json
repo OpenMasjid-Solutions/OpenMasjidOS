@@ -1042,6 +1042,8 @@
       "updatesReady_other": "{{count}} updates are ready",
       "update": "Update",
       "updateNamed": "Update {{name}}",
+      "lost": "Lost contact with the server. Trying again…",
+      "lostSince": "What you see here is from {{date}}, {{time}}.",
       "appsUnsure": "Couldn't check your apps for updates just now. Reload this page to try again."
     },
     "pages": {

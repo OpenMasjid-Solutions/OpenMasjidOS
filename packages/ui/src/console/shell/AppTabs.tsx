@@ -58,7 +58,8 @@ export function AppTabs() {
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  const fit = fitTabs(tabs.length, space);
+  // Until the list is here, grey shapes hold the places it will most likely fill.
+  const fit = fitTabs(list.isPending ? pinnedApps.length || 5 : tabs.length, space);
   const shown = tabs.slice(0, fit.shown);
   const rest = tabs.slice(fit.shown);
 
@@ -108,6 +109,12 @@ export function AppTabs() {
           if (id) prefsStore.pin(id);
         }}
       >
+        {list.isPending &&
+          Array.from({ length: fit.shown }, (_, i) => (
+            <span key={i} className="c-apptab c-apptab--wait" aria-hidden>
+              <span className="c-skel__bar" />
+            </span>
+          ))}
         {shown.map((app, i) => (
           <Tip key={app.id} text={label(app)}>
             <button

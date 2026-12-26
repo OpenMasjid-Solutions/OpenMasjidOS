@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 
 const req = createRequire(__filename);
 const UI = path.join(__dirname, '..', '..', 'ui', 'src');
-const { TAB_W, fitTabs, keepShown, laterHalf, moveTab, tabOrder } = req(path.join(UI, 'console', 'shell', 'tabs.ts')) as typeof import('../../ui/src/console/shell/tabs');
+const { TAB_W, fitTabs, keepShown, laterHalf, lostContact, moveTab, tabOrder } = req(path.join(UI, 'console', 'shell', 'tabs.ts')) as typeof import('../../ui/src/console/shell/tabs');
 const read = (...p: string[]) => fs.readFileSync(path.join(UI, ...p), 'utf8');
 
 const app = (id: string, running = true) => ({ id, running });
@@ -45,6 +45,18 @@ test('THE FIRST PIN CLEARS NO TAB AWAY, whether it was showing already or not', 
   const same = ['gone'];
   assert.equal(keepShown({ pinned: same, order: ['a', 'b', 'c'] }, same), same, 'an app came back: nobody pinned anything');
   assert.match(read('console', 'shell', 'AppTabs.tsx'), /const pins = keepShown\(last\.current, pinnedApps\);/);
+});
+
+test('LOST CONTACT IS NO ANSWER AT ALL, not an error the server sent', () => {
+  const poll = (fetchStatus: string, error: Parameters<typeof lostContact>[0]['error'] = null) => lostContact({ fetchStatus, error });
+  assert.equal(poll('idle'), false);
+  assert.equal(poll('fetching'), false, 'slow is not lost');
+  assert.equal(poll('idle', { data: { code: 'INTERNAL_SERVER_ERROR' } }), false, 'the server answered');
+  assert.equal(poll('idle', {}), true, 'no connection, or the page a proxy sends in its place');
+  assert.equal(poll('fetching', { data: null }), true, 'still lost while it tries again');
+  assert.equal(poll('paused'), true, 'the browser is offline: the poll waits, and never fails');
+  const shell = read('console', 'shell', 'ConsoleShell.tsx');
+  assert.match(shell, /apps\.list\.useQuery\(undefined, \{ refetchInterval: \d+ \}\);\n\s+const lost = lostContact\(poll\);/, 'it has to go on trying');
 });
 
 test('an app that is let go past the last tab trades places with the next one behind "More apps"', () => {
@@ -86,7 +98,7 @@ test('signing out forgets the dashboard key before anything else is told', () =>
 
 test('the windows belong to the sign-in, and nothing in the shell is drawn over them', () => {
   const src = read('console', 'shell', 'ConsoleShell.tsx');
-  const [open, grid, windows, close] = ['<WindowsProvider>', '<div className="c-shell">', '<WindowManager />', '</WindowsProvider>'].map((s) => src.indexOf(s));
+  const [open, grid, windows, close] = ['<WindowsProvider>', "<div className={cn('c-shell',", '<WindowManager />', '</WindowsProvider>'].map((s) => src.indexOf(s));
   assert.ok(open > 0 && open < grid && grid < windows && windows < close);
   // `isolation` keeps the shell's own stacking to itself, so a window at 110 is above all of it.
   assert.match(read('console', 'shell', 'shell.css'), /\.c-shell \{[^}]*isolation: isolate/);
