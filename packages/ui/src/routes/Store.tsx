@@ -170,7 +170,15 @@ export function Store() {
   function nothing(): ReactNode {
     if (apps.length === 0) {
       return (
-        <EmptyState icon={StoreIcon} title={t('store.empty')}>
+        <EmptyState
+          icon={StoreIcon}
+          title={t('store.empty')}
+          action={
+            <Button busy={refresh.isPending} onClick={() => refresh.mutate()}>
+              {t('store.refresh')}
+            </Button>
+          }
+        >
           {t('store.emptyHint')}
         </EmptyState>
       );
@@ -188,8 +196,20 @@ export function Store() {
     }
     if (shown === 'updates') {
       return (
-        <EmptyState icon={updates.isError ? CloudOff : Check} title={updates.isError ? t('console.store.unsureTitle') : t('console.store.noUpdates')}>
-          {updates.isError ? t('console.shell.appsUnsure') : t('console.store.noUpdatesBody')}
+        <EmptyState
+          icon={updates.isError ? CloudOff : Check}
+          title={updates.isError ? t('console.store.unsureTitle') : t('console.store.noUpdates')}
+          action={
+            updates.isError ? (
+              <Button busy={updates.isFetching} onClick={() => void updates.refetch()}>
+                {t('common.tryAgain')}
+              </Button>
+            ) : (
+              <Button onClick={() => setShown('all')}>{t('console.store.showAll')}</Button>
+            )
+          }
+        >
+          {updates.isError ? t('console.store.loadBody') : t('console.store.noUpdatesBody')}
         </EmptyState>
       );
     }

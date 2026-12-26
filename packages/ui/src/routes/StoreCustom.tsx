@@ -390,7 +390,11 @@ function CommunityTab({ onInstall }: { onInstall: (app: CommunityApp) => void })
           {t('console.store.communityUnread')}
         </EmptyState>
       ) : all.length === 0 ? (
-        <EmptyState icon={StoreIcon} title={t('console.store.noCommunity')}>
+        <EmptyState
+          icon={StoreIcon}
+          title={t('console.store.noCommunity')}
+          action={repos.data?.length ? <Button onClick={() => void apps.refetch()}>{t('common.tryAgain')}</Button> : undefined}
+        >
           {repos.data?.length ? t('community.noApps') : t('community.noRepos')}
         </EmptyState>
       ) : visibleApps.length === 0 ? (
@@ -516,9 +520,9 @@ function ComposeTab() {
         </FormRow>
       </Card>
 
-      {check.data && dangers.length === 0 && refusals.length === 0 && (
+      {check.data && (
         <p role="status" className="store-found">
-          <ShieldCheck className="c-icon" aria-hidden />
+          {dangers.length === 0 && refusals.length === 0 && <ShieldCheck className="c-icon" aria-hidden />}
           <span>
             {t('console.store.services', { count: check.data.services.length })} <bdi>{check.data.services.join(', ')}</bdi>
           </span>

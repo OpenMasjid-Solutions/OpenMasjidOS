@@ -346,7 +346,15 @@ export function Files() {
           loading={list.isLoading}
           view={path}
           empty={
-            <EmptyState icon={FolderOpen} title={t('files.empty')}>
+            <EmptyState
+              icon={FolderOpen}
+              title={t('files.empty')}
+              action={
+                <Button icon={Upload} busy={busy} onClick={() => fileInput.current?.click()}>
+                  {t('files.upload')}
+                </Button>
+              }
+            >
               {t('console.files.emptyBody')}
             </EmptyState>
           }
