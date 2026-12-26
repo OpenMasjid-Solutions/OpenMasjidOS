@@ -23,6 +23,7 @@ import { emailRouter } from './routers/email';
 import { whatsappRouter } from './routers/whatsapp';
 import { alertsRouter } from './routers/alerts';
 import { commandsRouter } from './routers/commands';
+import { topologyRouter } from './routers/topology';
 
 export const appRouter = router({
   auth: authRouter,
@@ -42,6 +43,7 @@ export const appRouter = router({
   whatsapp: whatsappRouter,
   alerts: alertsRouter,
   commands: commandsRouter,
+  topology: topologyRouter,
 });
 
 export type AppRouter = typeof appRouter;

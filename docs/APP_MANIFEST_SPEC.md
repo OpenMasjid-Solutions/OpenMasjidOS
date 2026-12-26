@@ -51,7 +51,7 @@ fields are ignored. Each entry is a `CatalogApp` (`packages/core/src/apps/types.
 | `sso` | – | `true` to opt into single sign-on (below). The platform then issues the app a per-app secret at install and will honour its `/api/auth/session` calls. Omit/false = no SSO. |
 | `notifications` | – | `true` to opt into Fabric notifications (below) — the app may POST `/api/fabric/notify` to relay messages to the masjid's configured webhook. Issues the same per-app secret. Omit/false = no notifications. |
 | `https` | – | **Set ONLY by apps that use Stripe.** Stripe's in-person M2 reader (Stripe Terminal SDK) and in-page card fields (Elements) require a browser secure context (HTTPS). When `true`, the platform serves the app over HTTPS on a dedicated host port (from a pre-mapped range; TLS terminated with the dashboard's cert) and the app's "Open" URL becomes `https://`. The app stays a plain HTTP container — it handles no TLS. **Non-Stripe apps must omit this** and stay on plain HTTP; HTTPS is **not** enforced for them or for 3rd-party/custom apps. |
-| `fabric` | – | Opt into the **app-to-app broker** (below): `{ provides: [{ capability }], consumes: ["<app-id>/<capability>"] }`. Any `fabric` block issues the app the per-app secret (like `sso`). Grants are static from the manifest. Catalog apps only. |
+| `fabric` | – | Opt into the **app-to-app broker** (below): `{ provides: [{ capability }], consumes: ["<app-id>/<capability>"] }`. Any `fabric` block issues the app the per-app secret (like `sso`). Grants are static from the manifest. Catalog apps only. One capability is different: `topology` puts your devices on the dashboard's map, and only the platform may call it (*Topology*, below). |
 | `tunnel` | – | `true` = the app **requests** to be reachable from the internet through the OS's Cloudflare tunnel (below). It's only a request — the admin confirms exposure in Settings → Remote access. Not shared ⇒ the app is not public: it stays on the LAN, and from outside only the admin can open it (so it must still be base-path aware — see *Tunnel uplink*). |
 | `email` | – | `true` to opt into Fabric email (below) — the app may `POST /api/fabric/email` to send mail (receipts, parent notices) via the admin's SMTP/Resend provider. Issues the per-app secret; the app never sees the credentials or the From address. |
 | `alerts` | – | A list of alert types this app can raise, `{ id, label, description? }[]` (below). Each gets a granular on/off in Settings → Alerts (all on by default). The app fires one with `POST /api/fabric/alert`. Declaring alerts issues the per-app secret. |
@@ -356,6 +356,81 @@ as `rate_limited`.
 **Fail-soft doctrine (required of consumers).** Treat every `fabric_error` as "feature unavailable,
 app still fine" — never a hard crash. E.g. hide a School-payments tab on `target_not_installed`; queue
 and retry on `target_unreachable`. (Same spirit as the notify fail-soft above.)
+
+## Topology (`provides: topology` — your devices on the dashboard's map)
+
+An app that runs devices (screens, cameras, kiosks, card readers…) can show them on the dashboard.
+Declare the capability, and add it to a `fabric:` block you already have rather than replacing it:
+
+```yaml
+fabric:
+  provides:
+    - capability: topology
+```
+
+Any app that declares it is asked. The platform calls you about every 10 seconds while somebody has
+the page open, and not at all otherwise:
+
+```
+POST /fabric/topology/snapshot     ← on your app's own web port
+  X-OpenMasjid-App-Secret: <your OWN OPENMASJID_APP_SECRET>
+  X-OpenMasjid-Caller-App: omos:platform
+  {}
+```
+
+- **Verify BOTH headers**, as for commands (below): compare the secret in constant time, and accept
+  only the caller `omos:platform`, exactly. Answer anything else with 401, and refuse tunnel traffic.
+- **It is not a broker capability.** The platform refuses `<your-app>/topology` to every other app,
+  whatever its `consumes` says: this reply names every camera and room in the building.
+- Answer with HTTP 200 and the JSON below within **3 seconds**, in at most **256 KB**. Anything else
+  shows your app as out of reach; a **404**, or a `v` other than 1, shows it as needing an update.
+
+```ts
+{
+  v: 1,
+  devices: [{
+    id: string,             // unique inside your app, up to 128 characters
+    kind: 'timetable' | 'camera' | 'encoder' | 'screen' | 'kiosk' | 'reader',
+    name: string,
+    room?: string,
+    state: 'ok' | 'attention' | 'offline' | 'idle' | 'unknown',
+    reason?: 'off' | 'disabled' | 'not-mapped' | 'no-picture' | 'not-seen'
+           | 'battery-low' | 'not-connected' | 'cannot-tell',
+    parentId?: string,      // a card reader's kiosk
+    quality?: '720p' | '1080p',
+    mode?: 'direct' | 'normalize',
+    link?: string,          // MASKED, see below
+    battery?: number | null,// card readers only, 0 to 100; null = not reported
+    lastSeen?: string,      // ISO 8601, e.g. 2026-12-25T16:20:00.000Z
+    version?: string, serial?: string,
+    rotation?: '0' | '90' | '180' | '270',
+  }],
+  links: [{                 // required; [] if you have none
+    from: string, to: string,          // timetable, camera or encoder id → screen id
+    type: 'shows' | 'scheduled',       // on it now | will be
+    why?: 'default' | 'schedule' | 'override',
+    ruleName?: string,
+    until?: number | null,             // epoch ms; null = until somebody changes it back
+    days?: number[],                   // 0 = Sunday
+    start?: string, end?: string,      // "12:45", 24-hour, the masjid's own time
+  }],
+}
+```
+
+- **Send codes, never sentences.** The dashboard has the words.
+- **Mask a camera's address yourself, all of it but the scheme, host and port**:
+  `rtsps://••••••@10.0.20.11:7441/••••••`. That means the whole path and the whole query, not only what
+  looks like a password: on some cameras the path is the only password there is. The bullet is U+2022.
+  The platform does not repair a link. If anything else in it is showing, the link is dropped.
+- **Say "unknown" when you cannot tell.** If your own video server is down, every screen is `unknown`
+  with `cannot-tell`, not `offline`. A camera nobody is watching is not broken.
+- **What the platform does with the rest:** a field that is not above is dropped. A detail that is
+  wrong is dropped, and its device kept. A device with no usable `id`, `kind` or `name` is dropped,
+  and so is a second one with the same `id`, and a link whose ends are not a source and a screen in
+  the same reply. A `parentId` that is not one of your kiosks is dropped. At most 500 devices and
+  2,000 links are read, and long text is cut. If something was left out, the platform's log names
+  your app and `partly_invalid`, and nothing you sent.
+- Send nothing about people: no donor, no amount, no PIN, no token.
 
 ## Tunnel uplink (`tunnel: true` — being reachable from the internet)
 
