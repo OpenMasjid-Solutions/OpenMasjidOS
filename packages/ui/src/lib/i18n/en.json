@@ -1071,6 +1071,7 @@
       "settings": "Settings",
       "from": "Where it's from",
       "address": "Address",
+      "path": "Path",
       "updateReady": "Update ready",
       "updateKeeps": "The app will restart. Its data is kept.",
       "updateGoesOn": "You can close this and carry on. The update finishes by itself.",

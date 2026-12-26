@@ -465,12 +465,12 @@ function AppSettings({ app, actions }: { app: InstalledApp; actions: AppActions 
     <div className="apps-panel">
       {/* Only an app with a web page has anything to share, and one that is off doesn't say
           whether it has: changing this would also turn it on. */}
-      <Card panel title={t('settings.cfEnable')}>
+      <Card panel title={t('settings.nav.remote')}>
         <div className="c-kv">
           <span>{t('console.apps.shared')}</span>
           <Toggle label={t('console.apps.shared')} checked={app.exposed} disabled={!route} onChange={share} />
         </div>
-        <KeyValue label={t('settings.cfColPath')} value={app.exposed ? `/${app.path}` : t('console.apps.notSharedPath')} />
+        <KeyValue label={t('console.apps.path')} value={app.exposed ? `/${app.path}` : t('console.apps.notSharedPath')} />
         {routes && (
           <p>
             {!route
