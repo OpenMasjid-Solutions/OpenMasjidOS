@@ -63,13 +63,23 @@ test('ticking and unticking leaves the rest of the address alone', () => {
   assert.equal(params.toString(), 'panel=k2&type=kiosk');
 });
 
-const sorted = (values: (string | number | null | undefined)[], descending = false) =>
-  list.sortRows(values, (v) => v, descending, 'en');
+const sorted = (values: (string | number | null | undefined)[], descending = false, language = 'en') =>
+  list.sortRows(values, (v) => v, descending, language);
 
 test('words sort by language, with numbers inside them by size', () => {
   assert.deepEqual(sorted(['Room 10', 'room 2', 'Room 1']), ['Room 1', 'room 2', 'Room 10']);
   assert.deepEqual(sorted(['Zawiya', 'École', 'Hall']), ['École', 'Hall', 'Zawiya']);
   assert.deepEqual(sorted([10, 9, 100]), [9, 10, 100]);
+});
+
+test("the reader's language decides, not English", () => {
+  assert.deepEqual(sorted(['z', 'ä'], false, 'de'), ['ä', 'z']);
+  assert.deepEqual(sorted(['ä', 'z'], false, 'sv'), ['z', 'ä']);
+});
+
+test('in a mixed column numbers come before words', () => {
+  assert.deepEqual(sorted(['b', 2, 'a', 1]), [1, 2, 'a', 'b']);
+  assert.deepEqual(sorted(['b', 2, 'a', 1], true), ['b', 'a', 2, 1]);
 });
 
 test('NOTHING TO SORT BY GOES LAST, whichever way round', () => {

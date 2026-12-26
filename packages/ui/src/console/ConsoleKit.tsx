@@ -172,9 +172,9 @@ function Lists() {
     },
     { id: 'room', header: t('console.kit.room'), sort: (d) => d.room, cell: (d) => d.room ?? '-' },
     { id: 'link', header: t('console.kit.connectedTo'), sort: (d) => d.link, cell: (d) => d.link ?? '-' },
-    { id: 'details', header: t('console.kit.details'), sort: (d) => d.details, cell: (d) => d.details ?? '-' },
-    { id: 'app', header: t('console.kit.fromApp'), sort: (d) => d.app, cell: (d) => <Link className="c-link" to="/design-system">{d.app}</Link> },
-    { id: 'seen', header: t('console.kit.lastSeen'), cell: (d) => d.seen ?? '-' },
+    { id: 'details', header: t('console.kit.details'), spare: true, sort: (d) => d.details, cell: (d) => d.details ?? '-' },
+    { id: 'app', header: t('console.kit.fromApp'), spare: true, sort: (d) => d.app, cell: (d) => <Link className="c-link" to="/design-system">{d.app}</Link> },
+    { id: 'seen', header: t('console.kit.lastSeen'), spare: true, cell: (d) => d.seen ?? '-' },
   ];
 
   const boxes = <V extends string>(section: keyof typeof LIST_FILTERS, values: V[], words: (v: V) => string, of: (d: Device) => string) =>
@@ -291,6 +291,7 @@ function Lists() {
             onOpen={(d) => list.openPanel(d.id)}
             dimmed={(d) => d.status === 'offline'}
             loading={loading}
+            view={JSON.stringify([list.ticked, search])}
             empty={
               all.length ? (
                 <EmptyState icon={SearchX} title={t('console.lists.noMatch')} action={<Button onClick={clear}>{t('console.lists.clearFilters')}</Button>}>

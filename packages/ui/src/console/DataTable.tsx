@@ -21,8 +21,10 @@ export interface Column<T> {
   /** What to sort by. Without it the header is not a button. Nothing to sort by goes last. */
   sort?: (row: T) => SortValue;
   align?: 'start' | 'center' | 'end';
-  /** Keep on phones, where there is room for two or three. */
+  /** Keep on phones, where there is room for two or three. Anywhere wider, up to 200px of it is never cut. */
   phone?: boolean;
+  /** Leave out while the list is under 900px wide, such as beside the filters on a small laptop. The panel has it. */
+  spare?: boolean;
 }
 
 interface DataTableProps<T> {
@@ -38,6 +40,8 @@ interface DataTableProps<T> {
   loading?: boolean;
   /** Shown when there are no rows: an <EmptyState>. */
   empty: ReactNode;
+  /** What these rows are of: the ticks and the search, or a folder. A new one starts at the first page; fresh rows don't. */
+  view?: string;
   /** Past this many rows it is shown a page at a time. */
   pageSize?: number;
 }
@@ -59,31 +63,32 @@ export function DataTable<T>({
   dimmed,
   loading,
   empty,
+  view,
   pageSize = 100,
 }: DataTableProps<T>) {
   const { t, i18n } = useTranslation();
   const table = useRef<HTMLTableElement>(null);
   const [sort, setSort] = useState({ id: '', descending: false });
-  const [asked, setAsked] = useState(0);
+  const [asked, setAsked] = useState({ page: 0, view });
 
   const by = columns.find((c) => c.id === sort.id)?.sort;
   const sorted = by ? sortRows(rows, by, sort.descending, i18n.language) : rows;
-  const { page, last, from, to } = pageOf(asked, rows.length, pageSize);
+  const { page, last, from, to } = pageOf(asked.view === view ? asked.page : 0, rows.length, pageSize);
 
   function sortBy(id: string) {
     setSort({ id, descending: sort.id === id && !sort.descending });
-    setAsked(0);
+    setAsked({ page: 0, view });
   }
   function turnTo(next: number) {
     if (next < 0 || next > last) return;
-    setAsked(next);
+    setAsked({ page: next, view });
     table.current?.scrollIntoView();
   }
 
-  // What the row is called: where there isn't room for every column, it gives way last.
+  // What the row is called. It gives way to the other columns, down to the width console.css keeps for it.
   const name = columns.find((c) => !c.headerHidden);
   const columnClass = (c: Column<T>) =>
-    cn(c.align && `c-table__${c.align}`, !c.phone && 'c-table__wide', c === name && 'c-table__name');
+    cn(c.align && `c-table__${c.align}`, !c.phone && 'c-table__wide', c.spare && 'c-table__spare', c === name && 'c-table__name');
 
   return (
     <div className={cn('c-list', dense && 'c-list--dense')}>

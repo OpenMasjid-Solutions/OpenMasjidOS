@@ -68,6 +68,8 @@ export function FilterPanel({ id, lead, search, children, links }: FilterPanelPr
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
       if (!searchBox.current || textBox(e)) return;
       if (document.querySelector('[role=dialog], [role=alertdialog], [role=menu]')) return;
+      // Hidden with the rest of the page: on a phone the detail panel covers it all.
+      if (getComputedStyle(handle.current!).visibility === 'hidden') return;
       e.preventDefault();
       // Drawn first: a closed column can't take the focus.
       if (!open) flushSync(() => show(true));

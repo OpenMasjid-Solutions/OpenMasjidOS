@@ -39,13 +39,16 @@ export function DetailPanel({ id, title, tabs, onClose }: DetailPanelProps) {
   useEscape(open, onClose);
 
   useEffect(() => {
+    const focused = document.activeElement;
     if (open) {
+      // Nobody opens it from a box. A row that comes back after a missed refresh brings its
+      // panel with it, and must not take the keys from someone typing or ticking.
+      if (focused?.closest('.c-filters, input, textarea, select')) return;
       // It is still outside the page, which must not scroll sideways to meet it.
       heading.current?.focus({ preventScroll: true });
       return;
     }
     // Only if the focus was in here. Someone typing in the search keeps their place.
-    const focused = document.activeElement;
     if (focused !== document.body && !root.current?.contains(focused)) return;
     const page = root.current?.closest('.c-page');
     const opener =

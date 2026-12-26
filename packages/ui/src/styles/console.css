@@ -312,6 +312,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   flex: 1;
   min-inline-size: 0;
   overflow: auto;
+  scroll-padding-block-start: 32px; /* a row that takes the focus stops below the sticky header */
   padding: 0 calc(var(--gap) * 2) calc(var(--gap) * 3);
 }
 /* Not padding: a sticky header would stop below it, with the rows showing through above. */
@@ -361,7 +362,8 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-filters__links { display: grid; justify-items: start; gap: var(--gap); padding: var(--gap) calc(var(--gap) * 2.5) calc(var(--gap) * 1.75); border-block-start: 1px solid var(--line); }
 
 /* Table. A cell gives way before the page scrolls sideways: its words end in "…". */
-.c-table { inline-size: 100%; border-collapse: collapse; white-space: nowrap; }
+.c-list { container-type: inline-size; }
+.c-table { inline-size: 100%; border-collapse: collapse; white-space: nowrap; scroll-margin-block-start: -32px; /* the header is its own */ }
 .c-table th {
   position: sticky;
   inset-block-start: 0;
@@ -395,7 +397,15 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-table tbody tr[aria-current] { background: var(--row-selected); }
 .c-table__dim { color: var(--text-4); }
 .console .c-table tbody :focus-visible { outline-offset: -2px; }
-.c-table tbody :is(tr, a, button, input) { scroll-margin-block-start: 32px; } /* not under the header */
+@media (min-width: 900px) {
+  /* What a phone keeps matters most, so its words stay whole and the other columns give way. */
+  .c-table td:not(.c-table__wide, .c-table__name) .c-table__fit { inline-size: max-content; min-inline-size: 100%; max-inline-size: 200px; }
+  /* In a crowded table one long name must not cut every other column. It still gets any room left over. */
+  .c-table:has(.c-table__spare) .c-table__name { max-inline-size: 200px; }
+}
+@container (max-width: 899.98px) {
+  .c-table__spare { display: none; }
+}
 .c-pager { display: flex; align-items: center; gap: var(--gap); padding-block: calc(var(--gap) * 1.25); font-size: var(--fs-small); }
 .c-pager .c-iconbtn[aria-disabled='true'] { background: none; color: var(--text-disabled); cursor: default; }
 
@@ -413,6 +423,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-panel__tabs .c-icon { inline-size: 20px; block-size: 20px; }
 .c-panel__body { display: grid; flex: 1; align-content: start; gap: var(--gap); min-block-size: 0; overflow-y: auto; padding: 0 var(--pad) calc(var(--gap) * 2); }
 .console .c-panel__body:focus-visible { outline-offset: -2px; }
+.c-panel .c-card--panel { padding-block: 14px; } /* drawn a little roomier here than a card on a page */
 
 @media (max-width: 899.98px) {
   .c-page__content { padding-inline: var(--pad); }
@@ -428,8 +439,11 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   /* Nothing may hide under that button: not the links, the pager or the last row. */
   .c-filters__links { min-block-size: calc(44px + var(--pad) * 2); align-content: center; padding-inline-start: calc(44px + var(--pad) * 2); }
   .c-filters ~ .c-page__content:not(.c-page__content--flush) { padding-block-end: calc(44px + var(--pad) * 2); }
-  /* What the sheet covers is out of reach too, once it has slid over it. */
-  .c-filters[data-open='true'] ~ .c-page__content { visibility: hidden; transition: visibility 0s var(--t-panel); }
+  .c-panel { inline-size: 100%; }
+  /* What the sheet or the panel covers is out of reach too, once it has slid over it. A panel
+     on its way out is inert, and the focus is already going back to its row. */
+  .c-filters[data-open='true'] ~ .c-page__content,
+  .c-page > :has(~ .c-panel:not([inert])) { visibility: hidden; transition: visibility 0s var(--t-panel); }
 }
 @media (pointer: coarse) {
   .c-filters__handle--edge::after { content: ''; position: absolute; inset: -5px -11px; }
