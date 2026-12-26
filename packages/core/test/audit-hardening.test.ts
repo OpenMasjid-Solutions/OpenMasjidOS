@@ -317,12 +317,13 @@ test('a checkbox field gets a unique id unless one is given', () => {
 test('the file rename editor is not nested inside a button', () => {
   // An <input> and two <button>s inside a <button> is invalid HTML, and browsers do
   // not reliably focus interactive content inside a button — the confirm and cancel
-  // controls were unreachable by keyboard.
+  // controls were unreachable by keyboard. The new name is typed in a dialog of its own now.
   const src = readUi('routes', 'Files.tsx');
-  const row = src.slice(src.indexOf('className="file-list"'), src.indexOf('className="file-size"'));
-  const openButton = row.slice(row.indexOf('<button\n                    className="file-main"'));
-  assert.doesNotMatch(openButton, /<input/, 'no input inside the open-button');
-  assert.match(row, /<div className="file-main"/, 'the editor is a sibling div');
+  const buttons = [...src.matchAll(/<(button|Button)\b[\s\S]*?<\/\1>/g)].map((m) => m[0]);
+  assert.ok(buttons.some((b) => b.includes('openEntry(')), 'the button that opens a row was found');
+  for (const b of buttons) assert.doesNotMatch(b, /<(input|Input)\b/, 'no input inside a button');
+  const dialog = src.slice(src.indexOf('open={naming !== null}'));
+  assert.match(dialog.slice(0, dialog.indexOf('</Dialog>')), /<Input ref=\{nameInput\}/, 'the editor is in a dialog');
 });
 
 test('no user-facing aria-label is hardcoded English', () => {

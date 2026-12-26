@@ -4,21 +4,25 @@
  * First-run admin creation + login. No part of the app is reachable without
  * passing through here (CLAUDE.md §9). No masjid/prayer details are collected.
  */
-import { useState, useRef, type FormEvent } from 'react';
-import { motion } from 'motion/react';
+import { useEffect, useState, useRef, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { TRPCClientError } from '@trpc/client';
 import { trpc } from '../lib/trpc';
 import { setCsrf, getCsrf } from '../lib/session';
+import { usePrefs } from '../lib/prefs';
 import { MasjidMark } from './Glyphs';
-import { Modal } from './Modal';
 import { RestoreModal } from './RestoreModal';
-import { fadeRise } from '../lib/motion';
 import { errorText, ShownError } from '../lib/errors';
+import { Button } from '../console/Button';
+import { Dialog } from '../console/Dialog';
+import { Input } from '../console/fields';
+import { FormRow } from '../console/FormRow';
+import { Notice } from '../console/Notice';
+import '../routes/store-files-signin.css';
 
 // Keep in step with MIN_PASSWORD_LENGTH on the server (packages/core/src/auth/passwords.ts).
 // Exported so Settings' change-password form holds new passwords to the same rule.
 export const MIN_PW = 12;
-const STRENGTH_COLORS = ['#ef4444', '#f59e0b', '#eab308', '#22c55e'];
 const STRENGTH_KEYS = ['auth.pwWeak', 'auth.pwFair', 'auth.pwGood', 'auth.pwStrong'];
 
 /** A rough 0–4 strength score: length tiers + character variety. */
@@ -45,18 +49,21 @@ export function AuthScreen({
   const [email, setEmail] = useState(''); // first-run: admin email (login id + alerts)
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState('');
+  /** What went wrong, and which part of the form it is about, if any one. */
+  const [error, setError] = useState<{ at?: 'password' | 'confirm' | 'restore'; text: string } | null>(null);
   const [showReset, setShowReset] = useState(false);
   const [restoreUploading, setRestoreUploading] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
   const restoreInput = useRef<HTMLInputElement>(null);
+  const passwordInput = useRef<HTMLInputElement>(null);
+  const masjid = usePrefs().dashboardName.trim();
   const pwScore = passwordScore(password);
 
   // First-run restore: a fresh box can restore a backup directly — no account to
   // create first (the backup brings the admin account, settings and all app data).
   async function uploadAndRestore(file: File) {
     setRestoreUploading(true);
-    setError('');
+    setError(null);
     try {
       const fd = new FormData();
       fd.append('file', file);
@@ -72,7 +79,7 @@ export function AuthScreen({
       }
       setRestoreOpen(true);
     } catch (err) {
-      setError(errorText(err, t('auth.genericError')));
+      setError({ at: 'restore', text: errorText(err, t('auth.genericError')) });
     } finally {
       setRestoreUploading(false);
     }
@@ -93,11 +100,11 @@ export function AuthScreen({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setError('');
+    setError(null);
     try {
       if (setupRequired) {
-        if (password.length < MIN_PW) return setError(t('auth.passwordTooShort'));
-        if (password !== confirm) return setError(t('auth.passwordsMismatch'));
+        if (password.length < MIN_PW) return setError({ at: 'password', text: t('auth.passwordTooShort') });
+        if (password !== confirm) return setError({ at: 'confirm', text: t('auth.passwordsMismatch') });
         const res = await setup.mutateAsync({ name, email, password });
         // Persist the dashboard key BEFORE the gate re-renders, so the first
         // authenticated calls carry it.
@@ -115,212 +122,184 @@ export function AuthScreen({
       setCsrf(res.csrf);
       onAuthed();
     } catch (err) {
-      setError(errorText(err, t('auth.genericError')));
+      const wrong = err instanceof TRPCClientError && err.data?.code === 'UNAUTHORIZED';
+      setError({ at: wrong ? 'password' : undefined, text: errorText(err, t('auth.genericError')) });
+      if (wrong) passwordInput.current?.focus();
     }
   }
 
-  if (challenge) {
-    return (
-      <SecondFactorScreen
-        challenge={challenge.id}
-        factors={challenge.factors}
-        onDone={onAuthed}
-        onStartOver={(reason) => {
-          setChallenge(null);
-          // Carried over, so the password screen explains why they are back on
-          // it. Landing there with no message reads as the app losing its place.
-          setError(reason ?? '');
-        }}
-      />
-    );
-  }
+  const under = (at: 'password' | 'confirm') => (error?.at === at ? error.text : undefined);
 
   return (
-    <div className="auth-wrap">
-      <motion.div className="auth-card glass-raised" variants={fadeRise} initial="initial" animate="animate">
-        <div className="auth-logo">
-          <MasjidMark size={48} />
-        </div>
-        <h1 className="page-title" style={{ textAlign: 'center', fontSize: '1.5rem' }}>
-          {setupRequired ? t('auth.setupTitle') : t('auth.loginTitle')}
-        </h1>
-        <p className="page-sub" style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
-          {setupRequired ? t('auth.setupSubtitle') : t('auth.loginSubtitle')}
-        </p>
-
-        <form onSubmit={submit}>
-          {setupRequired && (
-            <div className="field">
-              <label className="label" htmlFor="name">
-                {t('auth.name')}
-              </label>
-              <input
-                id="name"
-                className="input glass-inset"
-                autoComplete="username"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-              <span className="hint">{t('auth.nameHint')}</span>
-            </div>
-          )}
-
-          {/* Login uses the USERNAME (the name chosen at setup — older installs kept
-              their original username). type="text" so a non-email username isn't
-              rejected. First-run collects the email separately below (alerts only). */}
-          {!setupRequired && (
-            <div className="field">
-              <label className="label" htmlFor="username">
-                {t('auth.username')}
-              </label>
-              <input
-                id="username"
-                type="text"
-                className="input glass-inset"
-                autoComplete="username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-              />
-            </div>
-          )}
-
-          {setupRequired && (
-            <div className="field">
-              <label className="label" htmlFor="email">
-                {t('auth.email')}
-              </label>
-              <input
-                id="email"
-                type="email"
-                className="input glass-inset"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-              <span className="hint">{t('auth.emailHint')}</span>
-            </div>
-          )}
-
-          <div className="field">
-            <label className="label" htmlFor="password">
-              {t('auth.password')}
-            </label>
-            <input
-              id="password"
-              type="password"
-              className="input glass-inset"
-              autoComplete={setupRequired ? 'new-password' : 'current-password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            {setupRequired && password.length > 0 && (
-              <div style={{ marginBlockStart: '0.45rem' }} aria-hidden="true">
-                <div style={{ display: 'flex', gap: '0.25rem' }}>
-                  {[0, 1, 2, 3].map((i) => (
-                    <span
-                      key={i}
-                      style={{
-                        flex: 1,
-                        height: '4px',
-                        borderRadius: '2px',
-                        background: i < pwScore ? STRENGTH_COLORS[pwScore - 1] : 'var(--glass-border)',
-                        transition: 'background var(--dur-micro) ease',
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-            {/* The length rule stays on screen until it is met. A short password that mixes
-                character types already scores "Fair", and showing that instead let the rule
-                disappear while the password would still be refused. */}
-            {setupRequired && (
-              <span className="hint">
-                {password.length >= MIN_PW && pwScore > 0 ? t(STRENGTH_KEYS[pwScore - 1]) : t('auth.passwordHint')}
-              </span>
-            )}
-          </div>
-
-          {setupRequired && (
-            <div className="field">
-              <label className="label" htmlFor="confirm">
-                {t('auth.confirmPassword')}
-              </label>
-              <input
-                id="confirm"
-                type="password"
-                className="input glass-inset"
-                autoComplete="new-password"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                required
-              />
-            </div>
-          )}
-
-          {error && <p className="form-error">{error}</p>}
-
-          <button type="submit" className="btn btn--primary btn--block" disabled={busy}>
-            {busy ? t('auth.working') : setupRequired ? t('auth.createAccount') : t('auth.signIn')}
-          </button>
-        </form>
-
-        {setupRequired && (
+    <main className="signin">
+      <div className="signin__box console">
+        <Brand />
+        {challenge ? (
+          <SecondFactor
+            challenge={challenge.id}
+            factors={challenge.factors}
+            onDone={onAuthed}
+            onStartOver={(reason) => {
+              setChallenge(null);
+              // Carried over, so the password screen explains why they are back on
+              // it. Landing there with no message reads as the app losing its place.
+              setError(reason ? { text: reason } : null);
+            }}
+          />
+        ) : (
           <>
-            <div className="auth-or" style={{ textAlign: 'center', color: 'var(--color-ink-muted)', margin: '0.85rem 0 0.5rem', fontSize: '0.85rem' }}>
-              {t('auth.or')}
-            </div>
-            <button
-              type="button"
-              className="btn btn--ghost btn--block"
-              disabled={restoreUploading}
-              onClick={() => restoreInput.current?.click()}
-            >
-              {restoreUploading ? t('auth.restoreUploading') : t('auth.restore')}
-            </button>
-            <input
-              ref={restoreInput}
-              type="file"
-              accept=".gz,.tgz,application/gzip"
-              className="visually-hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0] ?? null;
-                if (f) uploadAndRestore(f);
-                e.target.value = '';
-              }}
-            />
-            <p className="hint" style={{ textAlign: 'center', marginTop: '0.45rem' }}>{t('auth.restoreHint')}</p>
+            <h1>{setupRequired ? t('auth.setupTitle') : masjid ? <bdi>{masjid}</bdi> : t('auth.signIn')}</h1>
+            {setupRequired && <p>{t('auth.setupSubtitle')}</p>}
+
+            <form className="signin__form" onSubmit={submit}>
+              {setupRequired ? (
+                <>
+                  <FormRow label={t('auth.name')} hint={t('auth.nameHint')}>
+                    <Input autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} required />
+                  </FormRow>
+                  <FormRow label={t('auth.email')} hint={t('auth.emailHint')}>
+                    <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                  </FormRow>
+                </>
+              ) : (
+                // The USERNAME (the name chosen at setup; older installs kept their original
+                // one). A plain box, so one that isn't an email address isn't refused.
+                <FormRow label={t('auth.username')}>
+                  <Input autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
+                </FormRow>
+              )}
+
+              {/* The length rule stays on screen until it is met. A short password that mixes
+                  character types already scores "Fair", and showing that instead let the rule
+                  disappear while the password would still be refused. */}
+              <FormRow
+                label={t('auth.password')}
+                error={under('password')}
+                hint={
+                  !setupRequired
+                    ? undefined
+                    : password.length >= MIN_PW && pwScore > 0
+                      ? t(STRENGTH_KEYS[pwScore - 1])
+                      : t('auth.passwordHint')
+                }
+              >
+                <Input
+                  ref={passwordInput}
+                  type="password"
+                  autoComplete={setupRequired ? 'new-password' : 'current-password'}
+                  // Back from the second step: the username is still there, the password is not.
+                  autoFocus={username !== ''}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    // The rule and the strength are under here, and the error was over them.
+                    if (setupRequired) setError(null);
+                  }}
+                  required
+                />
+                {setupRequired && password.length > 0 && (
+                  <span className="signin__strength" data-score={pwScore} aria-hidden>
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                )}
+              </FormRow>
+
+              {setupRequired && (
+                <FormRow label={t('auth.confirmPassword')} error={under('confirm')}>
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    value={confirm}
+                    onChange={(e) => {
+                      setConfirm(e.target.value);
+                      setError(null);
+                    }}
+                    required
+                  />
+                </FormRow>
+              )}
+
+              {error && !error.at && <Notice tone="bad">{error.text}</Notice>}
+              <Button type="submit" kind="solid" busy={busy}>
+                {setupRequired ? t('auth.createAccount') : t('auth.signIn')}
+              </Button>
+            </form>
+
+            {setupRequired ? (
+              <>
+                <p className="signin__or">{t('auth.or')}</p>
+                <Button busy={restoreUploading} onClick={() => restoreInput.current?.click()}>
+                  {t('auth.restore')}
+                </Button>
+                <input
+                  ref={restoreInput}
+                  type="file"
+                  accept=".gz,.tgz,application/gzip"
+                  hidden
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null;
+                    if (f) uploadAndRestore(f);
+                    e.target.value = '';
+                  }}
+                />
+                {error?.at === 'restore' && <Notice tone="bad">{error.text}</Notice>}
+                <p className="store-hint" role="status">
+                  {restoreUploading ? t('auth.restoreUploading') : t('auth.restoreHint')}
+                </p>
+              </>
+            ) : (
+              <p>
+                <button type="button" className="c-link" onClick={() => setShowReset(true)}>
+                  {t('auth.forgotPassword')}
+                </button>
+              </p>
+            )}
           </>
         )}
+      </div>
 
-        {!setupRequired && (
-          <button
-            type="button"
-            className="btn btn--ghost btn--block"
-            style={{ marginTop: '0.6rem', border: 'none', color: 'var(--color-ink-muted)' }}
-            onClick={() => setShowReset(true)}
-          >
-            {t('auth.forgotPassword')}
-          </button>
-        )}
-      </motion.div>
-
-      <Modal open={showReset} onClose={() => setShowReset(false)} title={t('auth.resetTitle')}>
+      <Dialog
+        open={showReset}
+        onClose={() => setShowReset(false)}
+        title={t('auth.resetTitle')}
+        actions={
+          <Button kind="solid" onClick={() => setShowReset(false)}>
+            {t('auth.resetClose')}
+          </Button>
+        }
+      >
         <p>{t('auth.resetIntro')}</p>
-        <pre className="logs glass-inset" style={{ marginTop: '0.75rem' }}>
+        <pre dir="ltr" className="signin__cmd">
           {t('auth.resetCmd')}
         </pre>
-        <p style={{ marginTop: '0.75rem' }}>{t('auth.resetOutro')}</p>
-        <button className="btn btn--primary" style={{ marginTop: '1rem' }} onClick={() => setShowReset(false)}>
-          {t('auth.resetClose')}
-        </button>
-      </Modal>
+        <p>{t('auth.resetOutro')}</p>
+      </Dialog>
 
       <RestoreModal open={restoreOpen} onClose={() => setRestoreOpen(false)} />
+    </main>
+  );
+}
+
+/** The masjid's own logo, if it has one. */
+function Brand() {
+  const [logo, setLogo] = useState('');
+  useEffect(() => {
+    // Asked first: most installs have no logo, and requesting one that isn't there is an
+    // error in the browser's console on every visit.
+    fetch('/api/public/appearance')
+      .then((r) => r.json())
+      .then((a: { logo?: string }) => setLogo(a.logo ?? ''))
+      .catch(() => {
+        // Only decoration: the mark stays.
+      });
+  }, []);
+  return (
+    <div className="signin__brand">
+      {logo ? <img src={logo} alt="" /> : <MasjidMark size={32} className="signin__mark" />}
+      <span>OpenMasjidOS</span>
     </div>
   );
 }
@@ -340,7 +319,7 @@ export function AuthScreen({
  * only someone who got the password right ever reaches this screen — but adding
  * to what it said would hand a stranger a map.
  */
-function SecondFactorScreen({
+function SecondFactor({
   challenge,
   factors,
   onDone,
@@ -354,8 +333,9 @@ function SecondFactorScreen({
 }) {
   const { t } = useTranslation();
   const [code, setCode] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ at: 'code' | 'email'; text: string } | null>(null);
   const [emailed, setEmailed] = useState(false);
+  const codeInput = useRef<HTMLInputElement>(null);
 
   const complete = trpc.auth.completeLogin.useMutation();
   const sendCode = trpc.auth.sendLoginEmailCode.useMutation();
@@ -363,7 +343,7 @@ function SecondFactorScreen({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setError('');
+    setError(null);
     try {
       const res = await complete.mutateAsync({ challenge, code });
       if (res.restart) {
@@ -382,84 +362,62 @@ function SecondFactorScreen({
       onDone();
     } catch (err) {
       setCode('');
-      setError(errorText(err, t('auth.genericError')));
+      setError({ at: 'code', text: errorText(err, t('auth.genericError')) });
+      codeInput.current?.focus();
     }
   }
 
   async function emailMe() {
-    setError('');
+    setError(null);
     try {
       await sendCode.mutateAsync({ challenge });
       setEmailed(true);
     } catch (err) {
-      setError(errorText(err, t('auth.genericError')));
+      setError({ at: 'email', text: errorText(err, t('auth.genericError')) });
     }
   }
 
   return (
-    <div className="auth-wrap">
-      <motion.div className="auth-card glass-raised" variants={fadeRise} initial="initial" animate="animate">
-        <div className="auth-logo">
-          <MasjidMark size={48} />
-        </div>
-        <h1 className="page-title" style={{ textAlign: 'center', fontSize: '1.5rem' }}>
-          {t('auth.twoFactor.title')}
-        </h1>
-        <p className="page-sub" style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
-          {t('auth.twoFactor.subtitle')}
-        </p>
-
-        <form onSubmit={submit}>
-          <div className="field">
-            <label className="label" htmlFor="second-factor">
-              {t('auth.twoFactor.code')}
-            </label>
-            <input
-              id="second-factor"
-              className="input glass-inset"
-              // `one-time-code` is what lets a phone offer the code from the
-              // notification. Not `numeric`, because a backup code is letters.
-              autoComplete="one-time-code"
-              autoFocus
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              required
-            />
-            <span className="hint">{t('auth.twoFactor.hint')}</span>
-          </div>
-
-          {emailed && <p className="hint">{t('auth.twoFactor.emailSent')}</p>}
-          {error && <p className="form-error">{error}</p>}
-
-          <button type="submit" className="btn btn--primary btn--block" disabled={complete.isPending || !code.trim()}>
-            {complete.isPending ? t('auth.working') : t('auth.signIn')}
-          </button>
-        </form>
-
-        {canEmail && (
-          <button
-            type="button"
-            className="btn btn--ghost btn--block"
-            style={{ marginTop: '0.6rem' }}
-            disabled={sendCode.isPending}
-            onClick={emailMe}
-          >
-            {sendCode.isPending ? t('auth.working') : t('auth.twoFactor.emailMe')}
-          </button>
-        )}
-
-        <button
-          type="button"
-          className="btn btn--ghost btn--block"
-          style={{ marginTop: '0.6rem', border: 'none', color: 'var(--color-ink-muted)' }}
-          // Wrapped, not passed directly: `onStartOver` takes an optional reason
-          // now, so handing it the click event straight would put a React
-          // SyntheticEvent where the explanation goes.
-          onClick={() => onStartOver()}
+    <>
+      <h1>{t('auth.twoFactor.title')}</h1>
+      <p>{t('auth.twoFactor.subtitle')}</p>
+      <form className="signin__form" onSubmit={submit}>
+        <FormRow
+          label={t('auth.twoFactor.code')}
+          hint={t('auth.twoFactor.hint')}
+          error={error?.at === 'code' ? error.text : undefined}
         >
+          <Input
+            ref={codeInput}
+            dir="ltr"
+            // `one-time-code` is what lets a phone offer the code from the
+            // notification. Not `numeric`, because a backup code is letters.
+            autoComplete="one-time-code"
+            autoFocus
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            required
+          />
+        </FormRow>
+        {emailed && <Notice>{t('auth.twoFactor.emailSent')}</Notice>}
+        <Button type="submit" kind="solid" busy={complete.isPending} disabled={!code.trim()}>
+          {t('auth.signIn')}
+        </Button>
+      </form>
+
+      {canEmail && (
+        <Button busy={sendCode.isPending} onClick={emailMe}>
+          {t('auth.twoFactor.emailMe')}
+        </Button>
+      )}
+      {error?.at === 'email' && <Notice tone="bad">{error.text}</Notice>}
+      <p>
+        {/* Wrapped, not passed directly: `onStartOver` takes an optional reason, so handing
+            it the click event would put a React SyntheticEvent where the explanation goes. */}
+        <button type="button" className="c-link" onClick={() => onStartOver()}>
           {t('auth.twoFactor.startOver')}
         </button>
-      </motion.div>
-    </div>
+      </p>
+    </>
   );
 }

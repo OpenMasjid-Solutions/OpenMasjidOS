@@ -1,221 +1,429 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * App Store: browse the OpenMasjidAPPS catalog and one-click install. The
- * "3rd Party App" entry only appears when custom apps are enabled (CLAUDE.md §11).
+ * App Store: browse the OpenMasjidAPPS catalog and install. "Custom apps" only appears when
+ * they are allowed (CLAUDE.md §11).
  */
-import { useMemo, useState, useEffect } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { Search, Plus, RefreshCw, Check, ExternalLink } from 'lucide-react';
+import { getMutationKey } from '@trpc/react-query';
+import { useMutationState } from '@tanstack/react-query';
+import { Boxes, Check, CloudOff, Download, ExternalLink, Info, LoaderCircle, RefreshCw, Search, Store as StoreIcon } from 'lucide-react';
 import { trpc } from '../lib/trpc';
+import { cn } from '../lib/cn';
 import { errorText } from '../lib/errors';
-import { appInitial, launchApp } from '../lib/apps';
-import { Page } from '../components/Page';
-import { Modal } from '../components/Modal';
-import { MasjidScene } from '../components/Glyphs';
-import { useToast } from '../components/ToastProvider';
-import { staggerContainer, staggerItem } from '../lib/motion';
-import type { CatalogApp } from '../lib/types';
+import { launchApp } from '../lib/apps';
+import type { CatalogApp, CommunityApp, InstalledApp } from '../lib/types';
+import { AppIcon } from '../components/AppIcon';
+import { AppUpdate } from '../components/AppUpdate';
 import { ShareOnlineChoice } from '../components/ShareOnlineChoice';
-import { CheckboxField } from '../components/CheckboxField';
+import { useWindows } from '../components/Windows';
+import { Button } from '../console/Button';
+import { Card } from '../console/Card';
+import { DetailPanel } from '../console/DetailPanel';
+import { EmptyState } from '../console/EmptyState';
+import { Checkbox, Input, SearchField, Select } from '../console/fields';
+import { FormRow } from '../console/FormRow';
+import { Notice, TechnicalDetails } from '../console/Notice';
+import { Page } from '../console/Page';
+import { Segmented } from '../console/Segmented';
+import { Skeleton } from '../console/Skeleton';
+import { showToast } from '../console/Toast';
+import { textBox } from '../console/useEscape';
+import { useListUrl } from '../console/useListUrl';
+import './store-files-signin.css';
+
+type Shown = 'all' | 'installed' | 'updates';
 
 export function Store() {
   const { t } = useTranslation();
-  const { toast } = useToast();
   const utils = trpc.useUtils();
-  const navigate = useNavigate();
+  const windows = useWindows();
+  const url = useListUrl({});
 
   // The server already caches the catalog ~5 min; match it here so reopening the
   // Store paints instantly instead of refetching + skeletoning. The Refresh
   // button still force-updates via the mutation + invalidate below.
   const catalog = trpc.store.catalog.useQuery(undefined, { staleTime: 5 * 60 * 1000 });
   const installed = trpc.apps.list.useQuery();
+  const updates = trpc.apps.updates.useQuery(undefined, { staleTime: 5 * 60 * 1000 });
   const settings = trpc.settings.get.useQuery();
-  const refresh = trpc.store.refresh.useMutation({ onSuccess: () => utils.store.catalog.invalidate() });
+  const refresh = trpc.store.refresh.useMutation({
+    onSuccess: async () => {
+      // A newer list can hold newer versions.
+      await Promise.all([utils.store.catalog.invalidate(), utils.apps.updates.invalidate()]);
+      showToast(t('console.store.refreshed'));
+    },
+    onError: (e) => showToast(errorText(e, t('console.store.loadBody')), { tone: 'bad' }),
+  });
 
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState<CatalogApp | null>(null);
-  const [installingId, setInstallingId] = useState<string | null>(null);
+  const [shown, setShown] = useState<Shown>('all');
 
-  // One-click install for apps with NO install settings — no popup at all. Apps
-  // that need input (a setting) still open the install dialog.
-  const directInstall = trpc.store.install.useMutation({
-    onSuccess: () => { utils.apps.list.invalidate(); toast(t('common.saved'), 'success'); },
-    onError: (e) => toast(errorText(e, t('store.installError')), 'error'),
-    onSettled: () => setInstallingId(null),
+  // Here and not in the panel: an install goes on when its panel or this page is closed, and
+  // still says how it ended.
+  const install = trpc.store.install.useMutation({
+    onSuccess: async (_app, { id }) => {
+      await utils.apps.list.invalidate();
+      showToast(t('console.store.installed', { name: nameOf(id) }));
+    },
+    onError: (e, { id }) => {
+      if (panelShows('/store', id)) return; // it says so itself
+      showToast(t('console.store.notInstalled', { name: nameOf(id), why: errorText(e, t('store.installError')) }), { tone: 'bad' });
+    },
   });
-  function startInstall(app: CatalogApp) {
-    // An app that asks to be reachable from the internet (`tunnel: true`) has to
-    // open the dialog even with no settings — that request is the admin's to
-    // answer, and a one-click install that silently drops it leaves the app with
-    // no public address and no way for the admin to know it was ever asked for.
-    if ((app.settings?.length ?? 0) > 0 || app.tunnel === true) {
-      setActive(app);
-    } else {
-      setInstallingId(app.id);
-      directInstall.mutate({ id: app.id, settings: {}, expose: false });
-    }
-  }
+  // From the cache of all of them: two can run at once, and one may have been started before
+  // this page was left and opened again.
+  const tries = useMutationState({
+    filters: { mutationKey: getMutationKey(trpc.store.install) },
+    select: (m) => ({ id: (m.state.variables as { id: string } | undefined)?.id, status: m.state.status, error: m.state.error }),
+  });
+  const lastTry = (id: string) => tries.filter((x) => x.id === id).at(-1);
 
-  const installedById = new Map((installed.data ?? []).map((a) => [a.id, a]));
   const apps = catalog.data ?? [];
+  const nameOf = (id: string) => apps.find((a) => a.id === id)?.name ?? id;
+  const mineById = new Map((installed.data ?? []).map((a) => [a.id, a]));
+  const updateById = new Map((updates.data ?? []).map((u) => [u.id, u]));
+  const ready = catalog.data !== undefined && installed.data !== undefined;
 
-  // `?install=<id>` opens that app's install dialog on arrival. Settings sends the admin
-  // here after they switch WhatsApp on, so turning the feature on leads straight into
-  // installing its gateway — rather than leaving them in a store to hunt for an app they
-  // have never heard of. Fires once, and never for an app that is already installed.
+  // `?install=<id>` opens that app's panel on arrival. Settings sends the admin here after
+  // they switch WhatsApp on, so turning the feature on leads straight into installing its
+  // gateway — rather than leaving them in a store to hunt for an app they have never heard
+  // of. Fires once, and never for an app that is already installed.
   const [searchParams, setSearchParams] = useSearchParams();
   const wanted = searchParams.get('install');
   useEffect(() => {
-    if (!wanted || catalog.isLoading || installed.isLoading) return;
-    const app = apps.find((a) => a.id === wanted);
+    if (!wanted || !ready) return;
+    const wants = apps.some((a) => a.id === wanted) && !mineById.has(wanted);
     // Drop the parameter either way, so a refresh or a back-navigation doesn't reopen it.
-    setSearchParams({}, { replace: true });
-    if (app && !installedById.has(app.id)) startInstall(app);
+    setSearchParams(wants ? { panel: wanted } : {}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run on arrival, not on every render
-  }, [wanted, catalog.isLoading, installed.isLoading]);
+  }, [wanted, ready]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return apps;
-    return apps.filter(
-      (a) => a.name.toLowerCase().includes(q) || (a.tagline ?? '').toLowerCase().includes(q),
+  const searchBox = useRef<HTMLInputElement>(null);
+  useSlash(searchBox);
+
+  function update(app: InstalledApp) {
+    // Locked until it finishes: closed and started again, one update runs over the other.
+    let winId = -1;
+    winId = windows.open({
+      title: t('appUpdate.title', { name: app.name }),
+      dedupeKey: `update:${app.id}`,
+      wide: true,
+      locked: true,
+      icon: <Download size={15} />,
+      node: <AppUpdate id={app.id} name={app.name} onDone={() => windows.setLocked(winId, false)} />,
+    });
+  }
+
+  const q = query.trim().toLowerCase();
+  const inView = apps.filter((a) => shown === 'all' || (shown === 'installed' ? mineById : updateById).has(a.id));
+  const filtered = inView.filter((a) => !q || a.name.toLowerCase().includes(q) || (a.tagline ?? '').toLowerCase().includes(q));
+  const open = ready ? apps.find((a) => a.id === url.panel) : undefined;
+  const loadError = catalog.data ? installed.error : catalog.error;
+
+  function footOf(app: CatalogApp): ReactNode {
+    const mine = mineById.get(app.id);
+    if (app.comingSoon) {
+      return (
+        <Button size="sm" disabled>
+          {t('store.comingSoon')}
+        </Button>
+      );
+    }
+    if (!mine) {
+      const busy = lastTry(app.id)?.status === 'pending';
+      return (
+        <Button
+          size="sm"
+          icon={busy ? LoaderCircle : undefined}
+          data-opens={app.id}
+          aria-label={busy ? undefined : t('store.installTitle', { name: app.name })}
+          onClick={() => url.openPanel(app.id)}
+        >
+          {busy ? t('store.installing') : t('actions.install')}
+        </Button>
+      );
+    }
+    return (
+      <>
+        {updateById.has(app.id) ? (
+          <Button
+            size="sm"
+            icon={Download}
+            className="store-card__state"
+            aria-label={t('console.shell.updateNamed', { name: app.name })}
+            onClick={() => update(mine)}
+          >
+            {t('console.shell.update')}
+          </Button>
+        ) : (
+          <span className="store-card__state store-muted">
+            <Check className="c-icon" aria-hidden />
+            {t('store.installedAlready')}
+          </span>
+        )}
+        <OpenOrSettings app={mine} size="sm" />
+      </>
     );
-  }, [apps, query]);
+  }
+
+  function nothing(): ReactNode {
+    if (apps.length === 0) {
+      return (
+        <EmptyState
+          icon={StoreIcon}
+          title={t('store.empty')}
+          action={
+            <Button busy={refresh.isPending} onClick={() => refresh.mutate()}>
+              {t('store.refresh')}
+            </Button>
+          }
+        >
+          {t('store.emptyHint')}
+        </EmptyState>
+      );
+    }
+    if (inView.length > 0) {
+      return (
+        <EmptyState
+          icon={Search}
+          title={t('console.store.noMatch')}
+          action={<Button onClick={() => setQuery('')}>{t('console.store.clearSearch')}</Button>}
+        >
+          {t('console.store.noMatchBody')}
+        </EmptyState>
+      );
+    }
+    if (shown === 'updates') {
+      if (updates.isPending) return <Skeleton rows={8} />;
+      return (
+        <EmptyState
+          icon={updates.isError ? CloudOff : Check}
+          title={updates.isError ? t('console.store.unsureTitle') : t('console.store.noUpdates')}
+          action={
+            updates.isError ? (
+              <Button busy={updates.isFetching} onClick={() => void updates.refetch()}>
+                {t('common.tryAgain')}
+              </Button>
+            ) : (
+              <Button onClick={() => setShown('all')}>{t('console.store.showAll')}</Button>
+            )
+          }
+        >
+          {updates.isError ? t('console.store.loadBody') : t('console.store.noUpdatesBody')}
+        </EmptyState>
+      );
+    }
+    return (
+      <EmptyState icon={Download} title={t('console.store.noneInstalled')} action={<Button onClick={() => setShown('all')}>{t('console.store.showAll')}</Button>}>
+        {t('console.store.noneInstalledBody')}
+      </EmptyState>
+    );
+  }
 
   return (
-    <Page>
-      <header className="page-head" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-        <div>
-          <h1 className="page-title">{t('store.title')}</h1>
-          <p className="page-sub">{t('store.subtitle')}</p>
-        </div>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+    <Page
+      title={t('store.title')}
+      panel={
+        open && (
+          <DetailPanel
+            id={open.id}
+            title={mineById.has(open.id) ? open.name : t('store.installTitle', { name: open.name })}
+            onClose={url.closePanel}
+            tabs={[
+              {
+                id: 'install',
+                label: open.name,
+                icon: Info,
+                content: (
+                  <AppPanel
+                    app={open}
+                    mine={mineById.get(open.id)}
+                    installing={lastTry(open.id)?.status === 'pending'}
+                    failed={lastTry(open.id)?.error}
+                    onInstall={(input) => install.mutate({ id: open.id, ...input })}
+                  />
+                ),
+              },
+            ]}
+          />
+        )
+      }
+    >
+      <div className="store-bar">
+        <SearchField ref={searchBox} value={query} onChange={setQuery} label={t('store.search')} />
+        <Segmented
+          line
+          label={t('console.store.show')}
+          value={shown}
+          onChange={setShown}
+          options={[
+            { value: 'all', label: t('console.store.all') },
+            { value: 'installed', label: t('store.installedAlready') },
+            { value: 'updates', label: t('console.shell.updates') },
+          ]}
+        />
+        <div className="store-bar__end">
           {settings.data?.allowCustomApps && (
-            <Link to="/store/custom" className="btn btn--ghost">
-              <Plus size={16} /> {t('store.thirdParty')}
+            <Link to="/store/custom" className="c-btn">
+              <span className="c-btn__body">
+                <Boxes className="c-icon" aria-hidden />
+                {t('store.thirdParty')}
+              </span>
             </Link>
           )}
-          <button className="btn" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
-            <RefreshCw size={16} /> {t('store.refresh')}
-          </button>
-        </div>
-      </header>
-
-      <div className="field" style={{ maxWidth: '22rem' }}>
-        <div className="glass-inset" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0 0.7rem' }}>
-          <Search size={16} style={{ color: 'var(--color-ink-faint)' }} />
-          <input
-            className="input"
-            style={{ background: 'transparent', boxShadow: 'none', paddingInline: 0 }}
-            placeholder={t('store.search')}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <Button kind="quiet" icon={RefreshCw} busy={refresh.isPending} onClick={() => refresh.mutate()}>
+            {t('store.refresh')}
+          </Button>
         </div>
       </div>
 
-      {catalog.isLoading ? (
-        <div className="app-grid">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="skeleton" style={{ height: 130 }} />
-          ))}
-        </div>
+      {!ready && loadError ? (
+        <EmptyState
+          icon={CloudOff}
+          title={t('console.store.loadTitle')}
+          action={
+            <Button
+              busy={catalog.isFetching || installed.isFetching}
+              onClick={() => {
+                void catalog.refetch();
+                void installed.refetch();
+              }}
+            >
+              {t('common.tryAgain')}
+            </Button>
+          }
+          details={<TechnicalDetails>{loadError.message}</TechnicalDetails>}
+        >
+          {t('console.store.loadBody')}
+        </EmptyState>
+      ) : !ready ? (
+        <Skeleton rows={8} />
       ) : filtered.length === 0 ? (
-        <div className="glass panel">
-          <div className="empty-state">
-            <div className="empty-art"><MasjidScene size={88} /></div>
-            <h3>{t('store.empty')}</h3>
-            <p>{t('store.emptyHint')}</p>
-          </div>
-        </div>
+        nothing()
       ) : (
-        <motion.div className="app-grid" variants={staggerContainer} initial="initial" animate="animate">
+        <div className="store-grid">
           {filtered.map((app) => {
-            const mine = installedById.get(app.id);
+            const up = updateById.get(app.id);
             return (
-              <motion.div
-                key={app.id}
-                className="app-card glass fx-glint"
-                variants={staggerItem}
-                style={app.comingSoon ? { opacity: 0.92 } : undefined}
-              >
-                <div className="app-card__top">
-                  <div className="app-icon">{app.icon ? <img src={app.icon} alt="" /> : appInitial(app.name)}</div>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div className="app-name" title={app.name}>{app.name}</div>
-                    <div className="app-meta" style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{app.tagline}</div>
-                  </div>
-                </div>
-                <div className="app-card__actions">
-                  {app.comingSoon ? (
-                    <span className="tag tag--custom" style={{ marginInlineStart: 'auto' }}>{t('store.comingSoon')}</span>
-                  ) : mine ? (
-                    <>
-                      <span className="app-meta">
-                        <Check size={14} /> {t('store.installedAlready')}
-                      </span>
-                      {/* An engine the platform drives is not somewhere to go: it is reached
-                          from Settings, as the dashboard and dock already have it. */}
-                      {mine.managed ? (
-                        <Link to="/settings/whatsapp" className="btn btn--sm" style={{ marginInlineStart: 'auto' }}>
-                          {t('nav.settings')}
-                        </Link>
-                      ) : (
-                        <button
-                          className="btn btn--sm btn--primary"
-                          style={{ marginInlineStart: 'auto' }}
-                          aria-label={t('store.openApp', { name: app.name })}
-                          onClick={() => launchApp(mine, navigate)}
-                        >
-                          <ExternalLink size={14} /> {t('actions.open')}
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <button className="btn btn--sm btn--primary" style={{ marginInlineStart: 'auto' }} disabled={installingId === app.id} onClick={() => startInstall(app)}>
-                      {installingId === app.id ? t('store.installing') : t('actions.install')}
-                    </button>
-                  )}
-                </div>
-              </motion.div>
+              <article key={app.id} className="c-card store-card">
+                <AppHead app={app} as="h2" />
+                {/* A move to the other channel can go to an older version, so it says what it is. */}
+                {up?.reason === 'channel' && (
+                  <p className="store-muted">
+                    {up.channel === 'dev'
+                      ? t('dashboard.appRowChannelToDev', { name: app.name, latest: up.latest })
+                      : t('dashboard.appRowChannelToStable', { name: app.name, latest: up.latest })}
+                  </p>
+                )}
+                <div className="store-card__foot">{footOf(app)}</div>
+              </article>
             );
           })}
-        </motion.div>
-      )}
-
-      {active && (
-        <InstallModal
-          app={active}
-          onClose={() => setActive(null)}
-          onInstalled={() => {
-            setActive(null);
-            utils.apps.list.invalidate();
-            toast(t('common.saved'), 'success');
-          }}
-        />
+        </div>
       )}
     </Page>
   );
 }
 
-function InstallModal({
+/** Asked when an install ends: by then its panel may be closed, or the page left. */
+export function panelShows(page: string, id: string): boolean {
+  return window.location.pathname === page && new URLSearchParams(window.location.search).get('panel') === id;
+}
+
+/** For a button that is disabled while it works, which drops the focus to the top of the page. Keeps it beside the button. */
+export function keepFocus(e: MouseEvent<HTMLElement>) {
+  e.currentTarget.closest<HTMLElement>('[tabindex="-1"]')?.focus({ preventScroll: true });
+}
+
+/** "/" goes to the search, as on the list pages. */
+export function useSlash(box: RefObject<HTMLInputElement>) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      if (!box.current || textBox(e)) return;
+      if (document.querySelector('[role=dialog], [role=alertdialog], [role=menu]')) return;
+      // Hidden with the rest of the page: on a phone the detail panel covers it all.
+      if (getComputedStyle(box.current).visibility === 'hidden') return;
+      e.preventDefault();
+      box.current.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [box]);
+}
+
+/** An app's picture, name and one line. */
+export function AppHead({ app, as: Name = 'p' }: { app: CatalogApp | CommunityApp; as?: 'h2' | 'p' }) {
+  return (
+    <div className="store-card__head">
+      <AppIcon app={{ ...app, running: false }} size={56} />
+      <div className="store-card__words">
+        <Name className="store-strong">
+          <bdi>{app.name}</bdi>
+        </Name>
+        {app.tagline && (
+          <p className="store-muted">
+            <bdi>{app.tagline}</bdi>
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Open, or Settings for an engine the platform drives: that one is not somewhere to go. */
+function OpenOrSettings({ app, size }: { app: InstalledApp; size?: 'sm' }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  if (app.managed) {
+    return (
+      <Link to="/settings/whatsapp" className={size ? 'c-btn c-btn--sm' : 'c-btn'} data-opens={app.id}>
+        {t('nav.settings')}
+      </Link>
+    );
+  }
+  return (
+    <Button
+      size={size}
+      kind={size ? 'outline' : 'solid'}
+      icon={ExternalLink}
+      data-opens={app.id}
+      aria-label={t('store.openApp', { name: app.name })}
+      onClick={() => launchApp(app, navigate)}
+    >
+      {t('actions.open')}
+    </Button>
+  );
+}
+
+interface Answers {
+  settings: Record<string, string>;
+  expose: boolean;
+  stripeAccounts: string[];
+}
+
+function AppPanel({
   app,
-  onClose,
-  onInstalled,
+  mine,
+  installing,
+  failed,
+  onInstall,
 }: {
   app: CatalogApp;
-  onClose: () => void;
-  onInstalled: () => void;
+  mine?: InstalledApp;
+  installing: boolean;
+  failed?: unknown;
+  onInstall: (answers: Answers) => void;
 }) {
   const { t } = useTranslation();
-  const { toast } = useToast();
   const fields = app.settings ?? [];
   const [values, setValues] = useState<Record<string, string>>(
     Object.fromEntries(fields.map((f) => [f.key, f.default ?? ''])),
   );
+  const put = (key: string, value: string) => setValues((v) => ({ ...v, [key]: value }));
   // The manifest's `tunnel: true` is a REQUEST, not a decision — we pre-tick the
   // box so the app's need is honoured by default, but the admin sees it and can
   // say no. Nothing becomes public without them clicking Install with it ticked.
@@ -244,94 +452,173 @@ function InstallModal({
     });
   }, [stripeAccounts.data, app.settings]);
 
-  const install = trpc.store.install.useMutation({
-    onSuccess: onInstalled,
-    onError: (e) => toast(errorText(e, t('store.installError')), 'error'),
-  });
-
-  return (
-    <Modal open onClose={onClose} title={t('store.installTitle', { name: app.name })}>
-      {app.tagline && <p style={{ marginBottom: '1rem' }}>{app.tagline}</p>}
-      {fields.map((f) => (
-        <div className="field" key={f.key}>
-          <label className="label" htmlFor={`setting-${f.key}`}>{f.label}</label>
-          {f.type === 'stripe-account' ? (
-            (stripeAccounts.data?.length ?? 0) > 0 ? (
-              <select
-                id={`setting-${f.key}`}
-                className="select glass-inset"
-                value={values[f.key] ?? ''}
-                onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-              >
-                {stripeAccounts.data!.map((a) => (
-                  <option key={a.id} value={a.id}>{a.label}</option>
-                ))}
-              </select>
-            ) : (
-              <p className="setting-row__hint">
-                {t('store.stripeNone')}{' '}
-                <Link to="/settings/payments" style={{ color: 'var(--color-primary)' }}>{t('store.stripeNoneLink')}</Link>
-              </p>
-            )
-          ) : f.type === 'select' ? (
-            <select
-              id={`setting-${f.key}`}
-              className="select glass-inset"
-              value={values[f.key] ?? ''}
-              onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-            >
-              {(f.options ?? []).map((o) => (
-                <option key={o} value={o}>{o}</option>
-              ))}
-            </select>
-          ) : (
-            <input
-              id={`setting-${f.key}`}
-              className="input glass-inset"
-              type={f.type === 'password' ? 'password' : f.type === 'number' ? 'number' : 'text'}
-              value={values[f.key] ?? ''}
-              onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-            />
-          )}
-        </div>
-      ))}
-      {takesPayments && !hasStripeField && (stripeAccounts.data?.length ?? 0) > 0 && (
-        <fieldset className="field" style={{ border: 0, padding: 0, marginInline: 0 }}>
-          <legend className="label">{t('store.stripeUse')}</legend>
-          {stripeAccounts.data!.map((a) => (
-            <CheckboxField
-              key={a.id}
-              checked={mayUse.includes(a.id)}
-              onChange={(on) => setTicked(on ? [...mayUse, a.id] : mayUse.filter((id) => id !== a.id))}
-            >
-              {a.label}
-            </CheckboxField>
-          ))}
-          <p className="setting-row__hint">{t('store.stripeUseHint')}</p>
-        </fieldset>
-      )}
-      {wantsTunnel && (
-        <ShareOnlineChoice
-          id="store-expose"
-          value={expose}
-          onChange={setExpose}
-          hint={t('store.shareOnlineHint', { name: app.name })}
-          style={{ marginBlockEnd: '1rem' }}
-        />
-      )}
-      {install.isPending ? (
-        <p style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <span className="spinner" /> {t('store.installingHint')}
-        </p>
-      ) : (
-        <button
-          className="btn btn--primary btn--block"
-          disabled={takesPayments && stripeAccounts.isLoading}
-          onClick={() => install.mutate({ id: app.id, settings: values, expose, stripeAccounts: hasStripeField ? [] : mayUse })}
-        >
-          {t('store.installCta')}
+  /** In place of the accounts to choose from: still asking, couldn't ask, or none yet. */
+  const noAccounts = stripeAccounts.isLoading ? (
+    <p className="store-muted">{t('common.loading')}</p>
+  ) : stripeAccounts.isError ? (
+    <Notice
+      tone="bad"
+      action={
+        <button type="button" className="c-link" onClick={() => void stripeAccounts.refetch()}>
+          {t('common.tryAgain')}
         </button>
+      }
+    >
+      {t('console.store.stripeUnread')}
+    </Notice>
+  ) : stripeAccounts.data?.length === 0 ? (
+    <p>
+      {t('store.stripeNone')}
+      <Link to="/settings/payments" className="c-link store-link">
+        {t('store.stripeNoneLink')}
+      </Link>
+    </p>
+  ) : null;
+
+  function control(f: (typeof fields)[number]): ReactNode {
+    if (f.type === 'stripe-account') {
+      return (
+        noAccounts ?? (
+          <Select value={values[f.key] ?? ''} onChange={(e) => put(f.key, e.target.value)}>
+            {stripeAccounts.data!.map((a) => (
+              <option key={a.id} value={a.id}>{a.label}</option>
+            ))}
+          </Select>
+        )
+      );
+    }
+    if (f.type === 'select') {
+      const options = f.options ?? [];
+      return (
+        <Select value={values[f.key] ?? ''} onChange={(e) => put(f.key, e.target.value)}>
+          {/* The app set no default. Said out loud: the browser would show the first choice
+              as if it had been made, and send nothing. */}
+          {!options.includes(f.default ?? '') && <option value={f.default ?? ''}>{f.default || t('console.store.choose')}</option>}
+          {options.map((o) => (
+            <option key={o} value={o}>{o}</option>
+          ))}
+        </Select>
+      );
+    }
+    return (
+      <Input
+        type={f.type === 'password' ? 'password' : f.type === 'number' ? 'number' : 'text'}
+        autoComplete={f.type === 'password' ? 'new-password' : 'off'}
+        value={values[f.key] ?? ''}
+        onChange={(e) => put(f.key, e.target.value)}
+      />
+    );
+  }
+
+  const asks = !mine && !app.comingSoon && !installing;
+  // Then Install comes after the last question. Always in reach, it could be pressed with the
+  // share box still out of sight below, ticked: an app made public without anyone being asked.
+  const unread = asks && !failed && (fields.length > 0 || takesPayments || wantsTunnel);
+  return (
+    <div className="store-stack">
+      <Card panel>
+        <div className="store-stack">
+          <AppHead app={app} />
+          {app.description && <About text={app.description} />}
+        </div>
+      </Card>
+
+      {asks && fields.length > 0 && (
+        <Card panel title={t('console.store.setup')}>
+          {fields.map((f) => (
+            <FormRow key={f.key} label={f.label}>
+              {control(f)}
+            </FormRow>
+          ))}
+        </Card>
       )}
-    </Modal>
+      {asks && takesPayments && !hasStripeField && (
+        <Card panel title={t('store.stripeUse')}>
+          {noAccounts ?? (
+            <div role="group" aria-label={t('store.stripeUse')} className="store-stack">
+              {stripeAccounts.data!.map((a) => (
+                <Checkbox
+                  key={a.id}
+                  label={<bdi>{a.label}</bdi>}
+                  checked={mayUse.includes(a.id)}
+                  onChange={(on) => setTicked(on ? [...mayUse, a.id] : mayUse.filter((id) => id !== a.id))}
+                />
+              ))}
+            </div>
+          )}
+          <p className="store-hint">{t('store.stripeUseHint')}</p>
+        </Card>
+      )}
+      {asks && wantsTunnel && (
+        <ShareOnlineChoice value={expose} onChange={setExpose} hint={t('store.shareOnlineHint', { name: app.name })} />
+      )}
+
+      <div className={cn('store-acts', !unread && 'store-acts--stay')} tabIndex={-1}>
+        {Boolean(failed) && asks && <Notice tone="bad">{errorText(failed, t('store.installError'))}</Notice>}
+        {mine ? (
+          <>
+            <Notice>{t('console.store.installed', { name: app.name })}</Notice>
+            <OpenOrSettings app={mine} />
+          </>
+        ) : app.comingSoon ? (
+          <Button disabled>{t('store.comingSoon')}</Button>
+        ) : (
+          <>
+            {installing && <p role="status">{t('store.installingHint')}</p>}
+            <Button
+              kind="solid"
+              busy={installing}
+              disabled={(hasStripeField || takesPayments) && stripeAccounts.isLoading}
+              onClick={(e) => {
+                keepFocus(e);
+                onInstall({ settings: values, expose, stripeAccounts: hasStripeField ? [] : mayUse });
+              }}
+            >
+              {t('store.installCta')}
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * What an app says about itself. Written in Markdown and wrapped by hand, but it only ever
+ * uses headings, paragraphs, lists and bold, so those are all that is drawn. Never as HTML:
+ * the catalogue is outside data.
+ */
+function About({ text }: { text: string }) {
+  const upright = (s: string) => s.replace(/\*(\S[^*]*)\*/g, '$1');
+  const words = (s: string) =>
+    s
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/`/g, '')
+      .split(/\*\*(.+?)\*\*/s)
+      .map((part, i) => (i % 2 ? <strong key={i} className="store-strong">{upright(part)}</strong> : upright(part)));
+  const blocks = text.trim().split(/\n\s*\n/).map((block) => block.split(/\n(?=\s*(?:[-*]|\d+\.)\s)/));
+  return (
+    <div className="store-about" dir="auto">
+      {blocks.map((lines, i) => {
+        const bullets = lines.filter((l) => /^\s*[-*]\s/.test(l));
+        const before = lines.filter((l) => !bullets.includes(l));
+        return (
+          <div key={i} className="store-about">
+            {before.map((l, j) => (
+              <p key={j} className={/^#[^\n]*$/.test(l) ? 'store-strong' : undefined}>
+                {words(l.replace(/^#+\s*/, ''))}
+              </p>
+            ))}
+            {bullets.length > 0 && (
+              <ul>
+                {bullets.map((l, j) => (
+                  <li key={j}>{words(l.replace(/^\s*[-*]\s+/, ''))}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
