@@ -18,8 +18,16 @@ const MAX_DEVICES = 500;
 const MAX_LINKS = 2000; // schedules times screens, so well above the devices
 const MAX_LINK_URL = 300;
 
-/** Cut to size: a name that is too long is still a name. */
-const text = (max: number) => z.string().transform((s) => s.slice(0, max));
+/**
+ * Words to show. A name that is too long is still a name, so it is cut. Control characters
+ * and the ones that turn the direction of the text around them become spaces: escaping HTML
+ * does nothing about either. What is left has to be something a person can see.
+ */
+const text = (max: number) =>
+  z
+    .string()
+    .transform((s) => s.replace(/[\p{Cc}\u202A-\u202E\u2066-\u2069]/gu, ' ').trim().slice(0, max))
+    .refine((s) => /[\p{L}\p{N}\p{P}\p{S}]/u.test(s));
 /** A detail that is missing or wrong is left out. It never costs the device. */
 const detail = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
 
@@ -98,9 +106,12 @@ const SOURCES: ReadonlySet<string | undefined> = new Set(['timetable', 'camera',
 
 /**
  * An app's parsed JSON as a snapshot: 'too-old' when it speaks another version, null when
- * it is not one at all. `leftOut` says that something in it was not usable.
+ * it is not one at all. `leftOut`: a device or a link was not usable. `unmasked`: a camera
+ * address was sent that is not masked, which its author needs to hear about.
  */
-export function readSnapshot(raw: unknown): { snapshot: AppTopologyV1; leftOut: boolean } | 'too-old' | null {
+export function readSnapshot(
+  raw: unknown,
+): { snapshot: AppTopologyV1; leftOut: boolean; unmasked: boolean } | 'too-old' | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
   if ((raw as { v?: unknown }).v !== 1) return 'too-old';
   const parsed = reply.safeParse(raw);
@@ -124,5 +135,9 @@ export function readSnapshot(raw: unknown): { snapshot: AppTopologyV1; leftOut: 
   return {
     snapshot: { v: 1, devices, links },
     leftOut: devices.length < parsed.data.devices.length || links.length < parsed.data.links.length,
+    unmasked: parsed.data.devices.slice(0, MAX_DEVICES).some((d) => {
+      const sent = (d as { link?: unknown } | null)?.link;
+      return typeof sent === 'string' && sent !== '' && !isMaskedLink(sent);
+    }),
   };
 }

@@ -39,8 +39,9 @@ const TOO_OLD: Answer = { status: 'too-old', snapshot: null };
 
 const APP_TIMEOUT_MS = 3_000;
 const DOCKER_TIMEOUT_MS = 3_000;
+const CATALOG_TIMEOUT_MS = 1_000;
 const CACHE_MS = 5_000;
-const CATALOG_EVERY_MS = 60_000;
+const CATALOG_EVERY_MS = 10 * 60_000;
 const LOG_EVERY_MS = 10 * 60_000;
 
 const lastLogged = new Map<string, number>();
@@ -79,6 +80,7 @@ async function ask(app: Pick<InstalledApp, 'id' | 'ports'>, timeoutMs: number): 
     if (read === 'too-old') return TOO_OLD;
     if (!read) return unreachable(app.id, 'bad_response');
     if (read.leftOut) note(app.id, 'partly_invalid');
+    if (read.unmasked) note(app.id, 'link_not_masked');
     return { status: 'ok', snapshot: read.snapshot };
   } catch (err) {
     // JSON.parse quotes what it could not read, so the error itself is never logged.
@@ -91,17 +93,21 @@ let offered: ReadonlySet<string> = new Set();
 
 /**
  * Remember which apps the STORE's version puts on the map, so an installed one that does
- * not declare the capability can be called too old rather than left out. Never waited for:
- * an unreachable catalogue takes 15 seconds to say so, and logs it, hence once a minute.
+ * not declare the capability can be called too old rather than left out. Every ten minutes
+ * at most: an unreachable catalogue takes 15 seconds to say so, and logs it with a stack.
  *
- * shortcut: the first answer after a restart can miss a too-old app when the catalogue is
- * not in memory yet, and the page's next poll has it; wait for it here if that ever matters.
+ * The read is handed back to be waited for, briefly: otherwise a masjid with an older app
+ * would open the page after a restart and be told it has no devices at all.
+ *
+ * shortcut: a read slower than CATALOG_TIMEOUT_MS is made up for by the page's next poll,
+ * but one that FAILS (the router still starting after a power cut) only by the next read, ten
+ * minutes on; try again sooner after a failure if a masjid ever notices.
  */
-function refreshOffered(): void {
+function refreshOffered(): Promise<void> | null {
   const now = performance.now();
-  if (now - catalogAskedAt < CATALOG_EVERY_MS) return;
+  if (now - catalogAskedAt < CATALOG_EVERY_MS) return null;
   catalogAskedAt = now;
-  fetchCatalog()
+  return fetchCatalog()
     .then((apps) => {
       // The catalogue is outside data: `provides` may be anything.
       const provides = (a: (typeof apps)[number]) =>
@@ -111,27 +117,34 @@ function refreshOffered(): void {
     .catch(() => undefined); // fetchCatalog says so itself
 }
 
-let listing: ReturnType<typeof listInstalledWithHealth> | null = null;
-
-/** The installed apps, or null when Docker has not answered in `ms`. A request that is
- *  stuck is left to finish rather than joined by another on every poll. */
-async function installedWithin(ms: number) {
-  listing ??= listInstalledWithHealth().finally(() => {
-    listing = null;
-  });
+/** What `work` gives, or null when it has not in `ms`. */
+function within<T>(work: Promise<T>, ms: number): Promise<T | null> {
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(resolve, ms, null);
   });
-  return Promise.race([listing, late]).finally(() => clearTimeout(timer));
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
+let listing: ReturnType<typeof listInstalledWithHealth> | null = null;
+
+/** The installed apps. A request that is stuck is left to finish rather than joined by
+ *  another on every poll. */
+function listApps() {
+  listing ??= listInstalledWithHealth().finally(() => {
+    listing = null;
+  });
+  return listing;
 }
 
 export async function collectTopology({
   appTimeoutMs = APP_TIMEOUT_MS,
   dockerTimeoutMs = DOCKER_TIMEOUT_MS,
+  catalogTimeoutMs = CATALOG_TIMEOUT_MS,
 } = {}): Promise<TopologyResult> {
-  refreshOffered();
-  const live = await installedWithin(dockerTimeoutMs);
+  const reading = refreshOffered();
+  const catalogue = reading && within(reading, catalogTimeoutMs); // beside the calls below, not after
+  const live = await within(listApps(), dockerTimeoutMs);
   // Docker stuck: our own records still say which apps there are.
   const installed = live?.apps ?? listMetaSummaries().map((a) => ({ ...a, running: false, ports: [] }));
 
@@ -144,6 +157,7 @@ export async function collectTopology({
       return ask(app, appTimeoutMs);
     }),
   );
+  await catalogue;
 
   return {
     generatedAt: new Date().toISOString(),

@@ -428,8 +428,10 @@ POST /fabric/topology/snapshot     ← on your app's own web port
   wrong is dropped, and its device kept. A device with no usable `id`, `kind` or `name` is dropped,
   and so is a second one with the same `id`, and a link whose ends are not a source and a screen in
   the same reply. A `parentId` that is not one of your kiosks is dropped. At most 500 devices and
-  2,000 links are read, and long text is cut. If something was left out, the platform's log names
-  your app and `partly_invalid`, and nothing you sent.
+  2,000 links are read. Control characters are taken out of text, and long text is cut.
+- **What the platform's log says**, at most once in ten minutes: your app's id with `partly_invalid`
+  when a device or a link was dropped, or `link_not_masked` when a camera's address was. Never
+  anything you sent. A wrong detail that only cost itself is not logged.
 - Send nothing about people: no donor, no amount, no PIN, no token.
 
 ## Tunnel uplink (`tunnel: true` — being reachable from the internet)

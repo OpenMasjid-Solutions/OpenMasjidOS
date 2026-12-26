@@ -4,9 +4,11 @@
  * `topology.get` answers for working on the console without a Display or a Kiosk. Every
  * name, address and serial number is invented.
  *
- * In the test folder so it can never ship: import it from a test, or from a page that only
- * exists in development. Treat `generatedAt` as "now" when showing how long ago a device
- * was last seen.
+ * It must never ship, and being in the test folder does not stop a page from importing it:
+ * the build would put this masjid in the product without a word. In `packages/ui/src` load
+ * it only with `await import()` behind `import.meta.env.DEV` (topology.test.ts checks).
+ *
+ * Treat `generatedAt` as "now" when showing how long ago a device was last seen.
  */
 import type { TopologyResult } from '../../src/topology/collect';
 import type { AppTopologyV1 } from '../../src/topology/snapshot';

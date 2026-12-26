@@ -86,7 +86,7 @@ let containers: Record<string, unknown>[] = [];
 let made = 0;
 
 /** An installed app: its record, and what Docker says of it. Installed in the order made. */
-function install(id: string, o: { port?: number; provides?: string[]; running?: boolean; kind?: string; name?: string } = {}) {
+function install(id: string, o: { port?: number | number[]; provides?: string[]; running?: boolean; kind?: string; name?: string } = {}) {
   const running = o.running ?? true;
   const provides = o.provides ?? ['topology'];
   const dir = path.join(dataDir, 'apps', id);
@@ -103,7 +103,7 @@ function install(id: string, o: { port?: number; provides?: string[]; running?: 
   containers.push({
     Labels: { 'com.docker.compose.project': `omos-${id}` },
     State: running ? 'running' : 'exited',
-    Ports: running && o.port ? [{ PublicPort: o.port, PrivatePort: 80, Type: 'tcp' }] : [],
+    Ports: running ? [o.port ?? []].flat().map((p) => ({ PublicPort: p, PrivatePort: 80, Type: 'tcp' })) : [],
   });
   manager.invalidateFabricIndex();
 }
@@ -132,11 +132,12 @@ const statuses = (r: TopologyResult) => Object.fromEntries(r.apps.map((a) => [a.
 
 // ── who is asked, and how ────────────────────────────────────────────────────────
 
-test('two good apps: each is asked once, as the platform, with its OWN secret', async () => {
-  const d = await serve(json(display));
+test('two good apps: each is asked once, on its FIRST port, as the platform, with its OWN secret', async () => {
+  // Display publishes three: its control panel, a page for volunteers and the video itself.
+  const [d, volunteers] = [await serve(json(display)), await serve(json(display))].sort((a, b) => a.port - b.port) as [Served, Served];
   const k = await serve(json(kiosk));
   const other = await serve(json(display));
-  install('display', { port: d.port, name: 'OpenMasjid Display' });
+  install('display', { port: [volunteers.port, d.port], name: 'OpenMasjid Display' });
   install('donations', { port: other.port, provides: ['billing'] });
   install('kiosk', { port: k.port, name: 'OpenMasjid Kiosk' });
 
@@ -145,6 +146,7 @@ test('two good apps: each is asked once, as the platform, with its OWN secret', 
   assert.deepEqual(wire(r.apps), wire(topologyFixture.apps), 'what the apps said, in the order they were installed');
   assert.match(r.generatedAt, /^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
   assert.equal(d.seen.length, 1);
+  assert.equal(volunteers.seen.length, 0);
   assert.equal(other.seen.length, 0, 'an app that does not declare the capability is never asked');
   const call = d.seen[0]!;
   assert.equal(`${call.method} ${call.url}`, 'POST /fabric/topology/snapshot');
@@ -220,9 +222,11 @@ test('the apps are asked at the same time, not one after another', async () => {
   assert.deepEqual(statuses(await fresh().collectTopology({ appTimeoutMs: 1_000 })), { one: 'ok', two: 'ok' });
 });
 
-test('the limits are 3 seconds an app, and 256 KB', () => {
+test('the limits are 3 seconds an app, 3 for Docker, 1 for the catalogue, and 256 KB', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'topology', 'collect.ts'), 'utf8');
   assert.match(src, /const APP_TIMEOUT_MS = 3_000;/);
+  assert.match(src, /const DOCKER_TIMEOUT_MS = 3_000;/);
+  assert.match(src, /const CATALOG_TIMEOUT_MS = 1_000;/);
   assert.doesNotMatch(src, /maxResponseBytes|http\.request|fetch\(/, "the shared client, with its own cap, and no other");
 });
 
@@ -266,23 +270,38 @@ test('TOO OLD: the installed version does not declare it, but the one in the sto
   assert.deepEqual(r.apps, [{ id: 'display', name: 'display', running: true, status: 'too-old', snapshot: null }]);
 });
 
-test('A CATALOGUE THAT CANNOT BE READ neither delays nor fails the answer', async () => {
+test('THE FIRST ANSWER AFTER A RESTART already knows an app is too old, if the catalogue answers in time', async () => {
+  // Nothing has read the catalogue yet, and it takes a moment. Without the wait this answer
+  // is "no app with devices", and the page says so until its next poll.
+  catalogue = (res) => void setTimeout(() => json(STORE)(res), 100);
+  install('display', { provides: [], port: 1 });
+  assert.deepEqual(statuses(await fresh().getTopology()), { display: 'too-old' });
+});
+
+test('A CATALOGUE THAT CANNOT BE READ costs one answer a bounded wait, and never fails one', async (t) => {
   const good = await serve(json(kiosk));
   install('display', { provides: [], port: 1 });
   install('kiosk', { port: good.port });
-
   const { collectTopology } = fresh();
   catalogue = never;
-  const started = performance.now();
-  assert.deepEqual(statuses(await collectTopology()), { kiosk: 'ok' }, 'the app it would have told us about is left out');
-  assert.ok(performance.now() - started < 1_000);
+  const timed = async (catalogTimeoutMs: number) => {
+    const started = performance.now();
+    assert.deepEqual(statuses(await collectTopology({ catalogTimeoutMs })), { kiosk: 'ok' }, 'the app it would have told us about is left out');
+    return performance.now() - started;
+  };
+  const first = await timed(300);
+  assert.ok(first > 250 && first < 1_500, `it waits, but not for ever (${Math.round(first)} ms)`);
+  assert.ok((await timed(60_000)) < 2_000, 'and the next, ten seconds on, does not wait at all');
 
+  // An offline masjid with the page left open for an hour: every try is a warning with a stack.
   catalogue = json('down', 503);
-  const again = fresh().collectTopology;
-  for (let i = 0; i < 3; i++) assert.deepEqual(statuses(await again()), { kiosk: 'ok' });
+  const offline = fresh().collectTopology;
+  let clock = performance.now();
+  t.mock.method(performance, 'now', () => clock);
+  for (let i = 0; i < 360; i++, clock += 10_000) assert.deepEqual(statuses(await offline()), { kiosk: 'ok' });
   await new Promise((r) => setTimeout(r, 50));
-  const complaints = warnings.filter((w) => /catalog/.test(w));
-  assert.equal(complaints.length, 1, 'and it is not asked, and does not complain, on every poll');
+  const complaints = warnings.filter((w) => /catalog/.test(w)).length;
+  assert.ok(complaints >= 1 && complaints <= 6, `not asked, and not complained about, on every poll (${complaints})`);
 });
 
 test('COULD NOT ASK DOCKER is "unreachable", never "stopped"', async () => {
@@ -344,7 +363,7 @@ test('a collection that failed is not shared: the next caller asks again', async
 const read = (devices: unknown[], links: unknown[] = []) => {
   const r = readSnapshot({ v: 1, devices, links });
   assert.ok(r && r !== 'too-old', 'expected a snapshot');
-  return { ...wire(r.snapshot), leftOut: r.leftOut };
+  return { ...wire(r.snapshot), leftOut: r.leftOut, unmasked: r.unmasked };
 };
 const cam = { id: 'cam', kind: 'camera', name: 'Imam camera', state: 'ok' };
 const tv = { id: 'tv', kind: 'screen', name: 'Main hall screen', state: 'ok' };
@@ -374,6 +393,7 @@ test('A LINK THAT IS NOT FULLY MASKED IS DROPPED — and the camera is kept', ()
     `rtsp://${B}@10.0.20.11:554/${B}?token=hunter2`,
     `rtsp://10.0.20.11:554?token=hunter2`,
     'rtsps://10.0.20.11:7441/hunter2',
+    'rtsp://10.0.20.11/123456',
     `rtsps://10.0.20.11:7441/${B}/hunter2`,
     `rtsps://10.0.20.11:7441/${B}#hunter2`,
     'rtsp://user%3Ahunter2%4010.0.20.11/',
@@ -391,7 +411,9 @@ test('A LINK THAT IS NOT FULLY MASKED IS DROPPED — and the camera is kept', ()
   ];
   for (const link of leaky) {
     assert.equal(isMaskedLink(link), false, `must be refused: ${link}`);
-    assert.deepEqual(read([{ ...cam, link }]).devices, [cam], 'only the link goes');
+    const r = read([{ ...cam, link }]);
+    assert.deepEqual(r.devices, [cam], 'only the link goes');
+    assert.equal(r.unmasked, link !== '', 'and its author can be told');
   }
   const masked = [
     `rtsp://${B}@10.0.20.11:554/${B}`,
@@ -401,7 +423,11 @@ test('A LINK THAT IS NOT FULLY MASKED IS DROPPED — and the camera is kept', ()
     `rtsp://${B}@[fd00::12]:554/${B}`,
     `rtsp://${B}`, // Display's answer when it cannot tell the host from the password
   ];
-  for (const link of masked) assert.deepEqual(read([{ ...cam, link }]).devices, [{ ...cam, link }], link);
+  for (const link of masked) {
+    const r = read([{ ...cam, link }]);
+    assert.deepEqual(r.devices, [{ ...cam, link }], link);
+    assert.equal(r.unmasked, false);
+  }
   // A quarter of a megabyte of bullets must not tie the daemon up in the pattern.
   const started = performance.now();
   assert.equal(isMaskedLink(`rtsp://${'•'.repeat(80_000)}!`), false);
@@ -423,6 +449,18 @@ test('one bad device costs itself, not the others; a bad detail costs only that 
   assert.deepEqual(r.devices, [cam, tv, { ...tv, id: 'tv2', state: 'unknown' }]);
   assert.equal(r.leftOut, true);
   assert.equal(read([cam, tv]).leftOut, false);
+});
+
+test('a name nobody could see is no name, and no text can turn the words beside it around', () => {
+  // Escapes on purpose: written out, these are invisible here too.
+  for (const name of ['', '   ', '\u0000\u202e\u2066', '\u200b', '\u200e']) {
+    const r = read([cam, { ...tv, name }]);
+    assert.deepEqual(r.devices, [cam], JSON.stringify(name));
+    assert.equal(r.leftOut, true);
+  }
+  const r = read([{ ...cam, name: '\u202egnp.exe\u0000\u0007\n\u2066 x \u2069', room: ' \u202b ' }, { ...tv, name: 'قاعة الصلاة 2', room: '\u{1f468}\u200d\u{1f467}' }]);
+  assert.deepEqual(r.devices, [{ ...cam, name: 'gnp.exe     x' }, { ...tv, name: 'قاعة الصلاة 2', room: '\u{1f468}\u200d\u{1f467}' }]);
+  assert.equal(r.leftOut, false, 'a blank room costs only the room');
 });
 
 test('the first of two devices with the same id is the one', () => {
@@ -533,13 +571,19 @@ test('NOTHING AN APP SAID IS LOGGED, and the same trouble is written down once',
   const secret = 'Imam camera rtsp://admin:hunter2@10.0.20.11/stream';
   install('broken', { port: (await serve(json(`{"v":1,"devices":[{"name":"${secret}"`))).port });
   install('failing', { port: (await serve(json({ error: secret }, 500))).port });
-  install('untidy', { port: (await serve(json({ v: 1, devices: [{ ...cam, name: secret, link: secret }, { name: secret }], links: [] }))).port });
+  install('untidy', { port: (await serve(json({ v: 1, devices: [{ ...cam, name: secret }, { name: secret }], links: [] }))).port });
+  install('leaky', { port: (await serve(json({ v: 1, devices: [{ ...cam, name: secret, link: 'rtsp://admin:hunter2@10.0.20.11/stream' }], links: [] }))).port });
   install('fine', { port: (await serve(json(display))).port });
   const { collectTopology } = fresh();
   for (let i = 0; i < 3; i++) await collectTopology();
   assert.deepEqual(
     warnings.filter((w) => /Topology/.test(w)).sort(),
-    ['Topology: broken (bad_response).', 'Topology: failing (http_500).', 'Topology: untidy (partly_invalid).'],
+    [
+      'Topology: broken (bad_response).',
+      'Topology: failing (http_500).',
+      'Topology: leaky (link_not_masked).',
+      'Topology: untidy (partly_invalid).',
+    ],
   );
   assert.doesNotMatch(warnings.join('\n'), /hunter2|Imam|Main hall|rtsp|10\.0\.20/);
 });
@@ -602,4 +646,22 @@ test('the fixture is what the core would really answer, and has one of everythin
   ]);
   const status = [...topologyEveryState.apps, ...topologyEveryTrouble.apps].map((a) => a.status);
   assert.deepEqual([...new Set(status)].sort(), ['ok', 'stopped', 'too-old', 'unreachable']);
+});
+
+test('THE INVENTED MASJID NEVER SHIPS: a page loads the fixture only in development', () => {
+  // A plain import builds without a word, and puts it in the product.
+  const ships = (src: string) =>
+    /\b(?:import|export)\s+(?!type\b)[^'"();]*['"][^'"]*core\/test\//.test(src) ||
+    (/\bimport\(\s*['"][^'"]*core\/test\//.test(src) && !src.includes('import.meta.env.DEV'));
+  const from = "'../../../core/test/fixtures/topology'";
+  assert.ok(ships(`import { topologyFixture } from ${from};`));
+  assert.ok(ships(`import {\n  topologyFixture,\n} from ${from};`));
+  assert.ok(ships(`const f = await import(${from});`));
+  assert.ok(!ships(`if (import.meta.env.DEV) void import(${from}).then(use);`));
+  assert.ok(!ships(`import type { topologyFixture } from ${from};`));
+
+  const ui = path.join(__dirname, '..', '..', 'ui', 'src');
+  const files = (fs.readdirSync(ui, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f));
+  assert.ok(files.length > 50, 'found the pages');
+  assert.deepEqual(files.filter((f) => ships(fs.readFileSync(path.join(ui, f), 'utf8'))), []);
 });
