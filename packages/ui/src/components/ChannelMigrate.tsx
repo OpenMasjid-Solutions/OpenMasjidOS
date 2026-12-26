@@ -22,7 +22,6 @@ import { useTranslation } from 'react-i18next';
 import { trpc } from '../lib/trpc';
 import { isPrerelease } from '../lib/version';
 import { appUpdateEnding } from '../lib/update-endings';
-import { StatusDot } from '../console/StatusDot';
 import { LogStream } from './LogStream';
 
 interface PendingApp {
@@ -76,12 +75,12 @@ export function ChannelMigrate({
   // What each stream said, not that it ended (lib/update-endings.ts): "All your apps are
   // now on Stable" was shown over a run in which one had been refused or put back — and
   // "Now updating OpenMasjidOS itself" over an OS step that changed nothing.
-  const [moved, setMoved] = useState(0);
+  const [notMoved, setNotMoved] = useState<string[]>([]);
   const [osUnchanged, setOsUnchanged] = useState(false);
-  const allMoved = moved === apps.length;
+  const allMoved = notMoved.length === 0;
   const appsSummary = allMoved
     ? t('settings.channelMigrateDone', { label: channelLabel })
-    : t('settings.channelMigratePartial', { moved, total: apps.length, label: channelLabel });
+    : t('settings.channelMigratePartial', { moved: apps.length - notMoved.length, total: apps.length, label: channelLabel });
 
   // Once every app has moved, bring the OS across too. Automatic rather than
   // another button: the admin already confirmed the channel change, and leaving the
@@ -101,34 +100,38 @@ export function ChannelMigrate({
   return (
     <div className="st-stack">
       <p role="status">
-        {appsDone
-          ? osStarted
-            ? osUnchanged
-              ? `${allMoved ? '' : `${appsSummary} `}${t('settings.channelMigrateOsUnchanged')}`
-              : allMoved
-                ? t('settings.channelMigrateOs', { label: channelLabel })
-                : `${appsSummary} ${t('settings.channelMigrateOsNow')}`
-            : appsSummary
-          : t('settings.channelMigrateProgress', {
-              current: index + 1,
-              total: apps.length,
-              name: current?.name ?? '',
-              label: channelLabel,
-            })}
+        {!plan
+          ? t('common.working')
+          : !appsDone
+            ? t('settings.channelMigrateProgress', { current: index + 1, total: apps.length, name: current?.name ?? '', label: channelLabel })
+            : !osStarted
+              ? appsSummary
+              : osUnchanged
+                ? `${allMoved ? '' : `${appsSummary} `}${t('settings.channelMigrateOsUnchanged')}`
+                : allMoved
+                  ? t('settings.channelMigrateOs', { label: channelLabel })
+                  : `${appsSummary} ${t('settings.channelMigrateOsNow')}`}
       </p>
 
-      {/* One app at a time. `key` forces a fresh stream per app — without it React
-          would reuse the socket and the next app's output would never arrive. */}
-      {!appsDone && current && (
-        <LogStream
-          key={current.id}
-          wsPath={`/api/apps/update?id=${encodeURIComponent(current.id)}`}
-          onClosed={(code, opened) => {
-            if (appUpdateEnding(code, opened) === 'updated') setMoved((n) => n + 1);
-            utils.apps.get.invalidate({ id: current.id });
-            setIndex((i) => i + 1);
-          }}
-        />
+      {/* One app at a time. An app that did not move keeps its messages on screen: they are
+          the only place that says why, and the summary points at them. */}
+      {apps.map(
+        (app, i) =>
+          (i === index || notMoved.includes(app.id)) && (
+            <div key={app.id}>
+              <h3 className="st-strong">
+                <bdi>{app.name}</bdi>
+              </h3>
+              <LogStream
+                wsPath={`/api/apps/update?id=${encodeURIComponent(app.id)}`}
+                onClosed={(code, opened) => {
+                  if (appUpdateEnding(code, opened) !== 'updated') setNotMoved((ids) => [...ids, app.id]);
+                  utils.apps.get.invalidate({ id: app.id });
+                  setIndex(i + 1);
+                }}
+              />
+            </div>
+          ),
       )}
 
       {/* The OS last: this stream ends with the dashboard restarting under us. A close
@@ -141,12 +144,6 @@ export function ChannelMigrate({
             if (!opened || (code >= 4000 && code <= 4999)) setOsUnchanged(true);
           }}
         />
-      )}
-
-      {appsDone && !plan?.os && (
-        <p>
-          <StatusDot status={allMoved ? 'ok' : 'attention'} showLabel label={appsSummary} />
-        </p>
       )}
     </div>
   );
