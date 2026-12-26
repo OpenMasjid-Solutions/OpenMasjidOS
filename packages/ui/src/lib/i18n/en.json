@@ -1057,6 +1057,18 @@
       "title": "This page isn't ready yet",
       "body": "It's coming in a later update. Everything you can do today is still where it was."
     },
+    "lists": {
+      "filters": "Filters",
+      "toggleFilters": "Hide or show filters",
+      "clearFilters": "Clear filters",
+      "noMatch": "Nothing matches these filters",
+      "noMatchBody": "Untick a filter or change your search to see more.",
+      "withCount": "{{label}} ({{n, number}})",
+      "pages": "Pages",
+      "previous": "Previous page",
+      "next": "Next page",
+      "shown": "{{from, number}} to {{to, number}} of {{total, number}}"
+    },
     "kit": {
       "title": "Component sheet",
       "theme": "Theme",
@@ -1162,7 +1174,31 @@
       "textColours": "Text",
       "statusColours": "Status and accent",
       "series": "Data series",
-      "sample": "Main hall screen"
+      "sample": "Main hall screen",
+      "lists": "Filters, table and detail panel",
+      "rows": "How many rows",
+      "devices": "Devices",
+      "deviceCount_one": "{{count}} device",
+      "deviceCount_other": "{{count}} devices",
+      "type": "Type",
+      "room": "Room",
+      "fromApp": "From app",
+      "connectedTo": "Connected to",
+      "details": "Details",
+      "lastSeen": "Last seen",
+      "screen": "Screen",
+      "kiosk": "Kiosk",
+      "camera": "Camera",
+      "encoder": "RTSP encoder",
+      "screens": "Screens",
+      "kiosks": "Kiosks",
+      "cameras": "Cameras",
+      "encoders": "RTSP encoders",
+      "noDevices": "No devices yet",
+      "noDevicesBody": "Screens, kiosks and cameras show up here once an app has them.",
+      "openStore": "Open the App Store",
+      "showOnMap": "Show on map",
+      "manage": "Manage in {{app}}"
     }
   }
 }

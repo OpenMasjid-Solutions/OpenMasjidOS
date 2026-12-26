@@ -296,3 +296,160 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   .c-info { position: relative; }
   .c-info::after { content: ''; position: absolute; inset: -14px; }
 }
+
+/* ── List pages: page, filters, table, detail panel ────── */
+/* The px here are the drawn size of a small part, like the ones above. */
+.c-page {
+  position: relative;
+  isolation: isolate; /* the panel and the handle stack inside the page, never over the shell */
+  display: flex;
+  block-size: 100%;
+  overflow: hidden;
+  overflow: clip; /* and nothing may scroll it either, such as a focus on the panel sliding in */
+}
+.c-page__content {
+  position: relative;
+  flex: 1;
+  min-inline-size: 0;
+  overflow: auto;
+  scroll-padding-block-start: 32px; /* a row that takes the focus stops below the sticky header */
+  padding: 0 calc(var(--gap) * 2) calc(var(--gap) * 3);
+}
+/* Not padding: a sticky header would stop below it, with the rows showing through above. */
+.c-page__content::before { content: ''; display: block; block-size: var(--pad); }
+.c-page__content--flush { padding: 0; }
+.c-page__content--flush::before { content: none; }
+.console .c-page__content:focus { outline: none; }
+.c-page__head { display: flex; align-items: center; gap: var(--gap); margin-block: calc(var(--gap) / 4) calc(var(--gap) * 1.25); padding-inline: var(--gap); }
+.c-tile { display: grid; place-items: center; flex: none; inline-size: 28px; block-size: 28px; border-radius: var(--r-md); background: var(--surface-2); color: var(--text-1); }
+.c-tile--lg { inline-size: 56px; block-size: 56px; border-radius: var(--r-md); }
+
+/* Filters. Closed, the column slides out past the edge and only its handle is left. */
+.c-filters {
+  position: relative;
+  flex: none;
+  inline-size: var(--filter-w);
+  border-inline-end: 1px solid var(--line);
+  transition: margin-inline-start var(--t-panel) var(--ease);
+}
+.c-filters[data-open='false'] { margin-inline-start: calc(var(--filter-w) * -1); }
+.c-filters__body { display: flex; flex-direction: column; block-size: 100%; background: var(--bg); }
+/* Out of reach of Tab, once it has slid away. */
+.c-filters[data-open='false'] .c-filters__body { visibility: hidden; transition: visibility 0s var(--t-panel); }
+.c-filters__scroll { flex: 1; min-block-size: 0; overflow-y: auto; padding: var(--pad); }
+.c-filters__scroll > * + .c-search { margin-block-start: var(--gap); }
+.c-filters__scroll > :not(.c-fsec) + .c-fsec { margin-block-start: calc(var(--gap) * 2); }
+.c-filters__handle {
+  position: absolute;
+  inset-block-start: var(--pad);
+  inset-inline-end: -12px;
+  z-index: 5;
+  inline-size: 22px;
+  block-size: 34px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.c-filters[data-open='false'] .c-filters__handle { inset-inline-end: -24px; }
+.c-filters__handle .c-icon { inline-size: 14px; block-size: 14px; transition: transform var(--t-panel) var(--ease); }
+.c-filters[data-open='false'] .c-filters__handle--edge .c-icon { transform: scaleX(-1); }
+[dir='rtl'] .c-filters__handle--edge .c-icon { scale: -1 1; } /* its own property, so the two turns add up */
+.c-fsec { margin-block-start: calc(var(--gap) * 1.25); padding-block-start: calc(var(--gap) * 1.25); border-block-start: 1px solid var(--line); }
+.c-fsec summary { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--gap) / 4) var(--gap) calc(var(--gap) * 0.75); color: var(--text-1); font-size: var(--fs-mini); font-weight: 600; cursor: pointer; }
+.c-fsec summary::-webkit-details-marker { display: none; }
+.c-fsec summary .c-icon { inline-size: 14px; block-size: 14px; }
+.c-fsec:not([open]) summary .c-icon { transform: rotate(180deg); }
+.c-fsec .c-check { display: flex; }
+.c-filters__links { display: grid; justify-items: start; gap: var(--gap); padding: var(--gap) calc(var(--gap) * 2.5) calc(var(--gap) * 1.75); border-block-start: 1px solid var(--line); }
+
+/* Table. A cell gives way before the page scrolls sideways: its words end in "…". */
+.c-list { container-type: inline-size; }
+.c-table { inline-size: 100%; border-collapse: collapse; white-space: nowrap; scroll-margin-block-start: -32px; /* the header is its own */ }
+/* The row sticks, not each cell: cells become a layer each, and some of their words are drawn thinner. */
+.c-table thead { position: sticky; inset-block-start: 0; z-index: 2; }
+.c-table th {
+  block-size: 32px;
+  padding: 0;
+  padding-inline-end: var(--pad);
+  background: var(--bg);
+  box-shadow: inset 0 -1px var(--line); /* a border would scroll away under the header */
+  color: var(--text-1);
+  font-weight: 600;
+  text-align: start;
+}
+.c-table th button { position: relative; font-weight: inherit; }
+.c-table th[aria-sort] { color: var(--accent); }
+/* In the gap after the words, so the columns don't move. */
+.c-table th .c-icon { position: absolute; inset-inline-start: 100%; inset-block: 0; margin-block: auto; inline-size: 12px; block-size: 12px; stroke-width: 2; }
+.c-table td { max-inline-size: 340px; block-size: var(--row-h); padding: 0; padding-inline-end: var(--pad); border-block-end: 1px solid var(--line); }
+.c-table :is(th, td):first-child { padding-inline-start: var(--gap); }
+.c-list--dense .c-table td, .c-list--dense .c-skel__row { block-size: var(--row-h-dense); }
+.c-table .c-table__center { text-align: center; }
+.c-table .c-table__end { text-align: end; }
+/* A grid whose one track may shrink to nothing: the column still asks for the width of its words. */
+.c-table__fit { display: grid; grid-template-columns: minmax(0, 1fr); }
+.c-table__name .c-table__fit { min-inline-size: 128px; }
+.c-table__fit > div { overflow: hidden; text-overflow: ellipsis; text-align: -webkit-match-parent; text-align: match-parent; }
+.c-cell { display: flex; align-items: center; gap: calc(var(--gap) * 1.25); }
+.c-cell > bdi { overflow: hidden; text-overflow: ellipsis; }
+.c-table__open { cursor: pointer; }
+.c-table tbody tr:hover { background: var(--row-hover); }
+.c-table tbody tr[aria-current] { background: var(--row-selected); }
+.c-table__dim { color: var(--text-4); }
+.console .c-table tbody :focus-visible { outline-offset: -2px; }
+@media (min-width: 900px) {
+  /* What a phone keeps matters most, so its words stay whole and the other columns give way. */
+  .c-table td:not(.c-table__wide, .c-table__name) .c-table__fit { inline-size: max-content; min-inline-size: 100%; max-inline-size: 200px; }
+  /* In a crowded table one long name must not cut every other column. It still gets any room left over. */
+  .c-table:has(.c-table__spare) .c-table__name { max-inline-size: 200px; }
+}
+@container (max-width: 899.98px) {
+  .c-table__spare { display: none; }
+}
+.c-pager { display: flex; align-items: center; gap: var(--gap); padding-block: calc(var(--gap) * 1.25); font-size: var(--fs-small); }
+.c-pager .c-iconbtn[aria-disabled='true'] { background: none; color: var(--text-disabled); cursor: default; }
+
+/* Detail panel */
+.c-panel { position: absolute; inset-block: 0; inset-inline-end: 0; z-index: 20; display: flex; flex-direction: column; inline-size: min(var(--panel-w), 100%); background: var(--bg); }
+/* The shadow falls on the content, so it turns round with the page. */
+.c-panel::before { content: ''; position: absolute; inset: 0; z-index: -1; box-shadow: var(--shadow-panel); pointer-events: none; }
+[dir='rtl'] .c-panel::before { transform: scaleX(-1); }
+.c-panel__head { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; align-items: center; min-block-size: 40px; padding: calc(var(--gap) * 0.75) var(--pad); }
+.c-panel__title { grid-column: 2; overflow: hidden; color: var(--text-1); font-weight: 600; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.console .c-panel__title:focus-visible { outline-offset: -2px; }
+.c-panel__tabbed { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
+.c-panel__tabs { flex: none; margin: 0 var(--pad) var(--gap); }
+.c-panel__tabs button[aria-selected='true'] { background: var(--surface-2); color: var(--accent); }
+.c-panel__tabs .c-icon { inline-size: 20px; block-size: 20px; }
+.c-panel__body { display: grid; flex: 1; align-content: start; gap: var(--gap); min-block-size: 0; overflow-y: auto; padding: 0 var(--pad) calc(var(--gap) * 2); }
+.console .c-panel__body:focus-visible { outline-offset: -2px; }
+.c-panel .c-card--panel { padding-block: 14px; } /* drawn a little roomier here than a card on a page */
+
+@media (max-width: 899.98px) {
+  .c-page__content { padding-inline: var(--pad); }
+  .c-page__content--flush { padding: 0; }
+  .c-table__wide { display: none; }
+  /* The column becomes a sheet over the page, opened by a button at the bottom corner. */
+  .c-filters { position: static; inline-size: 0; border: 0; }
+  .c-filters[data-open='false'] { margin: 0; }
+  .c-filters__body { position: absolute; inset-block: 0; inset-inline-start: 0; z-index: 15; inline-size: 100%; transition: inset-inline-start var(--t-panel) var(--ease); }
+  .c-filters[data-open='false'] .c-filters__body { inset-inline-start: -100%; transition: inset-inline-start var(--t-panel) var(--ease), visibility 0s var(--t-panel); }
+  .c-filters__handle, .c-filters[data-open='false'] .c-filters__handle { inset-block: auto var(--pad); inset-inline: var(--pad) auto; z-index: 16; inline-size: 44px; block-size: 44px; border-color: var(--line-strong); border-radius: var(--r-md); background: var(--surface-2); color: var(--text-1); }
+  .c-filters__handle .c-icon { inline-size: 16px; block-size: 16px; }
+  /* Nothing may hide under that button: not the links, the pager or the last row. */
+  .c-filters__links { min-block-size: calc(44px + var(--pad) * 2); align-content: center; padding-inline-start: calc(44px + var(--pad) * 2); }
+  .c-filters ~ .c-page__content:not(.c-page__content--flush) { padding-block-end: calc(44px + var(--pad) * 2); }
+  .c-panel { inline-size: 100%; }
+  /* What the sheet or the panel covers is out of reach too, once it has slid over it. A panel
+     on its way out is inert, and the focus is already going back to its row. */
+  .c-filters[data-open='true'] ~ .c-page__content,
+  .c-page > :has(~ .c-panel:not([inert])) { visibility: hidden; transition: visibility 0s var(--t-panel); }
+}
+@media (pointer: coarse) {
+  .c-filters__handle--edge::after { content: ''; position: absolute; inset: -5px -11px; }
+  .c-fsec summary { min-block-size: 44px; }
+  .c-table th button::after { content: ''; position: absolute; inset: -13px calc(var(--pad) * -0.5); }
+  .c-filters__links { gap: 0; }
+  .c-filters__links .c-link { min-block-size: 44px; }
+  .c-panel__head { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+  .c-panel__tabs { block-size: 44px; }
+}
