@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (C) 2026 OpenMasjid-Solutions */
+/* The Devices and Apps pages. Everything they share with the other pages is in console.css. */
+/* On two lines on a phone: "Battery 1…" would be another number. */
+.apps-attention { color: var(--warn); white-space: normal; }
+.apps-version { display: inline-flex; align-items: center; gap: var(--gap); }
+.apps-version > .c-link { padding-inline-start: var(--gap); border-inline-start: 1px solid var(--line-strong); }
+/* The ⋮ stays under the other rows' when an app has nothing to open. */
+.apps-actions { display: inline-grid; grid-template-columns: 1fr 1fr; }
+.apps-actions > :last-child { grid-column: 2; }
+/* Half a version number says nothing, and cutting one would take its Update link with it. */
+.c-table__fit:has(.apps-whole, .apps-version) { inline-size: max-content; }
+
+/* An app's own picture, in the tile the other pages keep for icons. */
+:is(.apps-name, .apps-who) .app-icon { border-radius: var(--r-md); font-size: var(--fs-app); }
+
+.apps-who { display: flex; align-items: center; gap: var(--gap); }
+.apps-who > :last-child { min-inline-size: 0; }
+.apps-who + * { margin-block-start: calc(var(--gap) * 1.25); }
+/* The two pages' own panels. The old dashboard loads this file for the logs, so no rule here may
+   be about every panel. */
+.apps-panel { display: contents; }
+/* Each line reads in its own direction, on the page's side. */
+.apps-panel .c-card--panel > p { margin-block: var(--gap); color: var(--text-3); text-align: match-parent; unicode-bidi: plaintext; }
+.apps-panel .c-card__head + p { margin-block-start: 0; }
+.apps-panel .c-card--panel > .c-btn { inline-size: 100%; margin-block-start: calc(var(--gap) * 1.25); }
+.apps-panel .apps-who + .c-btn { margin-block-start: calc(var(--gap) * 1.75); }
+.apps-stack { display: grid; gap: var(--gap); }
+
+.app-logs__acts { display: flex; gap: var(--pad); }
+.app-logs {
+  max-block-size: 62vh;
+  margin: 0;
+  overflow-y: auto;
+  color: var(--text-2);
+  font: var(--fs-small)/1.6 var(--mono);
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.app-logs--short { max-block-size: 30vh; }
+:is(.c-panel, .c-dialog) .app-review__reasons { font: inherit; }

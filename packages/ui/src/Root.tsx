@@ -24,13 +24,13 @@ import { Dashboard } from './routes/Dashboard';
 // load on demand, splitting them (and their deps) out of the initial download.
 const Store = lazy(() => import('./routes/Store').then((m) => ({ default: m.Store })));
 const StoreCustom = lazy(() => import('./routes/StoreCustom').then((m) => ({ default: m.StoreCustom })));
-const AppDetail = lazy(() => import('./routes/AppDetail').then((m) => ({ default: m.AppDetail })));
 const Files = lazy(() => import('./routes/Files').then((m) => ({ default: m.Files })));
 const Settings = lazy(() => import('./routes/Settings').then((m) => ({ default: m.Settings })));
 const NotFound = lazy(() => import('./routes/NotFound').then((m) => ({ default: m.NotFound })));
 const Topology = lazy(() => import('./routes/Topology').then((m) => ({ default: m.Topology })));
 const Devices = lazy(() => import('./routes/Devices').then((m) => ({ default: m.Devices })));
 const Apps = lazy(() => import('./routes/Apps').then((m) => ({ default: m.Apps })));
+const ToAppPanel = lazy(() => import('./routes/Apps').then((m) => ({ default: m.ToAppPanel })));
 const Alerts = lazy(() => import('./routes/Alerts').then((m) => ({ default: m.Alerts })));
 // The console page that is not built yet (console/Placeholders.tsx).
 const Soon = lazy(() => import('./console/Placeholders').then((m) => ({ default: m.Soon })));
@@ -102,9 +102,10 @@ export function Root() {
           caught here, for that page alone, and says what to do. Keyed on the page, so
           going to another page tries again — and every Settings section is ONE page:
           keyed on the full address, each section click remounted Settings, and with it
-          the restore upload, a restore's progress and the update dialog (§13.5). */}
+          the restore upload, a restore's progress and the update dialog (§13.5). So is
+          every app: /apps/<id> is a panel on the Apps page. */}
       <ErrorBoundary
-        key={location.pathname.startsWith('/settings') ? '/settings' : location.pathname}
+        key={/^\/(settings|apps)(?=\/|$)/.exec(location.pathname)?.[0] ?? location.pathname}
         fallback={<PageLoadFailed />}
       >
         <Suspense fallback={<Skeleton rows={8} />}>
@@ -115,7 +116,7 @@ export function Root() {
             <Route path="/topology" element={<Topology />} />
             <Route path="/devices" element={<Devices />} />
             <Route path="/apps" element={<Apps />} />
-            <Route path="/apps/:id" element={<AppDetail />} />
+            <Route path="/apps/:id" element={<ToAppPanel />} />
             <Route path="/activity" element={<Soon page="activity" />} />
             <Route path="/alerts" element={<Alerts />} />
             <Route path="/files" element={<Files />} />
