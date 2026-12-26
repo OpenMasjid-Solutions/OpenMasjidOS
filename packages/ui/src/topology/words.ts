@@ -83,7 +83,11 @@ export function useDeviceWords() {
     /** What to do about it, for the panel. Null when there is nothing to do. */
     help(d: Device): string | null {
       const app = d.app.name;
-      if (d.state === 'unknown') return t('console.device.help.unknown', { app });
+      if (d.state === 'unknown') {
+        // The app did answer: it is the app that can't tell, and the state says that already.
+        if (d.app.status === 'ok') return null;
+        return d.app.status === 'stopped' ? t('console.map.appOff', { app }) : t('console.device.help.unknown', { app });
+      }
       if (staleTimes(d)) return t('console.device.help.staleTimes', { app });
       switch (d.reason) {
         case 'no-picture':
