@@ -122,8 +122,10 @@ export function buildGraph({ apps, devices, links, remote, rtl }: GraphInput): M
     sourceRow.slots.forEach((slot, i) => {
       const x = start + (feedWidth - sourceRow.width) / 2 + slot.x;
       const device = shown[i];
-      if (!device) middle.push({ id: `more:${app.id}`, kind: 'more', app, folded, status: 'idle', x, y: slot.y });
-      else {
+      if (!device) {
+        const status = folded.every((d) => d.state === 'unknown') ? 'unknown' : 'idle';
+        middle.push({ id: `more:${app.id}`, kind: 'more', app, folded, status, x, y: slot.y });
+      } else {
         put(middle, device, x, slot.y);
         place.set(device.key, x);
       }
@@ -202,7 +204,7 @@ function join(nodes: MapNode[], links: DeviceLink[]): MapEdge[] {
   };
 
   add('remote', 'server', 'link');
-  const fed = new Set(links.filter((l) => l.type === 'shows' && byId.has(l.from)).map((l) => l.to));
+  const fed = new Set(links.filter((l) => l.type === 'shows').map((l) => l.to));
   for (const n of nodes) {
     if (n.kind === 'app') add('server', n.id, 'link');
     else if (n.kind === 'more') add(appNode(n.app.id), n.id, 'link');

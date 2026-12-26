@@ -33,6 +33,24 @@ export function withLastKnown(apps: TopologyApp[], memory: Map<string, Snapshot>
   });
 }
 
+const WORST_FIRST: Device['state'][] = ['offline', 'attention', 'unknown', 'ok', 'idle'];
+/** The order a list starts in: what somebody should see to comes first. */
+export const worstFirst = (a: Pick<Device, 'state'>, b: Pick<Device, 'state'>) =>
+  WORST_FIRST.indexOf(a.state) - WORST_FIRST.indexOf(b.state);
+
+/** "2 days ago", in the reader's language. */
+export function ago(iso: string, now = Date.now()): string {
+  const then = Date.parse(iso);
+  const seconds = (then - now) / 1000;
+  const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  if (seconds > -60) return relative.format(0, 'second');
+  if (seconds > -3600) return relative.format(Math.ceil(seconds / 60), 'minute');
+  if (seconds > -86_400) return relative.format(Math.ceil(seconds / 3600), 'hour');
+  // By the calendar: 47 hours ago is never "yesterday".
+  const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
+  return relative.format(Math.round((midnight(then) - midnight(now)) / 86_400_000), 'day');
+}
+
 /** Every device and link of every app, in the order they came. */
 export function flatten(apps: TopologyApp[]): { devices: Device[]; links: DeviceLink[] } {
   return {

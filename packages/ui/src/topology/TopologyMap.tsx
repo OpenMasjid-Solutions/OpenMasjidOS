@@ -387,7 +387,7 @@ export function useNodeWords(links: DeviceLink[], devices: Device[], address: st
         case 'server':
           return address;
         case 'more':
-          return words.state('idle');
+          return words.state(n.status);
         case 'device':
           return deviceSays(n.device);
         case 'app': {

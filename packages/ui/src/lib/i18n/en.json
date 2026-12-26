@@ -1109,7 +1109,7 @@
       "appVersion": "App version",
       "turned": "Turned",
       "asMounted": "As mounted",
-      "degrees": "{{n, number(style: unit; unit: degree)}}",
+      "degrees": "{{n, number(style: unit; unit: degree; unitDisplay: narrow)}}",
       "battery": "Battery",
       "percent": "{{n, number(style: percent)}}",
       "serial": "Serial",

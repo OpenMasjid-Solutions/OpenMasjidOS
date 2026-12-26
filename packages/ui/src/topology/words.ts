@@ -5,7 +5,7 @@ import { CalendarClock, Cable, Cctv, Nfc, Tablet, Tv, type LucideIcon } from 'lu
 import { format } from '../components/Clock';
 import type { Status } from '../console/types';
 import { usePrefs } from '../lib/prefs';
-import type { Device, DeviceKind, DeviceLink } from './devices';
+import { ago, type Device, type DeviceKind, type DeviceLink } from './devices';
 
 export const KIND_ICON: Record<DeviceKind, LucideIcon> = {
   timetable: CalendarClock,
@@ -16,21 +16,10 @@ export const KIND_ICON: Record<DeviceKind, LucideIcon> = {
   reader: Nfc,
 };
 
-/** "2 days ago", in the reader's language. */
-function ago(iso: string): string {
-  const seconds = Math.min(0, (Date.parse(iso) - Date.now()) / 1000);
-  const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
-  if (seconds > -60) return relative.format(0, 'second');
-  if (seconds > -3600) return relative.format(Math.ceil(seconds / 60), 'minute');
-  if (seconds > -86_400) return relative.format(Math.ceil(seconds / 3600), 'hour');
-  return relative.format(Math.ceil(seconds / 86_400), 'day');
-}
-
 /** What the map and the device list call things, so the two never disagree. */
 export function useDeviceWords() {
   const { t } = useTranslation();
   const { clock24h, timezone } = usePrefs();
-  const clock = (at: Date, zone = timezone) => format(at, clock24h, zone).time;
 
   const kinds: Record<DeviceKind, string> = {
     timetable: t('console.device.kind.timetable'),
@@ -107,10 +96,12 @@ export function useDeviceWords() {
     why(link: DeviceLink): string {
       if (link.why === 'schedule')
         return link.ruleName ? t('console.device.why.schedule', { rule: link.ruleName }) : t('console.device.why.onSchedule');
-      if (link.why === 'override')
-        return link.until == null
-          ? t('console.device.why.byHand')
-          : t('console.device.why.byHandUntil', { time: clock(new Date(link.until)) });
+      if (link.why === 'override') {
+        if (link.until == null) return t('console.device.why.byHand');
+        const { date, time } = format(new Date(link.until), clock24h, timezone);
+        // A time alone is read as the next one.
+        return t('console.device.why.byHandUntil', { time: link.until - Date.now() < 86_400_000 ? time : `${date}, ${time}` });
+      }
       return t('console.device.why.usual');
     },
 
@@ -119,7 +110,7 @@ export function useDeviceWords() {
       // A wall-clock time at the masjid, not a moment: 2023-01-01 was a Sunday, read and written in UTC.
       const at = (time?: string) => {
         const [, h, m] = /^(\d{1,2}):(\d{2})$/.exec(time ?? '') ?? [];
-        return h ? clock(new Date(Date.UTC(2023, 0, 1, Number(h), Number(m))), 'UTC') : null;
+        return h ? format(new Date(Date.UTC(2023, 0, 1, Number(h), Number(m))), clock24h, 'UTC').time : null;
       };
       const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: 'UTC' });
       const days = [...new Set(link.days ?? [])].sort((a, b) => a - b);

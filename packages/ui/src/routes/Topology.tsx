@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Network, SearchX, Table2, Tv, Unplug } from 'lucide-react';
@@ -15,6 +15,7 @@ import { matchesTicked } from '../console/list';
 import { Notice, TechnicalDetails } from '../console/Notice';
 import { Page } from '../console/Page';
 import { Segmented } from '../console/Segmented';
+import { lostContact } from '../console/shell/tabs';
 import { Skeleton } from '../console/Skeleton';
 import { StatusDot } from '../console/StatusDot';
 import { Toggle } from '../console/Toggle';
@@ -24,9 +25,9 @@ import { launchApp } from '../lib/apps';
 import { errorText } from '../lib/errors';
 import { usePrefs } from '../lib/prefs';
 import { trpc } from '../lib/trpc';
-import type { Device, DeviceKind } from '../topology/devices';
-import { buildGraph, mapping, type MapNode } from '../topology/graph';
-import { NodePanel, ToApp, TurnOn } from '../topology/panels';
+import { worstFirst, type Device, type DeviceKind } from '../topology/devices';
+import { buildGraph, mapping, nextStart, type MapNode } from '../topology/graph';
+import { NodePanel, OpenIn, ToApp, TurnOn } from '../topology/panels';
 import { shortName, TopologyMap, useNodeWords } from '../topology/TopologyMap';
 import { useTopology } from '../topology/useTopology';
 import { KIND_ICON } from '../topology/words';
@@ -65,6 +66,14 @@ export function Topology() {
   const tunnel = trpc.cloudflare.status.useQuery(undefined, { refetchInterval: 30_000 }).data;
 
   const { apps = [], devices = [], links = [] } = topology.data ?? {};
+  // The map can hear that an app was turned off before the app list does. Until it has too, the
+  // page would say both "turned off" and "isn't answering", with nothing to turn it on.
+  const utils = trpc.useUtils();
+  const behind = apps.some((app) => app.status === 'stopped' && installed?.find((a) => a.id === app.id)?.running);
+  useEffect(() => {
+    if (behind) void utils.apps.list.invalidate();
+  }, [behind, topology.data]);
+
   const remote = !tunnel?.hasToken ? undefined : tunnel.running ? 'ok' : tunnel.enabled ? 'offline' : 'idle';
   const rtl = pageDir() === 'rtl';
   const graph = useMemo(() => buildGraph({ apps, devices, links, remote, rtl }), [topology.data, remote, rtl]);
@@ -87,7 +96,7 @@ export function Topology() {
     (folded && { id: folded.key, kind: 'device', device: folded, status: folded.state, x: 0, y: 0 });
   const selected = open && (graph.nodes.find((n) => n.kind === 'more' && n.folded.some((d) => d.key === open.id))?.id ?? open.id);
 
-  const screens = devices.filter((d) => d.kind === 'screen');
+  const screens = devices.filter((d) => d.kind === 'screen').sort(worstFirst);
   const counted = mappings ? screens : devices;
   const now = weekTime(timezone);
   const row = (d: Device) => {
@@ -111,9 +120,18 @@ export function Topology() {
   };
   const next = (d: Device) => {
     const { next: link, then } = row(d);
-    if (!link || !then) return null;
+    if (!link || !then) return '-';
     const when = words.device.when(link);
-    return when ? `${words.device.name(then)}, ${when}` : words.device.name(then);
+    return (
+      <>
+        <bdi>{words.device.name(then)}</bdi>
+        {when && (
+          <>
+            , <bdi>{when}</bdi>
+          </>
+        )}
+      </>
+    );
   };
   const type = (d: Device) => {
     const { source } = row(d);
@@ -126,7 +144,15 @@ export function Topology() {
     { id: 'now', header: t('console.map.showingNow'), phone: true, sort: (d) => row(d).source?.name, cell: (d) => cell(row(d).source) },
     { id: 'type', header: t('console.map.type'), spare: true, sort: type, cell: (d) => type(d) ?? '-' },
     { id: 'why', header: t('console.map.why'), sort: why, cell: (d) => why(d) ?? '-' },
-    { id: 'next', header: t('console.map.nextChange'), sort: next, cell: (d) => next(d) ?? '-' },
+    {
+      id: 'next',
+      header: t('console.map.nextChange'),
+      sort: (d) => {
+        const { next: link } = row(d);
+        return link && nextStart(link, now);
+      },
+      cell: next,
+    },
   ];
 
   const statusBox = (status: Status) => (
@@ -193,6 +219,9 @@ export function Topology() {
     );
   };
 
+  const display = installed?.find((a) => a.id === 'display');
+  const store = <Button onClick={() => navigate('/store')}>{t('console.map.openStore')}</Button>;
+
   const title = t('console.pages.topology');
   if (!topology.data && topology.isError)
     return (
@@ -214,7 +243,7 @@ export function Topology() {
   if (topology.data && apps.length === 0)
     return (
       <Page title={title}>
-        <EmptyState icon={Tv} title={t('console.map.emptyTitle')} action={<Button onClick={() => navigate('/store')}>{t('console.map.openStore')}</Button>}>
+        <EmptyState icon={Tv} title={t('console.map.emptyTitle')} action={store}>
           {t('console.map.emptyBody')}
         </EmptyState>
       </Page>
@@ -222,7 +251,8 @@ export function Topology() {
 
   const notices = (
     <>
-      {topology.isError && (
+      {/* The shell says it when it is the server that has gone quiet. */}
+      {topology.isError && !lostContact(topology) && (
         <Notice
           tone="warn"
           action={
@@ -308,7 +338,11 @@ export function Topology() {
                   {t('console.lists.noMatchBody')}
                 </EmptyState>
               ) : apps.every((a) => a.status === 'ok') ? (
-                <EmptyState icon={Tv} title={t('console.map.noScreens')}>
+                <EmptyState
+                  icon={Tv}
+                  title={t('console.map.noScreens')}
+                  action={display ? <OpenIn app={display}>{t('console.map.openApp', { app: shortName(display.name) })}</OpenIn> : installed && store}
+                >
                   {t('console.map.noScreensBody')}
                 </EmptyState>
               ) : (

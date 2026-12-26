@@ -237,7 +237,7 @@ function useTabs({ node, devices, links, installed, words, onOpen }: NodePanelPr
 }
 
 /** Everything that changes a device is done in the app it belongs to. */
-function OpenIn({ app, children }: { app: InstalledApp | undefined; children: ReactNode }) {
+export function OpenIn({ app, children }: { app: InstalledApp | undefined; children: ReactNode }) {
   const navigate = useNavigate();
   return (
     app && (
@@ -280,7 +280,8 @@ export function ToApp({ id, children }: { id: string; children: ReactNode }) {
 function AppFacts({ head, node, app, words }: { head: ReactNode; node: Extract<MapNode, { kind: 'app' }>; app: InstalledApp | undefined; words: NodeWords }) {
   const { t } = useTranslation();
   const check = trpc.apps.checkUpdate.useQuery({ id: node.app.id }).data;
-  const address = trpc.cloudflare.routes.useQuery().data?.apps.find((a) => a.id === node.app.id)?.publicUrl;
+  const routes = trpc.cloudflare.routes.useQuery().data;
+  const address = routes?.apps.find((a) => a.id === node.app.id)?.publicUrl;
   const name = words.name(node);
   return (
     <>
@@ -294,7 +295,7 @@ function AppFacts({ head, node, app, words }: { head: ReactNode; node: Extract<M
             value={check.updateAvailable ? <ToApp id={node.app.id}>{t('console.map.ready', { version: check.latest })}</ToApp> : t('console.map.upToDate')}
           />
         )}
-        <KeyValue label={t('console.map.shared')} value={address ? <Address url={address} /> : t('console.map.lanOnly')} />
+        {routes && <KeyValue label={t('console.map.shared')} value={address ? <Address url={address} /> : t('console.map.lanOnly')} />}
       </Card>
       {node.app.status === 'too-old' && <p>{t('console.map.appOld', { app: name })}</p>}
       {node.app.status === 'stopped' && app && !app.running ? <TurnOn app={app} /> : <OpenIn app={app}>{t('console.map.openApp', { app: name })}</OpenIn>}

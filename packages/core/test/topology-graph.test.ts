@@ -13,7 +13,7 @@ import { topologyEveryState, topologyEveryTrouble, topologyFixture } from './fix
 
 const req = createRequire(__filename);
 const ui = (...p: string[]) => path.join(__dirname, '..', '..', 'ui', 'src', ...p);
-const { flatten, withLastKnown } = req(ui('topology', 'devices.ts')) as typeof import('../../ui/src/topology/devices');
+const { ago, flatten, withLastKnown, worstFirst } = req(ui('topology', 'devices.ts')) as typeof import('../../ui/src/topology/devices');
 
 test('DISPLAY RESTARTING TURNS NOTHING RED: its devices stay, as "can\'t tell"', () => {
   const memory: Parameters<typeof withLastKnown>[1] = new Map();
@@ -25,12 +25,20 @@ test('DISPLAY RESTARTING TURNS NOTHING RED: its devices stay, as "can\'t tell"',
   assert.deepEqual(during.links, before.links);
   const states = (app: string) => [...new Set(during.devices.filter((d) => d.app.id === app).map((d) => `${d.state} ${d.reason}`))];
   assert.deepEqual(states('display'), ['unknown cannot-tell']);
+  const off = flatten(withLastKnown(topologyFixture.apps.map((a) => ({ ...a, status: 'stopped' as const, snapshot: null })), new Map(memory)));
+  assert.ok(off.devices.length && off.devices.every((d) => d.battery == null), 'nor is an old battery level given as today\'s');
   assert.ok(states('kiosk').includes('ok undefined'), 'the other app is untouched');
   assert.deepEqual(flatten(withLastKnown(topologyFixture.apps, memory)), before, 'and it is all back once it answers');
 });
 
 test('an app that never answered, or is too old to, has no devices to show', () => {
   assert.deepEqual(flatten(withLastKnown(topologyEveryTrouble.apps, new Map())), { devices: [], links: [] });
+
+  // Nor one that was put back to a version too old to answer, whatever it had before.
+  const memory: Parameters<typeof withLastKnown>[1] = new Map();
+  withLastKnown(topologyFixture.apps, memory);
+  const old = topologyFixture.apps.map((a) => ({ ...a, status: 'too-old' as const, snapshot: null }));
+  assert.deepEqual(flatten(withLastKnown(old, memory)).devices, []);
 });
 
 test('two apps may use the same id: a device, its links and a reader\'s kiosk stay inside their own app', () => {
@@ -38,6 +46,23 @@ test('two apps may use the same id: a device, its links and a reader\'s kiosk st
   const { devices } = flatten(twice);
   assert.equal(new Set(devices.map((d) => d.key)).size, devices.length);
   for (const d of devices) if (d.parentKey) assert.equal(devices.find((x) => x.key === d.parentKey)?.app, d.app);
+});
+
+test('"yesterday" is the day before today, not anything up to 48 hours ago', () => {
+  const now = new Date(2026, 9, 14, 16, 20).getTime();
+  const said = (hours: number) => ago(new Date(now - hours * 3_600_000).toISOString(), now);
+  const word = (n: number, unit: Intl.RelativeTimeFormatUnit) => new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(n, unit);
+  assert.equal(said(40), word(-1, 'day'), 'just after midnight on Tuesday, asked on Wednesday');
+  assert.equal(said(41), word(-2, 'day'), 'just before it, which was still Monday');
+  assert.equal(said(23), word(-23, 'hour'));
+  assert.equal(said(1), word(-1, 'hour'));
+  assert.equal(said(0.5), word(-30, 'minute'));
+  assert.equal(said(-1), word(0, 'second'), 'an app whose clock is ahead');
+});
+
+test('a list starts with what needs seeing to', () => {
+  const order = (['idle', 'ok', 'unknown', 'offline', 'attention'] as const).map((state) => ({ state })).sort(worstFirst);
+  assert.deepEqual(order.map((d) => d.state), ['offline', 'attention', 'unknown', 'ok', 'idle']);
 });
 
 const { buildGraph, linePath, mapping, nextStart, onPathOf } = req(ui('topology', 'graph.ts')) as typeof import('../../ui/src/topology/graph');
@@ -169,13 +194,18 @@ test('an app is placed by what it has, not by its name: one with cameras AND kio
 
   // Two readers on one kiosk, and one whose kiosk was removed.
   const [k1, reader] = kiosk.snapshot!.devices as [Snapshot['devices'][number], Snapshot['devices'][number]];
-  sound(graph([withDevices(kiosk, [k1, reader, { ...reader, id: 'second' }, { ...reader, id: 'lost', parentId: 'gone' }])]));
+  const readers = graph([withDevices(kiosk, [k1, reader, { ...reader, id: 'second' }, { ...reader, id: 'lost', parentId: 'gone' }])]);
+  sound(readers);
+  for (const id of ['k1-reader', 'second', 'lost']) node(readers, `kiosk:${id}`);
 });
 
 test('one screen', () => {
   const g = graph([withDevices(display, [camera(1), screen(1)], [{ from: 'cam-1', to: 'tv-1', type: 'shows', why: 'default' }])]);
   sound(g);
   assert.equal(new Set(g.nodes.map((n) => n.x)).size, 1, 'straight down');
+
+  const unused = graph([withDevices(display, [camera(1), { ...screen(1), state: 'idle' }], [{ from: 'cam-1', to: 'tv-1', type: 'shows', why: 'default' }])]);
+  assert.equal(line(unused, 'display:cam-1', 'display:tv-1', 'shows')?.look, 'plain', 'a screen that is not in use is not lit up');
 });
 
 test('30 screens and 15 cameras: a row past twelve goes on below itself, and the rows under it move down', () => {
@@ -191,6 +221,8 @@ test('30 screens and 15 cameras: a row past twelve goes on below itself, and the
   const apart = links.map((l) => Math.abs(node(g, `display:${l.from}`).x - node(g, `display:${l.to}`).x));
   assert.ok(Math.max(...apart) < 3 * 122, `the longest line spans ${Math.max(...apart)}px`);
   assert.equal(node(g, 'kiosk:k1-reader').y, 665, 'the two sides share their rows');
+  const line2 = new Set(g.nodes.filter((n) => n.y === 790).map((n) => n.x));
+  assert.ok(!g.nodes.some((n) => n.y === 665 && line2.has(n.x)), 'a line down to the second row passes between two of the first');
 });
 
 test('cameras nobody uses are at the end, and past four they are one node that says how many', () => {
@@ -207,6 +239,13 @@ test('cameras nobody uses are at the end, and past four they are one node that s
   assert.deepEqual(more?.kind === 'more' && more.folded.map((d) => d.id), ['cam-10', 'cam-11', 'cam-12', 'cam-13', 'cam-14']);
   assert.ok(node(five, 'display:tt'), 'the device list has no timetables, so one is never folded away');
   assert.ok(line(five, 'app:display', more!.id));
+  assert.equal(more?.status, 'idle');
+
+  // While Display restarts nobody knows whether they are in use.
+  const memory: Parameters<typeof withLastKnown>[1] = new Map();
+  const app = withDevices(display, [...spare(5), ...used], links);
+  withLastKnown([app], memory);
+  assert.equal(node(graph(withLastKnown([{ ...app, status: 'unreachable', snapshot: null }], memory)), 'more:display').status, 'unknown');
 });
 
 test('right to left mirrors every device, line and row name', () => {
@@ -243,8 +282,15 @@ test('a screen\'s row: what it shows now, and the schedule that starts soonest',
   assert.equal(nextStart(at('19:00', [5]), friday), 160);
   assert.equal(nextStart(at('12:45', [5]), friday), 7 * 1440 - 215, 'already started today, so next week');
   assert.equal(nextStart(at('06:00'), friday), 820, 'no days is every day');
+  assert.equal(nextStart(at('7:pm'), friday), Infinity, 'not a time we can read');
   const late = { day: 6, minutes: 1439 };
   assert.equal(nextStart(at('00:01', [0]), late), 2, 'Saturday night into Sunday');
   const two = [at('19:00', [4]), at('18:00', [5])].map((l) => ({ ...l, to: 'tv' }));
   assert.equal(mapping(two, 'tv', friday).next?.start, '18:00');
+
+  // The same camera twice in a week: one is on now, the other is still to come, and one line says both.
+  const weekly = [{ ...at('16:00', [5]), ruleName: 'Friday lesson' }, { ...at('10:00', [6]), ruleName: 'Saturday lesson' }];
+  assert.equal(mapping([{ from: 'a', to: 'tv', type: 'shows', why: 'schedule', ruleName: 'Friday lesson' }, ...weekly], 'tv', friday).next?.ruleName, 'Saturday lesson');
+  const both = graph([withDevices(display, [camera(1), screen(1)], weekly.map((l) => ({ ...l, from: 'cam-1', to: 'tv-1' })))]);
+  assert.deepEqual(line(both, 'display:cam-1', 'display:tv-1', 'scheduled')?.links.map((l) => l.ruleName), ['Friday lesson', 'Saturday lesson']);
 });
