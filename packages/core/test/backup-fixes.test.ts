@@ -628,7 +628,7 @@ test('the Files page asks before it replaces, and only then says so to the serve
   assert.match(upload, /if \(replace && !\(await mayReplace\(f\.name\)\)\) continue;/);
   assert.match(upload, /uploadFile\(path, f, replace\)/);
   assert.match(upload, /if \(await mayReplace\(f\.name\)\) await uploadFile\(path, f, true\)/);
-  assert.match(page, /<ConfirmDialog\s+open=\{replacing !== null\}/);
+  assert.match(page, /<Dialog\s+open=\{replacing !== null\}/);
 });
 
 test('A DOWNLOADED FILE KEEPS ITS NAME — not "Jumu%27ah%20notes.pdf"', async () => {

@@ -1,50 +1,73 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * Content for a file-manager window: an inline image/video/audio viewer, or a
- * simple text editor (Save writes back, guarded server-side). Rendered inside
- * the window manager, so it has full access to trpc/i18n/toast.
+ * One file, in the Files page's panel: a picture, a film or a sound as it is, or text to
+ * read and change. Saving is guarded server-side.
  */
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Download } from 'lucide-react';
 import { trpc } from '../lib/trpc';
 import { errorText } from '../lib/errors';
-import { filesRawUrl, filesDownloadUrl, type FileKind } from '../lib/files';
-import { useToast } from './ToastProvider';
+import { filesRawUrl, filesDownloadUrl, fileKind } from '../lib/files';
+import { TextArea } from '../console/fields';
+import { Notice } from '../console/Notice';
+import { SaveBar } from '../console/SaveBar';
+import { Skeleton } from '../console/Skeleton';
+import { showToast } from '../console/Toast';
 
-export function FileViewer({ path, name, kind }: { path: string; name: string; kind: FileKind }) {
-  if (kind === 'image') {
-    return (
-      <div className="media-view">
-        <img src={filesRawUrl(path)} alt={name} />
-      </div>
-    );
-  }
-  if (kind === 'video') {
-    return (
-      <div className="media-view">
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption -- user media, no captions available */}
-        <video src={filesRawUrl(path)} controls />
-      </div>
-    );
-  }
-  if (kind === 'audio') {
-    return (
-      <div className="media-view">
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption -- user media, no captions available */}
-        <audio src={filesRawUrl(path)} controls />
-      </div>
-    );
-  }
-  return <TextEditor path={path} />;
+export function FileViewer({
+  path,
+  name,
+  onDirty,
+}: {
+  path: string;
+  name: string;
+  /** Told when there is text here that has not been saved, and when there no longer is. */
+  onDirty: (dirty: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const [failed, setFailed] = useState(false);
+  const kind = fileKind(name);
+  const media = { className: 'files-media', src: filesRawUrl(path), onError: () => setFailed(true) };
+  return (
+    <>
+      <p>
+        <a className="c-btn" href={filesDownloadUrl(path)} download>
+          <span className="c-btn__body">
+            <Download className="c-icon" aria-hidden />
+            {t('files.download')}
+          </span>
+        </a>
+      </p>
+      {kind === 'text' ? (
+        <TextEditor path={path} name={name} onDirty={onDirty} />
+      ) : failed ? (
+        <Notice tone="bad">{t('console.files.cantShow')}</Notice>
+      ) : kind === 'image' ? (
+        <img {...media} alt={name} />
+      ) : kind === 'video' ? (
+        // eslint-disable-next-line jsx-a11y/media-has-caption -- user media, no captions available
+        <video {...media} controls />
+      ) : (
+        // eslint-disable-next-line jsx-a11y/media-has-caption -- user media, no captions available
+        <audio {...media} controls />
+      )}
+    </>
+  );
 }
 
-function TextEditor({ path }: { path: string }) {
+function TextEditor({ path, name, onDirty }: { path: string; name: string; onDirty: (dirty: boolean) => void }) {
   const { t } = useTranslation();
-  const { toast } = useToast();
   const utils = trpc.useUtils();
   const read = trpc.files.read.useQuery({ path }, { retry: false });
-  const [text, setText] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const dirty = draft !== null && draft !== read.data?.content;
+
+  useEffect(() => {
+    onDirty(dirty);
+    return () => onDirty(false);
+  }, [dirty, onDirty]);
 
   const write = trpc.files.write.useMutation({
     onSuccess: (_r, vars) => {
@@ -52,44 +75,29 @@ function TextEditor({ path }: { path: string }) {
       // the file showed the old text, and saving again put it back over this save.
       utils.files.read.setData({ path: vars.path }, (old) => (old ? { ...old, content: vars.content } : old));
       void utils.files.list.invalidate();
-      toast(t('files.saved'), 'success');
+      showToast(t('files.saved'));
     },
-    onError: (e) => toast(errorText(e, t('files.genericError')), 'error'),
+    onError: (e) => showToast(errorText(e, t('files.genericError')), { tone: 'bad' }),
   });
 
-  useEffect(() => {
-    if (read.data) setText(read.data.content);
-  }, [read.data]);
-
-  if (read.isLoading) return <p className="hint">{t('common.loading')}</p>;
-  if (read.error) {
-    return (
-      <div>
-        <p className="form-error">{errorText(read.error, t('files.genericError'))}</p>
-        <a className="btn" href={filesDownloadUrl(path)}>{t('files.download')}</a>
-      </div>
-    );
-  }
-
+  if (read.isLoading) return <Skeleton rows={6} />;
+  if (read.error) return <Notice tone="bad">{errorText(read.error, t('files.genericError'))}</Notice>;
   return (
     <>
-      <textarea
-        className="textarea glass-inset"
-        style={{ minHeight: '52vh', width: '100%' }}
-        value={text ?? ''}
+      <TextArea
+        className="store-code files-text"
+        aria-label={t('console.files.textOf', { name })}
+        dir="auto"
         spellCheck={false}
-        onChange={(e) => setText(e.target.value)}
+        value={draft ?? read.data?.content ?? ''}
+        onChange={(e) => setDraft(e.target.value)}
       />
-      <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', marginTop: '0.8rem' }}>
-        <a className="btn" href={filesDownloadUrl(path)}>{t('files.download')}</a>
-        <button
-          className="btn btn--primary"
-          disabled={write.isPending || text === null}
-          onClick={() => text !== null && write.mutate({ path, content: text })}
-        >
-          {write.isPending ? t('common.saving') : t('files.save')}
-        </button>
-      </div>
+      <SaveBar
+        dirty={dirty}
+        saving={write.isPending}
+        onSave={() => draft !== null && write.mutate({ path, content: draft })}
+        onUndo={() => setDraft(null)}
+      />
     </>
   );
 }
