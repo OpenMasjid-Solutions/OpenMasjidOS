@@ -195,8 +195,11 @@ function SettingsNav({ active }: { active: SectionId }) {
   const nav = useRef<HTMLElement>(null);
 
   // On a phone the list is a strip, and the section you are in may be past its edge.
+  // Not scrollIntoView: that also moves where the next Tab starts, past the search box.
   useEffect(() => {
-    nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const list = nav.current?.getBoundingClientRect();
+    const here = nav.current?.querySelector('[aria-current]')?.getBoundingClientRect();
+    if (list && here) nav.current?.scrollBy(here.x + here.width / 2 - list.x - list.width / 2, here.y + here.height / 2 - list.y - list.height / 2);
   }, [active]);
 
   const wanted = search.trim().toLocaleLowerCase();

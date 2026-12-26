@@ -39,6 +39,7 @@
   .st-nav { flex-direction: row; inline-size: auto; overflow: auto hidden; padding: var(--gap); border: 0; border-block-end: 1px solid var(--line); }
   .st-nav a { white-space: nowrap; }
   .st-nav :is(hr, h2, .c-search, .st-nav__foot) { display: none; }
+  .c-row__control > .st-acts:not(:first-child) { margin-block: calc(var(--gap) / 2); }
 }
 @media (pointer: coarse) {
   .st-nav a { min-block-size: 44px; }
@@ -67,6 +68,7 @@
 .st-warn { color: var(--warn); }
 .st-bad { color: var(--bad); }
 .st-note { color: var(--text-4); font-size: var(--fs-small); }
+.c-check .st-note { display: block; }
 @media (min-width: 900px) {
   /* A first line of plain words is as tall as a control, so it sits level with its label. */
   .st-group .c-row__control::before { content: ''; block-size: var(--control-h); margin-inline-end: calc(var(--pad) * -1); }
@@ -111,8 +113,9 @@
 .st-card__title .c-icon { color: var(--accent); }
 .st-card__foot { padding-block-start: calc(var(--gap) * 1.25); }
 .st-table { overflow-x: auto; }
-.st-table .c-table th, .st-table .c-table td { padding-block: 0; }
-.st-table .c-table td { max-inline-size: none; }
+.st-table .c-table th { padding-block: 0; }
+/* Room for a second line; one line still fits the row's height. */
+.st-table .c-table td { max-inline-size: none; padding-block: calc(var(--gap) / 2); }
 /* What it says matters more than one line: a long name or reason wraps. */
 .st-table td { white-space: normal; overflow-wrap: break-word; }
 .st-table .st-pair { white-space: nowrap; }
@@ -128,6 +131,9 @@
 .st-logo { max-inline-size: 160px; max-block-size: 56px; padding: calc(var(--gap) / 2); border-radius: var(--r-sm); background: var(--on-solid); object-fit: contain; } /* most logos are drawn for white paper */
 @media (pointer: coarse) {
   .st-swatch::after { content: ''; position: absolute; inset: -8px; }
+  :is(.settings-pane, .al-notice) .c-link, .st-more > summary { position: relative; }
+  :is(.settings-pane, .al-notice) .c-link::after, .st-more > summary::after { content: ''; position: absolute; inset: -13px 0; }
+  .st-path .c-input { block-size: var(--control-h); }
 }
 
 /* ── Alerts ────────────────────────────────────────────── */
@@ -141,7 +147,7 @@
 }
 
 /* ── Two-step sign-in and phones ───────────────────────── */
-.st-qr { inline-size: min(232px, 100%); }
+.st-qr { inline-size: min(232px, 100%); margin-block: var(--pad); }
 .st-codes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); padding: var(--pad); border-radius: var(--r-sm); background: var(--surface-1); }
 .st-phone { display: flex; flex-wrap: wrap; gap: var(--pad); inline-size: 100%; max-inline-size: 320px; }
 .st-phone select.c-input { flex: 0 1 130px; min-inline-size: 0; }

@@ -696,7 +696,7 @@ function DisableDialog({ open, busy, deleteAll, onDeleteAll, onClose, onConfirm 
           label={
             <>
               {t('settings.whatsappOffDelete')}
-              <span className="c-row__note">{t('settings.whatsappOffDeleteHint')}</span>
+              <span className="st-note">{t('settings.whatsappOffDeleteHint')}</span>
             </>
           }
         />

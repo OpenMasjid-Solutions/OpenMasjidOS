@@ -164,7 +164,7 @@ export function AdvancedPane({ onUpdate, onRestore, onReboot, restoring }: Advan
           // The button says it when there is simply a newer version.
           hint={info && !(info.updateAvailable && info.reason === 'version') ? updateSentence(info, t) : undefined}
         >
-          <bdi className="st-value">v{sysInfo.data?.version ?? '-'}</bdi>
+          <bdi className="st-value">{sysInfo.data ? `v${sysInfo.data.version}` : '-'}</bdi>
           {info?.updateAvailable && (
             <Button kind="solid" onClick={onUpdate}>
               {info.reason === 'version' ? t('console.settings.updateTo', { version: info.latest }) : t('settings.updateNow')}
@@ -263,13 +263,13 @@ export function AdvancedPane({ onUpdate, onRestore, onReboot, restoring }: Advan
             {t('settings.reboot')}
           </Button>
         </Row>
-        <Row label={t('settings.sourceCode')}>
-          {sysInfo.data && (
+        {sysInfo.data && (
+          <Row label={t('settings.sourceCode')}>
             <a className="c-link" href={sysInfo.data.sourceUrl} target="_blank" rel="noopener noreferrer">
               {t('settings.sourceCodeHint')}
             </a>
-          )}
-        </Row>
+          </Row>
+        )}
       </Group>
 
       <SaveBar
