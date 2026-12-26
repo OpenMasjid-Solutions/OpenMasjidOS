@@ -1,0 +1,86 @@
+/* SPDX-License-Identifier: AGPL-3.0-only
+ * Copyright (C) 2026 OpenMasjid-Solutions
+ *
+ * The map. The px here are the drawn size of a small part, as in styles/console.css.
+ */
+.c-topo { display: flex; flex-direction: column; block-size: 100%; }
+.c-topo__wait { padding: var(--pad) calc(var(--gap) * 2); }
+.c-topo__notices { display: grid; gap: var(--gap); }
+.c-topo__option { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); min-block-size: 28px; padding-inline: var(--gap); color: var(--text-1); font-size: var(--fs-mini); font-weight: 600; }
+.c-topo__lead + .c-topo__option { margin-block-start: var(--gap); }
+.c-filters__scroll > .c-topo__option + .c-fsec { margin-block-start: calc(var(--gap) * 1.25); }
+.c-topo__bar { display: none; }
+
+.c-map {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+  overflow: hidden;
+  overflow: clip; /* a device that takes the focus is brought in by moving the map, never by scrolling it */
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.c-map:active { cursor: grabbing; }
+.console .c-map:focus-visible { outline-offset: -2px; }
+
+/*
+ * The one place that has a left and a right: lines and devices share the same numbers, so both
+ * count from the left in every language, and graph.ts mirrors them. The words inside don't.
+ */
+.c-map__stage { position: absolute; inset: 0 auto auto 0; direction: ltr; transform-origin: 0 0; }
+.c-map__stage > * { position: absolute; inset: 0 auto auto 0; }
+[dir='rtl'] .c-map__stage > :is(.c-map__node, .c-map__lane) { direction: rtl; }
+
+.c-map__lane { color: var(--text-4); font-size: var(--fs-mini); font-weight: 600; line-height: 1.3; }
+
+.c-map__node { display: grid; justify-items: center; gap: calc(var(--gap) / 2); inline-size: 104px; color: var(--text-1); font-size: var(--fs-small); text-align: center; text-decoration: none; }
+.c-map__node:hover .c-map__tile { border-color: var(--text-3); }
+.c-map__node[aria-expanded='true'] .c-map__tile { border: 2px solid var(--accent); }
+.console .c-map__node:focus-visible { outline-offset: 2px; border-radius: var(--r-sm); }
+.c-map__tile { position: relative; display: grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface-2); transition: border-color var(--t-fast); }
+.c-map__tile .app-icon { border-radius: var(--r-sm); font-size: var(--fs-small); }
+.c-map__tile .c-dot { position: absolute; inset-block-start: 33px; inset-inline-start: 33px; box-sizing: border-box; inline-size: 12px; block-size: 12px; border: 2px solid var(--bg); }
+.c-map__tile .c-dot--unknown { background: var(--bg); }
+/* A long name loses its end, not the line below it. */
+.c-map__name, .c-map__says { display: -webkit-box; overflow: hidden; inline-size: 100%; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.25; overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.c-map__says { color: var(--text-4); font-size: var(--fs-mini); }
+
+.c-map__lines { overflow: visible; }
+.c-map__line { fill: none; stroke: var(--line-strong); stroke-width: 1.5; pointer-events: stroke; }
+.c-map__line--live { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 5; animation: map-flow 1.2s linear infinite; }
+.c-map__line--sched { stroke: var(--cat-4); stroke-dasharray: 2 5; }
+.c-map__line--down { stroke: var(--bad-fill); stroke-dasharray: 3 4; }
+@keyframes map-flow { to { stroke-dashoffset: -20; } }
+@media (prefers-reduced-motion: reduce) {
+  .c-map__line--live { animation: none; }
+}
+/* Not on the path of the one that is chosen. */
+.c-map__faded { opacity: .16; }
+
+.c-map__controls { position: absolute; inset-block-end: calc(var(--gap) * 2); inset-inline-start: calc(var(--gap) * 2); display: grid; gap: 2px; padding: calc(var(--gap) / 2); border-radius: var(--r-md); background: var(--surface-1); box-shadow: var(--shadow-pop); cursor: default; }
+.c-map__legend { position: absolute; inset-block-end: calc(var(--gap) * 2); inset-inline-end: calc(var(--gap) * 2); display: flex; gap: calc(var(--gap) * 2); padding: var(--gap) var(--pad); border-radius: var(--r-md); background: color-mix(in srgb, var(--surface-1) 92%, transparent); font-size: var(--fs-small); pointer-events: none; }
+.c-map__legend > span { display: flex; align-items: center; gap: var(--gap); }
+/* Over the map and not above it: the map must not move because an app went quiet. */
+.c-map__over { position: absolute; inset-block-start: var(--pad); inset-inline: var(--pad); display: grid; justify-items: center; gap: var(--gap); pointer-events: none; }
+/* Beside the panel, not under it. */
+.c-page:has(> .c-panel:not([inert])) .c-map__over { inset-inline-end: calc(var(--panel-w) + var(--pad)); }
+.c-map__over .c-notice { max-inline-size: 100%; border: 1px solid var(--line-strong); box-shadow: var(--shadow-pop); cursor: default; pointer-events: auto; }
+
+/* In a detail panel. */
+.c-node__head { display: flex; align-items: center; gap: var(--pad); margin-block-end: calc(var(--gap) * 1.25); }
+.c-node__head > div { min-inline-size: 0; }
+.c-node__help { margin-block: 0 var(--gap); }
+.c-node__goto { display: inline-flex; vertical-align: top; align-items: center; gap: calc(var(--gap) * 1.25); min-inline-size: 0; text-align: start; }
+.c-node__rule small { display: block; color: var(--text-4); font-size: var(--fs-small); }
+
+@media (max-width: 899.98px) {
+  .c-topo__lead { display: none; }
+  .c-topo__bar { display: block; padding: var(--pad); }
+  .c-topo__bar--list { padding: 0 0 var(--pad); }
+  .c-map__controls { inset-block-end: var(--pad); inset-inline: auto var(--pad); }
+  .c-map__legend { display: none; }
+}
+@media (pointer: coarse) {
+  .c-topo__option { min-block-size: 44px; }
+}
