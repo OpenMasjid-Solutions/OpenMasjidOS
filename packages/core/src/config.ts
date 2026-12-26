@@ -25,6 +25,11 @@ export const CONFIG_DIR = path.join(DATA_DIR, 'config');
 /** Where each installed app keeps its compose, env, metadata, and volumes. */
 export const APPS_DIR = path.join(DATA_DIR, 'apps');
 
+/** What this machine recorded about itself: the stats history and the activity log. Not in
+ *  CONFIG_DIR, so a backup carries neither (who signed in, and when) and a restore keeps
+ *  this machine's own. */
+export const RECORDS_DIR = path.join(DATA_DIR, '.records');
+
 /** TCP port the daemon binds to. 8723 is the local-development default (the Vite dev
  *  server proxies to it); the installer, the compose file and the image all set 80.
  *  In production this is the HTTP front door (health, Fabric, and a redirect to

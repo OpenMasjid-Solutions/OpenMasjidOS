@@ -19,6 +19,7 @@ import {
   checkCatalogUpdate,
   AppNeedsReviewError,
 } from '../../apps/manager';
+import { getAppUsage } from '../../stats/usage';
 import { APP_OPEN_PATH, mintAppTicket } from '../../system/app-access';
 import { appHostname, remoteAdminEnabled } from '../../system/remote-admin';
 
@@ -54,6 +55,9 @@ async function wrap<T>(fn: () => Promise<T>): Promise<T> {
 
 export const appsRouter = router({
   list: protectedProcedure.query(() => listInstalled()),
+
+  /** Processor, memory and start time per app. Asked for only while a page shows it. */
+  usage: protectedProcedure.query(() => getAppUsage()),
 
   /**
    * Open an app from OUTSIDE the masjid: a one-use address on the apps' hostname that

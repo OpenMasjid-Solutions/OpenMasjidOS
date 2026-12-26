@@ -1429,6 +1429,8 @@
       "needsLinking": "No phone linked",
       "noPhone": "No WhatsApp number on your account"
     },
+    "dashboard": {},
+    "activity": {},
     "kit": {
       "title": "Component sheet",
       "theme": "Theme",

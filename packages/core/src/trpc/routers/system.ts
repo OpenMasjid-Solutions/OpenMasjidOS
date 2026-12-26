@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { router, protectedProcedure } from '../trpc';
 import { VERSION } from '../../version';
+import { getStorage } from '../../stats/storage';
 import { networkInfo, checkForUpdate, publishedVersion, SOURCE_URL, rebootHost } from '../../system/system';
 import { managesFromOutside } from '../../system/remote-admin';
 import { certInfo, regenerateSelfSignedLive, setCustomCertLive } from '../../system/tls';
@@ -31,6 +32,9 @@ export const systemRouter = router({
   })),
 
   checkUpdate: protectedProcedure.query(() => checkForUpdate()),
+
+  /** What is filling the disk. Null until it has been measured. */
+  storage: protectedProcedure.query(() => getStorage()),
 
   /** "What's new" — the project changelog, fetched server-side and cached. Fails
    *  soft: `fresh: false` with empty text means we're offline and have nothing

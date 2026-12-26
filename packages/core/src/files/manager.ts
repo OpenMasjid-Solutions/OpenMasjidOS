@@ -32,7 +32,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA_DIR, CONFIG_DIR, APPS_DIR } from '../config';
+import { DATA_DIR, CONFIG_DIR, APPS_DIR, RECORDS_DIR } from '../config';
 
 export interface FileEntry {
   name: string;
@@ -113,6 +113,9 @@ function classifyProtected(full: string): string | null {
   }
   if (isInside(STAGING_ROOT, full)) {
     return 'This folder is used while a backup is being prepared. It clears itself when the backup finishes.';
+  }
+  if (isInside(path.resolve(RECORDS_DIR), full)) {
+    return "This folder is where OpenMasjidOS keeps its own records, so it's kept private. You can see them on the Dashboard and Activity pages.";
   }
   if (full === RESTORE_UPLOAD || isInside(RESTORE_STAGING, full)) {
     return 'This is a backup being restored, so it is kept private. It is removed when the restore finishes.';

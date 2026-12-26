@@ -5,8 +5,10 @@
  * `stream` is a WebSocket subscription that yields a fresh snapshot every ~2s
  * (CLAUDE.md §12). Both are protected.
  */
+import { z } from 'zod';
 import { router, protectedProcedure } from '../trpc';
 import { collectStats } from '../../stats/collector';
+import { HISTORY_RANGES, getHistory } from '../../stats/history';
 
 const CADENCE_MS = 2000;
 
@@ -16,6 +18,11 @@ function sleep(ms: number): Promise<void> {
 
 export const statsRouter = router({
   get: protectedProcedure.query(() => collectStats()),
+
+  /** The last hour, day, week or month, for the dashboard's chart. */
+  history: protectedProcedure
+    .input(z.object({ range: z.enum(HISTORY_RANGES) }))
+    .query(({ input }) => getHistory(input.range)),
 
   stream: protectedProcedure.subscription(async function* (opts) {
     yield await collectStats();
