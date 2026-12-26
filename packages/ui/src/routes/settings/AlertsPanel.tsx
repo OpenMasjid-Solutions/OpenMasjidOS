@@ -59,7 +59,9 @@ export function AlertsPanel({ rows }: { rows: AlertRow[] }) {
             {items.map((r) => (
               <tr key={r.id}>
                 <td className="al-alert">
-                  <bdi>{r.label}</bdi>
+                  <span>
+                    <bdi>{r.label}</bdi>
+                  </span>
                 </td>
                 <td className="c-table__wide al-when">
                   <bdi>{r.description ?? '-'}</bdi>

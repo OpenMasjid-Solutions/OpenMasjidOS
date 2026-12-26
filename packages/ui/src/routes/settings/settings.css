@@ -62,7 +62,7 @@
 .settings-pane > .c-card + .c-savebar, .st-group + .c-savebar { margin-block-start: calc(var(--gap) * 2); }
 /* The bar reaches the page's own edges, past the padding of the scroll box it sticks in. */
 .settings-pane .c-savebar { inset-block-end: calc(var(--gap) * -3); margin: calc(var(--gap) * 2) calc(var(--gap) * -2) calc(var(--gap) * -3); }
-.st-value { min-inline-size: 0; unicode-bidi: plaintext; overflow-wrap: anywhere; color: var(--text-1); }
+.st-value { min-inline-size: 0; max-inline-size: 100%; unicode-bidi: plaintext; overflow-wrap: anywhere; color: var(--text-1); }
 .st-strong { font-weight: 600; }
 .st-ok { color: var(--ok); }
 .st-warn { color: var(--warn); }
@@ -142,8 +142,14 @@
 /* What it is for matters more than one line. */
 .c-table .al-when { max-inline-size: none; padding-block: calc(var(--gap) * .75); color: var(--text-3); white-space: normal; }
 .c-filters .c-kv { padding-inline: var(--gap); }
+/* An app may name its alert in up to 80 letters. */
+.c-table .al-alert { white-space: normal; }
+@media (min-width: 900px) {
+  .c-table .al-alert { padding-block: calc(var(--gap) * .75); }
+  .al-alert > span { display: block; inline-size: max-content; max-inline-size: 320px; }
+}
 @media (max-width: 899.98px) {
-  .c-table .al-alert { max-inline-size: none; white-space: normal; }
+  .c-table .al-alert { max-inline-size: none; }
 }
 
 /* ── Two-step sign-in and phones ───────────────────────── */
