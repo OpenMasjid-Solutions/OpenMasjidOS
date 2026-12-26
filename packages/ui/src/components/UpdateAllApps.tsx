@@ -58,6 +58,7 @@ export function UpdateAllApps({ apps, onDone }: { apps: UpdatableApp[]; onDone?:
     if (!done) return;
     utils.apps.list.invalidate();
     utils.apps.updates.invalidate();
+    utils.apps.checkUpdate.invalidate();
     onDone?.();
     // `onDone` unlocks the window; running it once on completion is the whole point.
     // eslint-disable-next-line react-hooks/exhaustive-deps

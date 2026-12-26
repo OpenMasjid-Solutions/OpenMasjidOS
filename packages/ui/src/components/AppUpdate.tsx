@@ -46,6 +46,7 @@ export function AppUpdate({
           utils.apps.get.invalidate({ id });
           // Or the dashboard goes on offering this update until its next check, hours away.
           utils.apps.updates.invalidate();
+          utils.apps.checkUpdate.invalidate();
           onDone?.();
         }}
       />
