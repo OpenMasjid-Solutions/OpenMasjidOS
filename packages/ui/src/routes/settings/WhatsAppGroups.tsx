@@ -108,7 +108,11 @@ export function WhatsAppGroups({ approved }: { approved: RouterOutputs['whatsapp
                   </p>
                 )}
                 <p className="st-note">
-                  {g.participants != null && `${t('settings.whatsappGroupMembers', { count: g.participants })} · `}
+                  {g.participants != null && (
+                    <>
+                      <bdi>{t('settings.whatsappGroupMembers', { count: g.participants })}</bdi> ·{' '}
+                    </>
+                  )}
                   {/* The id apps send to. Shown because it is the value that appears in an
                       app's own settings and its logs, and matching it up otherwise means
                       guessing. It is not a secret. */}

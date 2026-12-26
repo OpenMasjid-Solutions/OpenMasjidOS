@@ -317,7 +317,7 @@ function WhatsApp({ cfg }: { cfg: WhatsAppConfig }) {
             <ul className="st-bullets">
               {held.data?.bySource.map((b) => (
                 <li key={b.source}>
-                  <bdi>{b.source}</bdi>: {b.count}
+                  <bdi>{b.source === 'os' ? 'OpenMasjidOS' : b.source}</bdi>: {b.count}
                 </li>
               ))}
             </ul>
