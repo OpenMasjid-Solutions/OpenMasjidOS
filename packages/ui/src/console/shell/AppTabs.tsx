@@ -15,7 +15,7 @@ import { IconButton } from '../Button';
 import { pageDir } from '../dir';
 import { Menu, MenuItem } from '../Menu';
 import { Tip } from '../Tip';
-import { fitTabs, moveTab, tabOrder } from './tabs';
+import { fitTabs, keepShown, laterHalf, moveTab, tabOrder } from './tabs';
 
 /** Set on the drag by an app's card on the dashboard. */
 const APP_MIME = 'application/omos-app';
@@ -35,6 +35,12 @@ export function AppTabs() {
   const apps = (list.data ?? []).filter((a) => !a.managed);
   const order = tabOrder(apps, pinnedApps);
   const tabs = order.flatMap((id) => apps.filter((a) => a.id === id));
+  const last = useRef({ pinned: pinnedApps, order });
+  useLayoutEffect(() => {
+    const pins = keepShown(last.current, pinnedApps);
+    last.current = { pinned: pinnedApps, order };
+    if (pins !== pinnedApps) prefsStore.setPins(pins);
+  });
 
   const box = useRef<HTMLDivElement>(null);
   const mark = useRef<HTMLSpanElement>(null);
@@ -66,11 +72,14 @@ export function AppTabs() {
     if (!e.shiftKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
     e.preventDefault();
     const onward = (e.key === 'ArrowRight') !== (pageDir() === 'rtl');
-    const beside = shown[i + (onward ? 1 : -1)];
+    // Past the last place it goes behind "More apps", to the end, so the next app there comes out.
+    const beside = onward && i === shown.length - 1 ? tabs[tabs.length - 1] : shown[i + (onward ? 1 : -1)];
     if (!beside) return;
     const tab = e.currentTarget;
     flushSync(() => place(shown[i].id, beside.id, onward));
-    tab.focus(); // React moves the tab by taking it out and putting it back, which drops the focus.
+    // React moves the tab by taking it out and putting it back, which drops the focus. One that
+    // has gone into the menu leaves it to the app that took its place.
+    (tab.isConnected ? tab : box.current!.querySelectorAll<HTMLElement>('[draggable]')[i]).focus();
   };
 
   const label = (app: InstalledApp) =>
@@ -93,9 +102,10 @@ export function AppTabs() {
         onDrop={(e) => {
           e.preventDefault();
           setDropHint(false);
+          // A tab dropped on "More apps" is gone from the bar, and its dragend with it.
+          setDragId(null);
           const id = e.dataTransfer.getData(APP_MIME);
-          // Added to what is showing, so the first pin doesn't clear the unpinned five away.
-          if (id && !order.includes(id)) prefsStore.setPins([...order, id]);
+          if (id) prefsStore.pin(id);
         }}
       >
         {shown.map((app, i) => (
@@ -117,10 +127,7 @@ export function AppTabs() {
               onDragOver={(e) => {
                 if (!dragId) return;
                 e.preventDefault();
-                const r = e.currentTarget.getBoundingClientRect();
-                // "After" is the right half left to right, and the left half right to left.
-                const pastMiddle = e.clientX > r.left + r.width / 2;
-                place(dragId, app.id, pastMiddle !== (pageDir() === 'rtl'));
+                place(dragId, app.id, laterHalf(e.clientX, e.currentTarget.getBoundingClientRect(), pageDir() === 'rtl'));
               }}
               onDragEnd={() => setDragId(null)}
             >
@@ -130,7 +137,17 @@ export function AppTabs() {
           </Tip>
         ))}
         {rest.length > 0 && (
-          <Menu trigger={<IconButton icon={EllipsisVertical} label={t('console.shell.moreApps')} className="c-apptab" />}>
+          <Menu
+            trigger={
+              <IconButton
+                icon={EllipsisVertical}
+                label={t('console.shell.moreApps')}
+                className="c-apptab"
+                onDragOver={(e) => dragId && e.preventDefault()}
+                onDrop={() => dragId && place(dragId, tabs[tabs.length - 1].id, true)}
+              />
+            }
+          >
             <div className="c-menu__scroll">
               {rest.map((app) => (
                 <MenuItem key={app.id} onSelect={() => launchApp(app, navigate)}>

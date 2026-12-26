@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 import type { RefObject } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { DropdownMenu } from 'radix-ui';
 import { AppWindow, Download, EllipsisVertical, House, LogOut, Moon, Settings, Sparkles, Sun, User } from 'lucide-react';
 import { changelogWindowOptions } from '../../components/ChangelogWindow';
 import { Clock } from '../../components/Clock';
@@ -27,7 +28,6 @@ interface TopBarProps {
 
 export function TopBar({ onSignedOut, updateCount, updatesOpen, onUpdates, updatesButton }: TopBarProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { windows, restore } = useWindows();
   const name = usePrefs().dashboardName.trim() || 'OpenMasjidOS';
   const updatesLabel = t('console.shell.updatesReady', { count: updateCount });
@@ -61,9 +61,13 @@ export function TopBar({ onSignedOut, updateCount, updatesOpen, onUpdates, updat
           {usePages()
             .filter((p) => p.more)
             .map((p) => (
-              <MenuItem key={p.to} icon={p.icon} onSelect={() => navigate(p.to)}>
-                {p.label}
-              </MenuItem>
+              // A link, not a MenuItem, so the page that is open is marked as it is in the rail.
+              <DropdownMenu.Item key={p.to} asChild>
+                <NavLink to={p.to} className="c-menu__item">
+                  <p.icon className="c-icon" aria-hidden />
+                  {p.label}
+                </NavLink>
+              </DropdownMenu.Item>
             ))}
         </Menu>
         {updateCount > 0 && (

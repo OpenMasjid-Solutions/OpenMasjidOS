@@ -14,6 +14,8 @@
   grid-template: 'top top' var(--topbar-h) 'rail main' minmax(0, 1fr) / var(--rail-w) minmax(0, 1fr);
   block-size: 100vh;
   block-size: 100dvh;
+  /* Clear of a camera cut-out and the home bar, which stay put when the page is mirrored. */
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   isolation: isolate;
   /* The closed updates panel waits outside the edge. */
   overflow: clip;
@@ -98,7 +100,7 @@ body:has(.c-shell) .scene { display: none; }
 
 .c-tray { display: flex; align-items: center; gap: var(--pad); padding-inline: calc(var(--gap) * 2); }
 /* "PM 8:37" is what a right-to-left page makes of it otherwise. */
-.c-tray .clock-widget { line-height: 1.25; }
+.c-tray .clock-widget { line-height: 1.25em; }
 .c-tray .clock-widget span { unicode-bidi: plaintext; }
 .c-tray .clock-time { color: var(--text-1); font-size: inherit; font-weight: 600; }
 .c-tray .clock-date { color: var(--text-3); font-size: var(--fs-mini); white-space: nowrap; }
@@ -122,6 +124,7 @@ body:has(.c-shell) .scene { display: none; }
 }
 .c-menu__scroll { max-block-size: 60vh; overflow-y: auto; }
 .c-menu__scroll .c-dot { margin-inline-start: auto; }
+.c-menu__item[aria-current='page'] { color: var(--accent); }
 .c-menu__foot { padding: calc(var(--gap) / 2) calc(var(--gap) * 1.25); color: var(--text-4); font-size: var(--fs-small); text-align: start; }
 
 /* ── Rail ──────────────────────────────────────────────── */
@@ -189,13 +192,15 @@ body:has(.c-shell) .scene { display: none; }
 }
 @media (max-width: 899.98px) {
   .c-shell {
-    --phonebar-h: calc(56px + env(safe-area-inset-bottom, 0px));
+    --phonebar-h: 56px;
     grid-template: 'top' var(--topbar-h) 'main' minmax(0, 1fr) 'rail' var(--phonebar-h) / minmax(0, 1fr);
   }
   .c-topbar .c-apptab--on, .c-apptabs, .c-wordmark, .c-tray .clock-widget { display: none; }
   .c-masjid { flex: 1; min-inline-size: 0; max-inline-size: none; }
-  .c-rail { flex-direction: row; padding: 0 0 env(safe-area-inset-bottom, 0px); border-inline-end: 0; border-block-start: 1px solid var(--line); }
+  .c-rail { flex-direction: row; padding: 0; border-inline-end: 0; border-block-start: 1px solid var(--line); }
   .c-rail hr, .c-rail__item--more { display: none; }
+  /* The page that is open is behind this button. */
+  .c-shell:has(.c-rail__item--more[aria-current='page']) .c-phone-only { color: var(--accent); }
   /* A finger has no hover to ask an icon its name with, so here the names stay. */
   .c-rail__item { flex: 1; align-content: center; gap: calc(var(--gap) / 2); min-inline-size: 0; }
   .c-rail__label { position: static; max-inline-size: 100%; padding: 0; overflow: hidden; background: none; box-shadow: none; color: inherit; font-size: var(--fs-micro); text-overflow: ellipsis; opacity: 1; }

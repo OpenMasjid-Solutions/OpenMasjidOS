@@ -1041,7 +1041,8 @@
       "updatesReady_one": "{{count}} update is ready",
       "updatesReady_other": "{{count}} updates are ready",
       "update": "Update",
-      "updateNamed": "Update {{name}}"
+      "updateNamed": "Update {{name}}",
+      "appsUnsure": "Couldn't check your apps for updates just now. Reload this page to try again."
     },
     "pages": {
       "topology": "Topology",

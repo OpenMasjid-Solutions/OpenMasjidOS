@@ -14,6 +14,21 @@ export function tabOrder(apps: { id: string; running: boolean }[], pinned: strin
   return apps.filter((a) => a.running).slice(0, 5).map((a) => a.id);
 }
 
+/**
+ * The pins to keep once they have changed. The first one is saved alone, by an app's menu or a
+ * drop, and joins the tabs that were showing by default instead of clearing them away.
+ */
+export function keepShown(was: { pinned: string[]; order: string[] }, pinned: string[]): string[] {
+  // `tabOrder` hands the pins themselves back when it used them.
+  if (pinned === was.pinned || was.order === was.pinned || was.order.every((id) => pinned.includes(id))) return pinned;
+  return [...was.order, ...pinned.filter((id) => !was.order.includes(id))];
+}
+
+/** Whether a drag at `x` is over the half of a tab that comes later in the reading direction. */
+export function laterHalf(x: number, tab: { left: number; width: number }, rtl: boolean): boolean {
+  return (x > tab.left + tab.width / 2) !== rtl;
+}
+
 /** `order` with `src` put beside `target`. The same array when that changes nothing. */
 export function moveTab(order: string[], src: string, target: string, after: boolean): string[] {
   const next = order.filter((id) => id !== src);

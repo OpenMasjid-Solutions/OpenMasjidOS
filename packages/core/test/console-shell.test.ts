@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 
 const req = createRequire(__filename);
 const UI = path.join(__dirname, '..', '..', 'ui', 'src');
-const { TAB_W, fitTabs, moveTab, tabOrder } = req(path.join(UI, 'console', 'shell', 'tabs.ts')) as typeof import('../../ui/src/console/shell/tabs');
+const { TAB_W, fitTabs, keepShown, laterHalf, moveTab, tabOrder } = req(path.join(UI, 'console', 'shell', 'tabs.ts')) as typeof import('../../ui/src/console/shell/tabs');
 const read = (...p: string[]) => fs.readFileSync(path.join(UI, ...p), 'utf8');
 
 const app = (id: string, running = true) => ({ id, running });
@@ -31,6 +31,37 @@ test('moving a tab keeps every other pin, one that is not installed just now inc
   assert.equal(moveTab(order, 'a', 'a', true), order);
   assert.equal(moveTab(order, 'x', 'a', true), order);
   assert.equal(moveTab(order, 'a', 'x', true), order);
+});
+
+test('THE FIRST PIN CLEARS NO TAB AWAY, whether it was showing already or not', () => {
+  const apps = ['a', 'b', 'c'].map((id) => app(id));
+  const change = (before: string[], after: string[]) => keepShown({ pinned: before, order: tabOrder(apps, before) }, after);
+  assert.deepEqual(change([], ['b']), ['a', 'b', 'c'], 'one of the default tabs, in its place');
+  assert.deepEqual(change([], ['off']), ['a', 'b', 'c', 'off']);
+  assert.deepEqual(change(['gone'], ['gone', 'off']), ['a', 'b', 'c', 'gone', 'off'], 'a removed app was the only pin');
+  for (const [before, after] of [[['a'], ['a', 'off']], [['a', 'b'], ['b']], [['a'], []], [[], ['c', 'a', 'b']]]) {
+    assert.equal(change(before, after), after, `${before} to ${after}: what was asked for, as it is`);
+  }
+  const same = ['gone'];
+  assert.equal(keepShown({ pinned: same, order: ['a', 'b', 'c'] }, same), same, 'an app came back: nobody pinned anything');
+  assert.match(read('console', 'shell', 'AppTabs.tsx'), /const pins = keepShown\(last\.current, pinnedApps\);/);
+});
+
+test('an app that is let go past the last tab trades places with the next one behind "More apps"', () => {
+  let order = ['a', 'b', 'c', 'd', 'e'];
+  const out: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    order = moveTab(order, order[1], order[4], true); // Two places in the bar.
+    out.push(order[1]);
+  }
+  assert.deepEqual(out, ['c', 'd', 'e'], 'every hidden app can be brought out');
+  assert.match(read('console', 'shell', 'AppTabs.tsx'), /onward && i === shown\.length - 1 \? tabs\[tabs\.length - 1\]/);
+});
+
+test('a dragged tab goes to the side the pointer is on, in the reading direction', () => {
+  const tab = { left: 100, width: 44 };
+  assert.deepEqual([110, 135].map((x) => laterHalf(x, tab, false)), [false, true]);
+  assert.deepEqual([110, 135].map((x) => laterHalf(x, tab, true)), [true, false]);
 });
 
 test('AT NO WIDTH DO THE TABS RUN PAST THEIR ROOM OR UNDER THE WORDMARK', () => {
@@ -62,6 +93,22 @@ test('the windows belong to the sign-in, and nothing in the shell is drawn over 
   assert.match(src, /<AppearanceSync \/>/);
   assert.match(read('Root.tsx'), /<ConsoleShell onSignedOut=\{reload\}>/);
   assert.match(read('console', 'shell', 'TopBar.tsx'), /onSelect=\{\(\) => restore\(w\.id\)\}/, 'a minimised window must have a way back');
+});
+
+test('a new page opens at its top with the focus in it, and the welcome ends by itself', () => {
+  const src = read('console', 'shell', 'ConsoleShell.tsx');
+  const change = /if \(lastPath\.current === pathname\) return;([\s\S]*?)\}, \[pathname/.exec(src)?.[1] ?? '';
+  assert.match(change, /main\.current\?\.scrollTo\(0, 0\)/);
+  assert.match(change, /main\.current\?\.focus\(/);
+  const ms = /setTimeout\(\(\) => setShowSplash\(false\), (\d+)\)/.exec(src)?.[1];
+  assert.ok(Number(ms) < 1000, `${ms} ms`);
+});
+
+test('the updates panel says so when either check could not be made', () => {
+  const src = read('console', 'shell', 'UpdatesPanel.tsx');
+  assert.match(src, /isError: appsUnsure \} = trpc\.apps\.updates/);
+  assert.match(src, /coreUnsure = core\.isError \|\| data\?\.latest === null;/);
+  assert.match(src, /\(coreUnsure \|\| appsUnsure\) && \(\s*<Notice/);
 });
 
 test('the app list is polled by the shell, which every page relies on', () => {

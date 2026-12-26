@@ -20,8 +20,8 @@ const SIX_HOURS = 21_600_000;
 /** What the updates button counts and its panel lists. */
 export function useUpdates() {
   const core = trpc.system.checkUpdate.useQuery(undefined, { refetchInterval: SIX_HOURS });
-  const apps = trpc.apps.updates.useQuery(undefined, { refetchInterval: SIX_HOURS }).data ?? [];
-  return { core, apps, count: (core.data?.updateAvailable ? 1 : 0) + apps.length };
+  const { data: apps = [], isError: appsUnsure } = trpc.apps.updates.useQuery(undefined, { refetchInterval: SIX_HOURS });
+  return { core, apps, appsUnsure, count: (core.data?.updateAvailable ? 1 : 0) + apps.length };
 }
 
 interface UpdatesPanelProps {
@@ -33,7 +33,7 @@ interface UpdatesPanelProps {
 }
 
 /** Slides over the page without blocking it. Always mounted, so a running core update is too. */
-export function UpdatesPanel({ updates: { core, apps }, open, onClose, back }: UpdatesPanelProps) {
+export function UpdatesPanel({ updates: { core, apps, appsUnsure }, open, onClose, back }: UpdatesPanelProps) {
   const { t } = useTranslation();
   const windows = useWindows();
   const installed = trpc.apps.list.useQuery().data;
@@ -80,6 +80,7 @@ export function UpdatesPanel({ updates: { core, apps }, open, onClose, back }: U
   }
 
   const { data } = core;
+  const coreUnsure = core.isError || data?.latest === null;
   // Moving an app to the other channel is Settings' job, which brings the platform across too.
   const newer = apps.filter((u) => u.reason === 'version');
 
@@ -109,7 +110,9 @@ export function UpdatesPanel({ updates: { core, apps }, open, onClose, back }: U
             </Card>
           )}
           {/* Not knowing is not the same as nothing new. */}
-          {(core.isError || data?.latest === null) && <Notice tone="warn">{t('settings.updateCheckFailed')}</Notice>}
+          {(coreUnsure || appsUnsure) && (
+            <Notice tone="warn">{coreUnsure ? t('settings.updateCheckFailed') : t('console.shell.appsUnsure')}</Notice>
+          )}
           {apps.length > 0 && (
             <Card
               panel
