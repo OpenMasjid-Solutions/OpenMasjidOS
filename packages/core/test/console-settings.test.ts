@@ -142,6 +142,15 @@ test('the Save bar only offers what is still on the page', () => {
   assert.match(src('NotificationsPanel.tsx'), /\{\(n\.enabled \|\| dirty\) && \(/);
 });
 
+test('closing something gives the keyboard its place back', () => {
+  // A button that is swapped for another one takes the focus away with it.
+  const groups = src('WhatsAppGroups.tsx');
+  assert.match(groups, /icon=\{Pencil\}[^/]*autoFocus=\{renamed\.current === g\.id\}/);
+  assert.equal(groups.split('setBrowsing(').length, 2, 'one button opens and closes the list of groups');
+  // Two links open the webhook's panel, and one of them can be in a closed column.
+  assert.match(src('Alerts.tsx'), /data-opens=\{opener === from \? 'webhook' : undefined\}/);
+});
+
 test('WHAT THESE PAGES SAY IS SO, STILL IS', () => {
   // A failed backup is recorded as well: the line went on saying the last one succeeded.
   const run = /backups\.runNow\.useMutation\(\{[\s\S]*?\n  \}\);/.exec(src('ScheduledBackupPanel.tsx'))![0];

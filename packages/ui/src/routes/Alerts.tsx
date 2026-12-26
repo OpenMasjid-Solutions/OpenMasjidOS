@@ -46,6 +46,10 @@ export function Alerts() {
     setSearch('');
   }
 
+  // Which of the two links opened the webhook's panel: closing it gives the focus back to that
+  // one, as the other can be in a closed filter column.
+  const [opener, setOpener] = useState<'list' | 'notice'>('list');
+
   // The panel asks before it closes over something typed and not saved.
   const [unsaved, setUnsaved] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -75,9 +79,17 @@ export function Alerts() {
   const off = channels.filter((c) => c.on === false && rows.some((r) => r.channels[c.id]));
   const nothing = channels.every((c) => c.on === false);
 
-  const setUp = (c: AlertChannel, words: string) =>
+  const setUp = (c: AlertChannel, words: string, from: typeof opener) =>
     c.id === 'webhook' ? (
-      <button type="button" className="c-link" data-opens="webhook" onClick={() => openPanel('webhook')}>
+      <button
+        type="button"
+        className="c-link"
+        data-opens={opener === from ? 'webhook' : undefined}
+        onClick={() => {
+          setOpener(from);
+          openPanel('webhook');
+        }}
+      >
         {words}
       </button>
     ) : (
@@ -117,7 +129,7 @@ export function Alerts() {
           </FilterSection>
           <FilterSection title={t('console.alerts.where')}>
             {channels.map((c) => (
-              <KeyValue key={c.id} label={c.name} tone={c.tone} value={setUp(c, c.state)} />
+              <KeyValue key={c.id} label={c.name} tone={c.tone} value={setUp(c, c.state, 'list')} />
             ))}
           </FilterSection>
         </FilterPanel>
@@ -141,7 +153,7 @@ export function Alerts() {
           <>
             {off.length > 0 && (
               <div className="al-notice">
-                <Notice tone={nothing ? 'warn' : 'info'} action={setUp(off[0]!, t('console.alerts.setUpNamed', { channel: off[0]!.name }))}>
+                <Notice tone={nothing ? 'warn' : 'info'} action={setUp(off[0]!, t('console.alerts.setUpNamed', { channel: off[0]!.name }), 'notice')}>
                   {nothing
                     ? t('console.alerts.nothingSent', { count: off.length, channels: names(off.map((c) => c.name)) })
                     : t('console.alerts.someOff', { count: off.length, channels: names(off.map((c) => c.name)) })}

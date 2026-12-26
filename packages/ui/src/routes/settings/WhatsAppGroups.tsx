@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pencil, RefreshCw } from 'lucide-react';
 import { trpc } from '../../lib/trpc';
@@ -31,6 +31,8 @@ export function WhatsAppGroups({ approved }: { approved: RouterOutputs['whatsapp
   const [browsing, setBrowsing] = useState(false);
   /** The group being renamed, and the text so far. */
   const [renaming, setRenaming] = useState<{ id: string; label: string } | null>(null);
+  /** The group renamed last: its pencil takes the focus back when it returns. */
+  const renamed = useRef('');
   /** The group a test is pending for: a message to a whole group cannot be unsent. */
   const [confirmTest, setConfirmTest] = useState<{ id: string; label: string } | null>(null);
 
@@ -96,7 +98,11 @@ export function WhatsAppGroups({ approved }: { approved: RouterOutputs['whatsapp
                     <IconButton
                       icon={Pencil}
                       label={t('settings.whatsappGroupRename')}
-                      onClick={() => setRenaming({ id: g.id, label: g.label })}
+                      autoFocus={renamed.current === g.id}
+                      onClick={() => {
+                        renamed.current = g.id;
+                        setRenaming({ id: g.id, label: g.label });
+                      }}
                     />
                   </span>
                 )}
@@ -149,11 +155,11 @@ export function WhatsAppGroups({ approved }: { approved: RouterOutputs['whatsapp
         }}
       />
 
-      {!browsing ? (
-        <Button className="st-gap" icon={RefreshCw} onClick={() => setBrowsing(true)}>
-          {t('settings.whatsappGroupsFind')}
-        </Button>
-      ) : (
+      {/* One button for both, so opening or closing the list keeps the focus on it. */}
+      <Button className="st-gap" kind={browsing ? 'quiet' : 'outline'} icon={browsing ? undefined : RefreshCw} onClick={() => setBrowsing(!browsing)}>
+        {browsing ? t('common.close') : t('settings.whatsappGroupsFind')}
+      </Button>
+      {browsing && (
         <>
           {/* Both warnings are real, non-obvious, and cheaper to read than to discover:
               a WhatsApp group shows every member's number to every other member, and a
@@ -196,9 +202,6 @@ export function WhatsAppGroups({ approved }: { approved: RouterOutputs['whatsapp
               )
             }
           </Loaded>
-          <Button className="st-gap" kind="quiet" onClick={() => setBrowsing(false)}>
-            {t('common.close')}
-          </Button>
         </>
       )}
     </Group>
