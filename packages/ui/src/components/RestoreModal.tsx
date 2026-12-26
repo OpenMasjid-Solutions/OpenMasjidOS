@@ -7,7 +7,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal } from './Modal';
+import { Button } from '../console/Button';
+import { Dialog } from '../console/Dialog';
 import { LogStream } from './LogStream';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -113,11 +114,25 @@ export function RestoreModal({ open, onClose }: { open: boolean; onClose: () => 
     set('unsure');
   }
 
-  const reload = (
-    <button className="btn btn--primary" onClick={() => window.location.reload()}>
-      {t('update.reload')}
-    </button>
-  );
+  // How it ended, once it has: everything but a restore still under way.
+  const ended =
+    phase === 'unreachable'
+      ? t('restore.unreachable')
+      : phase === 'unchanged'
+        ? t('restore.unchanged')
+        : phase === 'stopped'
+          ? t('restore.stopped')
+          : phase === 'restoredNoRestart'
+            ? t('restore.restoredNoRestart')
+            : phase === 'unsure'
+              ? t('restore.unsure')
+              : phase === 'lost'
+                ? t('restore.lost')
+                : phase === 'done'
+                  ? problems
+                    ? t('restore.doneWithProblems')
+                    : t('restore.done')
+                  : null;
 
   return (
     // Locked while the restore is streaming, like UpdateModal. Closing it and picking a
@@ -126,46 +141,30 @@ export function RestoreModal({ open, onClose }: { open: boolean; onClose: () => 
     // while 'running': once the stream ends the restore has finished on the server,
     // and a restore that FAILED never restarts the core, so waiting for one would
     // hold the dialog shut for minutes over nothing.
-    <Modal open={open} onClose={onClose} wide locked={phase === 'running'} title={t('restore.title')}>
-      {open && <LogStream wsPath="/api/restore/run" onClosed={onClosed} />}
-      {phase === 'running' && (
-        <p className="hint" style={{ marginTop: '0.6rem' }}>
-          {t('update.dontClose')}
+    <Dialog
+      open={open}
+      onClose={onClose}
+      locked={phase === 'running'}
+      title={t('restore.title')}
+      actions={
+        <>
+          <Button kind="quiet" disabled={phase === 'running'} onClick={onClose}>
+            {t('common.close')}
+          </Button>
+          {ended !== null && phase !== 'unchanged' && phase !== 'unreachable' && (
+            <Button kind="solid" onClick={() => window.location.reload()}>
+              {t('update.reload')}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="st-stack st-stream">
+        <LogStream wsPath="/api/restore/run" onClosed={onClosed} />
+        <p role="status">
+          {phase === 'running' ? t('update.dontClose') : phase === 'restarting' ? t('restore.restarting') : ended}
         </p>
-      )}
-      <div style={{ marginTop: '0.85rem', minHeight: '2rem' }}>
-        {phase === 'restarting' && (
-          <p style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span className="status-dot" /> {t('restore.restarting')}
-          </p>
-        )}
-        {(phase === 'unchanged' || phase === 'unreachable') && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <span>{phase === 'unreachable' ? t('restore.unreachable') : t('restore.unchanged')}</span>
-            <button className="btn" onClick={onClose}>
-              {t('common.close')}
-            </button>
-          </div>
-        )}
-        {(phase === 'stopped' || phase === 'restoredNoRestart' || phase === 'unsure' || phase === 'lost' || phase === 'done') && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <span>
-              {phase === 'stopped'
-                ? t('restore.stopped')
-                : phase === 'restoredNoRestart'
-                  ? t('restore.restoredNoRestart')
-                  : phase === 'unsure'
-                    ? t('restore.unsure')
-                    : phase === 'lost'
-                      ? t('restore.lost')
-                    : problems
-                      ? t('restore.doneWithProblems')
-                      : t('restore.done')}
-            </span>
-            {reload}
-          </div>
-        )}
       </div>
-    </Modal>
+    </Dialog>
   );
 }

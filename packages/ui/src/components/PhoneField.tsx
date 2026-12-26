@@ -17,35 +17,25 @@
  * every place the dashboard shows a number back to the admin, and being React-free is
  * what lets a core test cover them (`packages/ui` has no test runner of its own).
  */
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Input, Select } from '../console/fields';
+import { FormRow } from '../console/FormRow';
 import { COUNTRIES, DEFAULT_DIAL, digitsOnly, group, nationalPart, splitPhone, typedNumber } from '../lib/phone';
 
 interface PhoneFieldProps {
   /** E.164 digits, no `+`. Empty string when unset. */
   value: string;
   onChange: (e164: string) => void;
-  label?: string;
+  label: string;
   hint?: string;
-  id?: string;
   disabled?: boolean;
-  /**
-   * Rendered on the same row as the inputs — for an action that belongs to the number,
-   * like "Get a code".
-   *
-   * A slot rather than the caller placing a sibling button: the field is a label, a row
-   * of inputs AND a hint, so a button flexed alongside the whole field lines up with the
-   * bottom of the hint text and floats visibly below the inputs. Inside the row it sits
-   * where it belongs, whatever the hint says.
-   */
+  /** On the same line as the number, for an action that belongs to it, like "Get a code". */
   trailing?: ReactNode;
 }
 
-export function PhoneField({ value, onChange, label, hint, id, disabled, trailing }: PhoneFieldProps) {
+export function PhoneField({ value, onChange, label, hint, disabled, trailing }: PhoneFieldProps) {
   const { t } = useTranslation();
-  // A label must point at its box; without an id from the caller it pointed at nothing.
-  const autoId = useId();
-  const inputId = id ?? autoId;
   const split = useMemo(() => splitPhone(value), [value]);
   // "Other" chosen on purpose. It has to be remembered: on an empty field the choice
   // left nothing in the value to tell it apart from "nothing chosen", so the list
@@ -73,25 +63,12 @@ export function PhoneField({ value, onChange, label, hint, id, disabled, trailin
   }
 
   return (
-    // Wider when it carries an action, so the button is not squeezed against the number.
-    <div className="field" style={{ maxWidth: trailing ? '34rem' : '22rem' }}>
-      {label && (
-        <label className="label" htmlFor={inputId}>
-          {label}
-        </label>
-      )}
-      <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-        <select
-          className="input glass-inset"
-          // Sized to its own content, NOT to a number someone picked by eye. A fixed
-          // width was wrong twice here — 9.5rem clipped the old full country names, and
-          // the 7.5rem that replaced it still clipped `US/CA (+1)` once the dropdown
-          // arrow and the input's padding took their share. Guessing a third number
-          // would only have moved the guess: the arrow's width and the input padding are
-          // the browser's business, not something this file can know. `auto` asks it to
-          // fit the widest option, which is the actual requirement; the floor stops the
-          // control collapsing if the list is ever trimmed to short labels.
-          style={{ inlineSize: 'auto', minInlineSize: '9rem', flex: '0 0 auto' }}
+    <FormRow label={label} hint={dial ? (hint ?? t('settings.phoneHint')) : t('settings.phoneHintOther')}>
+      <span className="st-phone">
+        {/* The row's label, id and hint belong to the number, not to this. */}
+        <Select
+          id={undefined}
+          aria-describedby={undefined}
           value={dial}
           disabled={disabled}
           onChange={(e) => setDial(e.target.value)}
@@ -99,33 +76,26 @@ export function PhoneField({ value, onChange, label, hint, id, disabled, trailin
         >
           {/* No "choose a country" placeholder: one is always selected, so there is never
               a state where typing produces a number with no country code. "Other" is the
-              escape hatch for a country not listed — then the code is typed too. */}
+              escape hatch for a country not listed: then the code is typed too. */}
           {COUNTRIES.map((c) => (
-            // `title` keeps the full name reachable on hover, so shortening the visible
-            // label costs nothing for a country whose acronym someone does not know.
             <option key={c.iso} value={c.dial} title={c.label ?? c.name}>
               {c.short ?? c.iso} (+{c.dial})
             </option>
           ))}
           <option value="">{t('settings.phoneCountryOther')}</option>
-        </select>
-        <input
-          id={inputId}
-          className="input glass-inset"
+        </Select>
+        <Input
           type="tel"
           inputMode="tel"
           autoComplete="tel-national"
-          // The dial code is shown as a prefix rather than typed, so there is exactly one
-          // place a country code can come from.
-          style={{ flex: '1 1 auto', minInlineSize: '8rem' }}
+          dir="ltr"
           disabled={disabled}
           value={group(national, dial)}
           onChange={(e) => setNational(e.target.value)}
           placeholder={t('settings.phoneNumberPlaceholder')}
         />
         {trailing}
-      </div>
-      <span className="hint">{dial ? (hint ?? t('settings.phoneHint')) : t('settings.phoneHintOther')}</span>
-    </div>
+      </span>
+    </FormRow>
   );
 }

@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image as ImageIcon } from 'lucide-react';
+import { Image, Upload } from 'lucide-react';
 import { getCsrf } from '../../lib/session';
 import { usePrefs, prefsStore, ACCENTS, WALLPAPERS } from '../../lib/prefs';
-import { Toggle } from '../../components/Toggle';
-import { useToast } from '../../components/ToastProvider';
-import { cn } from '../../lib/cn';
 import { errorText, ShownError } from '../../lib/errors';
+import { Button } from '../../console/Button';
+import { Input, Select } from '../../console/fields';
+import { FormRow } from '../../console/FormRow';
+import { SaveBar } from '../../console/SaveBar';
+import { Segmented } from '../../console/Segmented';
+import { showToast } from '../../console/Toast';
+import { Toggle } from '../../console/Toggle';
+import { Group, Row } from './shared';
 
 // IANA zones for the clock picker, when the browser exposes them.
 const TIMEZONES: string[] = (() => {
@@ -20,15 +25,25 @@ const TIMEZONES: string[] = (() => {
   }
 })();
 
-/** Masjid logo upload — reused across the masjid's outbound emails (alerts +
- *  receipts an app sends) and notification-webhook avatars. Presentation, not
- *  masjid/prayer config (that lives in apps). */
+/** Masjid logo, reused across the masjid's outbound emails (alerts, and receipts an app
+ *  sends) and as the sender on webhook messages. Presentation, not masjid/prayer config. */
 function BrandingPanel() {
   const { t } = useTranslation();
-  const { toast } = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [present, setPresent] = useState(false);
+  // Asked first: the picture itself answers 404 when there is no logo, and that would sit
+  // in the browser's console as an error on every visit.
+  useEffect(() => {
+    let gone = false;
+    fetch('/api/public/appearance')
+      .then((r) => r.json())
+      .then((a: { logo?: string }) => !gone && setPresent(!!a.logo))
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, []);
   const [ver, setVer] = useState(0); // cache-buster so a replace/remove reloads the preview
 
   async function upload(file: File) {
@@ -48,9 +63,9 @@ function BrandingPanel() {
       }
       setVer((v) => v + 1);
       setPresent(true);
-      toast(t('settings.logoSaved'), 'success');
+      showToast(t('settings.logoSaved'));
     } catch (e) {
-      toast(errorText(e, t('errors.generic')), 'error');
+      showToast(errorText(e, t('errors.generic')), { tone: 'bad' });
     } finally {
       setUploading(false);
     }
@@ -70,226 +85,186 @@ function BrandingPanel() {
       setVer((v) => v + 1);
       setPresent(false);
     } catch (e) {
-      toast(errorText(e, t('errors.generic')), 'error');
+      showToast(errorText(e, t('errors.generic')), { tone: 'bad' });
     }
   }
 
   return (
-    <section className="glass-raised panel">
-      <h2 className="panel-title">{t('settings.logo')}</h2>
-      <p className="setting-row__hint" style={{ marginBlockEnd: '0.6rem' }}>{t('settings.logoHint')}</p>
-      <div className="setting-row">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem' }}>
-          <div
-            style={{
-              width: 72,
-              height: 72,
-              borderRadius: 12,
-              display: 'grid',
-              placeItems: 'center',
-              background: 'rgba(255,255,255,0.9)',
-              border: '1px solid var(--color-border, rgba(255,255,255,0.1))',
-              overflow: 'hidden',
-              flexShrink: 0,
-            }}
-          >
-            {/* onError hides the img + Remove button when no logo is set (404). */}
-            <img
-              src={`/api/public/logo?v=${ver}`}
-              alt=""
-              style={{ maxWidth: '100%', maxHeight: '100%', display: present ? 'block' : 'none', padding: 6 }}
-              onLoad={() => setPresent(true)}
-              onError={() => setPresent(false)}
-            />
-            {!present && <ImageIcon size={22} style={{ opacity: 0.4 }} />}
-          </div>
-          <div className="setting-row__text">
-            <div className="setting-row__title">{present ? t('settings.logoSet') : t('settings.logoNone')}</div>
-            <div className="setting-row__hint">{t('settings.logoFormats')}</div>
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void upload(f);
-              e.target.value = '';
-            }}
-          />
-          <button className="btn btn--sm" disabled={uploading} onClick={() => inputRef.current?.click()}>
-            {uploading ? t('settings.logoUploading') : present ? t('settings.logoReplace') : t('settings.logoUpload')}
-          </button>
-          {present && (
-            <button className="btn btn--sm" onClick={() => void remove()} disabled={uploading}>
-              {t('settings.logoRemove')}
-            </button>
-          )}
-        </div>
-      </div>
-    </section>
+    <Group title={t('settings.logo')}>
+      <Row
+        label={present ? t('settings.logoSet') : t('settings.logoNone')}
+        info={t('settings.logoHint')}
+        hint={t('settings.logoFormats')}
+      >
+        {present ? (
+          <img className="st-logo" src={`/api/public/logo?v=${ver}`} alt={t('settings.logo')} onError={() => setPresent(false)} />
+        ) : (
+          <span className="c-tile c-tile--lg">
+            <Image className="c-icon c-icon--lg" aria-hidden />
+          </span>
+        )}
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void upload(f);
+            e.target.value = '';
+          }}
+        />
+        <Button icon={Upload} busy={uploading} onClick={() => inputRef.current?.click()}>
+          {present ? t('settings.logoReplace') : t('settings.logoUpload')}
+        </Button>
+        {present && (
+          <Button kind="quiet" disabled={uploading} onClick={() => void remove()}>
+            {t('settings.logoRemove')}
+          </Button>
+        )}
+      </Row>
+    </Group>
   );
 }
 
-/** Settings → Appearance: how the dashboard looks, and the masjid logo. */
+/** Appearance: how the dashboard looks, and the masjid logo. */
 export function AppearancePane() {
   const { t } = useTranslation();
   const prefs = usePrefs();
-
-  const themes: Array<{ id: 'dark' | 'light' | 'system'; label: string }> = [
-    { id: 'dark', label: t('settings.themeDark') },
-    { id: 'light', label: t('settings.themeLight') },
-    { id: 'system', label: t('settings.themeSystem') },
-  ];
+  // What was typed, or null while the box shows what is saved.
+  const [name, setName] = useState<string | null>(null);
+  const [image, setImage] = useState<string | null>(null);
+  const shownName = name ?? prefs.dashboardName;
+  const shownImage = image ?? prefs.wallpaperImage;
+  function undo() {
+    setName(null);
+    setImage(null);
+  }
 
   return (
     <>
-      {/* Appearance */}
-      <section className="glass-raised panel">
-        <h2 className="panel-title">{t('settings.appearance')}</h2>
-
-        <div className="setting-row">
-          <div className="setting-row__text"><div className="setting-row__title">{t('settings.theme')}</div></div>
-          <div className="segmented glass-inset">
-            {themes.map((th) => (
-              <button
-                key={th.id}
-                className={cn(prefs.theme === th.id && 'is-active')}
-                aria-pressed={prefs.theme === th.id}
-                onClick={() => prefsStore.patch({ theme: th.id })}
-              >
-                {th.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="setting-row">
-          <div className="setting-row__text"><div className="setting-row__title">{t('settings.accent')}</div></div>
-          <div className="swatch-row">
+      <Group title={t('console.settings.look')}>
+        <Row label={t('settings.theme')}>
+          <Segmented
+            label={t('settings.theme')}
+            line
+            value={prefs.theme}
+            onChange={(theme) => prefsStore.patch({ theme })}
+            options={[
+              { value: 'dark', label: t('settings.themeDark') },
+              { value: 'light', label: t('settings.themeLight') },
+              { value: 'system', label: t('settings.themeSystem') },
+            ]}
+          />
+        </Row>
+        <Row label={t('settings.accent')}>
+          <div className="st-swatches" role="group" aria-label={t('settings.accent')}>
             {Object.entries(ACCENTS).map(([id, a]) => (
               <button
                 key={id}
-                className={cn('swatch', prefs.accent === id && 'is-active')}
+                type="button"
+                className="st-swatch"
                 style={{ background: a.primary }}
                 aria-label={t(a.label)}
+                title={t(a.label)}
                 aria-pressed={prefs.accent === id}
                 onClick={() => prefsStore.patch({ accent: id })}
               />
             ))}
           </div>
-        </div>
-
-        <div className="setting-row">
-          <div className="setting-row__text"><div className="setting-row__title">{t('settings.wallpaper')}</div></div>
-          <div className="wallpaper-row">
+        </Row>
+        <Row label={t('settings.wallpaper')} info={t('console.settings.wallpaperInfo')}>
+          <div className="st-swatches" role="group" aria-label={t('settings.wallpaper')}>
             {Object.entries(WALLPAPERS).map(([id, w]) => (
               <button
                 key={id}
-                className={cn('wallpaper', !prefs.wallpaperImage && prefs.wallpaper === id && 'is-active')}
+                type="button"
+                className="st-swatch"
                 style={{ background: w.preview }}
                 aria-label={t(w.label)}
+                title={t(w.label)}
                 aria-pressed={!prefs.wallpaperImage && prefs.wallpaper === id}
                 onClick={() => prefsStore.patch({ wallpaper: id, wallpaperImage: '' })}
               />
             ))}
           </div>
-        </div>
-
-        <div className="setting-row">
-          <div className="setting-row__text">
-            <div className="setting-row__title">{t('settings.wallpaperImage')}</div>
-            <div className="setting-row__hint">{t('settings.wallpaperImageHint')}</div>
-          </div>
-          <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-            <input
-              className="input glass-inset"
-              style={{ maxWidth: '16rem' }}
-              placeholder="https://…/wallpaper.jpg"
-              aria-label={t('settings.wallpaperImage')}
-              value={prefs.wallpaperImage}
-              onChange={(e) => prefsStore.patch({ wallpaperImage: e.target.value.trim() })}
-            />
-            {prefs.wallpaperImage && (
-              <button className="btn btn--sm" onClick={() => prefsStore.patch({ wallpaperImage: '' })}>
-                {t('common.cancel')}
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="setting-row">
-          <div className="setting-row__text">
-            <div className="setting-row__title">{t('settings.dashboardName')}</div>
-            <div className="setting-row__hint">{t('settings.dashboardNameHint')}</div>
-          </div>
-          <input
-            className="input glass-inset"
-            style={{ maxWidth: '14rem' }}
-            placeholder={t('settings.dashboardNamePlaceholder')}
-            aria-label={t('settings.dashboardName')}
-            value={prefs.dashboardName}
-            onChange={(e) => prefsStore.patch({ dashboardName: e.target.value })}
+        </Row>
+        <FormRow label={t('settings.wallpaperImage')} info={t('settings.wallpaperImageHint')}>
+          <Input
+            type="url"
+            dir="ltr"
+            placeholder="https://…/wallpaper.jpg"
+            value={shownImage}
+            onChange={(e) => setImage(e.target.value.trim())}
           />
-        </div>
+          {prefs.wallpaperImage && (
+            <Button
+              kind="quiet"
+              onClick={() => {
+                setImage(null);
+                prefsStore.patch({ wallpaperImage: '' });
+              }}
+            >
+              {t('settings.logoRemove')}
+            </Button>
+          )}
+        </FormRow>
+      </Group>
 
-        <div className="setting-row">
-          <div className="setting-row__text"><div className="setting-row__title">{t('settings.showSplash')}</div></div>
-          <Toggle checked={prefs.showSplash} onChange={(v) => prefsStore.patch({ showSplash: v })} label={t('settings.showSplash')} />
-        </div>
-
-        <div className="setting-row">
-          <div className="setting-row__text"><div className="setting-row__title">{t('settings.showClock')}</div></div>
-          <Toggle checked={prefs.showClock} onChange={(v) => prefsStore.patch({ showClock: v })} label={t('settings.showClock')} />
-        </div>
-
+      <Group title={t('console.settings.dashboard')}>
+        <FormRow label={t('settings.dashboardName')} info={t('settings.dashboardNameHint')}>
+          <Input placeholder={t('settings.dashboardNamePlaceholder')} value={shownName} onChange={(e) => setName(e.target.value)} />
+        </FormRow>
+        <Row label={t('settings.showSplash')}>
+          <Toggle checked={prefs.showSplash} onChange={(showSplash) => prefsStore.patch({ showSplash })} label={t('settings.showSplash')} />
+        </Row>
+        <Row label={t('settings.showClock')}>
+          <Toggle checked={prefs.showClock} onChange={(showClock) => prefsStore.patch({ showClock })} label={t('settings.showClock')} />
+        </Row>
         {prefs.showClock && (
           <>
-            <div className="setting-row">
-              <div className="setting-row__text"><div className="setting-row__title">{t('settings.clockFormat')}</div></div>
-              <div className="segmented glass-inset">
-                <button
-                  className={cn(!prefs.clock24h && 'is-active')}
-                  aria-pressed={!prefs.clock24h}
-                  onClick={() => prefsStore.patch({ clock24h: false })}
-                >
-                  {t('settings.clock12h')}
-                </button>
-                <button
-                  className={cn(prefs.clock24h && 'is-active')}
-                  aria-pressed={prefs.clock24h}
-                  onClick={() => prefsStore.patch({ clock24h: true })}
-                >
-                  {t('settings.clock24h')}
-                </button>
-              </div>
-            </div>
-
-            <div className="setting-row">
-              <div className="setting-row__text"><div className="setting-row__title">{t('settings.timezone')}</div></div>
-              <select
-                className="select glass-inset"
-                style={{ maxWidth: '16rem' }}
-                aria-label={t('settings.timezone')}
-                value={prefs.timezone}
-                onChange={(e) => prefsStore.patch({ timezone: e.target.value })}
-              >
+            <Row label={t('settings.clockFormat')}>
+              <Segmented
+                label={t('settings.clockFormat')}
+                line
+                value={prefs.clock24h ? '24' : '12'}
+                onChange={(v) => prefsStore.patch({ clock24h: v === '24' })}
+                options={[
+                  { value: '12', label: t('settings.clock12h') },
+                  { value: '24', label: t('settings.clock24h') },
+                ]}
+              />
+            </Row>
+            <FormRow label={t('settings.timezone')}>
+              <Select value={prefs.timezone} onChange={(e) => prefsStore.patch({ timezone: e.target.value })}>
                 <option value="">{t('settings.timezoneAuto')}</option>
                 {TIMEZONES.map((tz) => (
-                  <option key={tz} value={tz}>{tz.replace(/_/g, ' ')}</option>
+                  <option key={tz} value={tz}>
+                    {tz.replace(/_/g, ' ')}
+                  </option>
                 ))}
-              </select>
-            </div>
+              </Select>
+            </FormRow>
           </>
         )}
-      </section>
+      </Group>
 
-      {/* Masjid logo (branding for emails + webhooks). Lives with Appearance because
-          that is what an admin is thinking about when they look for it. */}
+      {/* With Appearance because that is what an admin is thinking about when they look for it. */}
       <BrandingPanel />
+
+      <SaveBar
+        dirty={shownName !== prefs.dashboardName || shownImage !== prefs.wallpaperImage}
+        saving={false}
+        onSave={() => {
+          prefsStore.patch({
+            ...(shownName !== prefs.dashboardName && { dashboardName: shownName }),
+            ...(shownImage !== prefs.wallpaperImage && { wallpaperImage: shownImage }),
+          });
+          undo();
+          showToast(t('common.saved'));
+        }}
+        onUndo={undo}
+      />
     </>
   );
 }

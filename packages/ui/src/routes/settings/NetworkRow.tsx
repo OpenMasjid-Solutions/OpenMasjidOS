@@ -1,41 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { useTranslation } from 'react-i18next';
-import { Wifi } from 'lucide-react';
 import { trpc } from '../../lib/trpc';
-import { useToast } from '../../components/ToastProvider';
 import { errorText } from '../../lib/errors';
+import { Button } from '../../console/Button';
+import { showToast } from '../../console/Toast';
+import { Row } from './shared';
 
 /**
- * Network row. Shows the address the CORE believes this machine has, not
- * `window.location.host` — the browser's URL bar is what the admin typed and told
- * us nothing about what the platform hands to apps, which is exactly how a stale
- * address went unnoticed after a subnet move.
+ * Shows the address the CORE believes this machine has, not `window.location.host`: the
+ * browser's address bar is what the admin typed, and says nothing about what the platform
+ * hands to apps, which is exactly how a stale address went unnoticed after a subnet move.
  */
 export function NetworkRow() {
   const { t } = useTranslation();
-  const { toast } = useToast();
   const info = trpc.system.info.useQuery();
   const reconnect = trpc.system.reconnectApps.useMutation({
-    onSuccess: (r) => toast(t('settings.reconnectDone', { count: r.updated.length }), 'success'),
-    onError: (e) => toast(errorText(e, t('errors.generic')), 'error'),
+    onSuccess: (r) => showToast(t('settings.reconnectDone', { count: r.updated.length })),
+    onError: (e) => showToast(errorText(e, t('errors.generic')), { tone: 'bad' }),
   });
-  const net = info.data?.network;
   return (
-    <div className="setting-row">
-      <div className="setting-row__text">
-        <div className="setting-row__title">{t('settings.network')}</div>
-        <div className="setting-row__hint">
-          {/* The address alone: no `<name>.local` beside it, because nothing answers to
-              one (mDNS is not built — CLAUDE.md §4) and inside the container the name is
-              its id, which reaches nothing. */}
-          {`${t('settings.address')}: ${net?.addresses?.[0] ?? window.location.host}`}
-        </div>
-        <div className="setting-row__hint">{t('settings.reconnectHint')}</div>
-      </div>
-      <button className="btn" onClick={() => reconnect.mutate()} disabled={reconnect.isPending}>
-        <Wifi size={15} /> {reconnect.isPending ? t('settings.reconnecting') : t('settings.reconnect')}
-      </button>
-    </div>
+    <Row label={t('settings.address')} info={t('settings.reconnectHint')}>
+      {/* The address alone: no `<name>.local` beside it, because nothing answers to one
+          (mDNS is not built, CLAUDE.md §4). */}
+      <bdi className="st-value st-strong">{info.data?.network.addresses[0] ?? window.location.host}</bdi>
+      <Button kind="quiet" busy={reconnect.isPending} onClick={() => reconnect.mutate()}>
+        {t('settings.reconnect')}
+      </Button>
+    </Row>
   );
 }

@@ -1,224 +1,194 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RefreshCw, Cloud, CloudUpload, Trash2, Copy, ExternalLink, AlertTriangle } from 'lucide-react';
 import { trpc } from '../../lib/trpc';
-import { Toggle } from '../../components/Toggle';
-import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { useWindows } from '../../components/Windows';
-import { useToast } from '../../components/ToastProvider';
-import { cn } from '../../lib/cn';
 import { errorText } from '../../lib/errors';
-import { Field } from './shared';
+import { Button } from '../../console/Button';
+import { Confirm, Dialog } from '../../console/Dialog';
+import { Input, TextArea } from '../../console/fields';
+import { FormRow } from '../../console/FormRow';
+import { Notice } from '../../console/Notice';
+import { Segmented } from '../../console/Segmented';
+import { showToast } from '../../console/Toast';
+import { Toggle } from '../../console/Toggle';
+import { Row } from './shared';
 
 type BackupKind = 'drive' | 'sftp' | 'smb' | 'webdav';
 
-/** Scheduled off-site backups — upload the config + app-data backup to Google
- *  Drive or a NAS (SFTP/SMB/WebDAV) on a schedule. Credentials are entered here
- *  but only ever stored server-side (rclone config); status never echoes them. */
-export function ScheduledBackupPanel() {
+function useKindLabels(): Record<BackupKind, string> {
   const { t } = useTranslation();
-  const { toast } = useToast();
-  const utils = trpc.useUtils();
-  const windows = useWindows();
-  const status = trpc.backups.status.useQuery();
-  const refresh = () => utils.backups.status.invalidate();
-
-  // Open the destination setup as a managed window (traffic-light chrome, like
-  // the terminal/file windows) rather than a centered modal.
-  function openSetup() {
-    let id = -1;
-    id = windows.open({
-      title: t('settings.backupSetupTitle'),
-      icon: <Cloud size={15} />,
-      dedupeKey: 'backup-destination',
-      node: (
-        <BackupDestinationForm
-          onClose={() => windows.close(id)}
-          onSaved={() => { windows.close(id); refresh(); }}
-        />
-      ),
-    });
-  }
-
-  const update = trpc.backups.update.useMutation({
-    onSuccess: refresh,
-    onError: (e) => toast(errorText(e, t('errors.generic')), 'error'),
-  });
-  // Removing the destination deletes its saved sign-in details, so it is asked first —
-  // it sits one click from the harmless "Change".
-  const [askRemove, setAskRemove] = useState(false);
-  const clearDest = trpc.backups.clearDestination.useMutation({
-    onSuccess: () => { setAskRemove(false); refresh(); toast(t('settings.backupRemoved'), 'success'); },
-    onError: (e) => toast(errorText(e, t('errors.generic')), 'error'),
-  });
-  const test = trpc.backups.test.useMutation({
-    onSuccess: (r) => toast(r.message || t('settings.backupTestOk'), r.ok ? 'success' : 'error'),
-    onError: (e) => toast(errorText(e, t('errors.generic')), 'error'),
-  });
-  const runNow = trpc.backups.runNow.useMutation({
-    onSuccess: () => { refresh(); toast(t('settings.backupRunDone'), 'success'); },
-    onError: (e) => toast(errorText(e, t('errors.generic')), 'error'),
-  });
-
-  const b = status.data;
-  if (!b) return null;
-
-  const kindLabel: Record<BackupKind, string> = {
+  return {
     drive: t('settings.backupTypeDrive'),
     sftp: t('settings.backupTypeSftp'),
     smb: t('settings.backupTypeSmb'),
     webdav: t('settings.backupTypeWebdav'),
   };
+}
 
-  const lastRun =
-    b.lastResult === 'never' || !b.lastRunAt
-      ? t('settings.backupLastNever')
-      : b.lastResult === 'ok'
-        ? t('settings.backupLastOk', { date: new Date(b.lastRunAt).toLocaleString() })
-        : t('settings.backupLastError', { date: new Date(b.lastRunAt).toLocaleString(), message: b.lastMessage });
+interface Props {
+  /** How many to keep as typed, or undefined while the box shows what is saved. The page's Save bar owns it. */
+  retention: string | undefined;
+  onRetention: (typed: string) => void;
+}
 
+/** Scheduled off-site backups: the settings and app-data backup, sent to Google Drive or a
+ *  NAS (SFTP/SMB/WebDAV) on a schedule. Credentials are entered here but only ever stored
+ *  server-side (rclone config); status never echoes them. */
+export function ScheduledBackupPanel({ retention, onRetention }: Props) {
+  const { t, i18n } = useTranslation();
+  const utils = trpc.useUtils();
+  const status = trpc.backups.status.useQuery();
+  const refresh = () => utils.backups.status.invalidate();
+  const kinds = useKindLabels();
+  const [setupOpen, setSetupOpen] = useState(false);
+  // Removing the destination deletes its saved sign-in details, so it is asked first:
+  // it sits one click from the harmless "Change".
+  const [askRemove, setAskRemove] = useState(false);
+
+  const failed = (e: unknown) => showToast(errorText(e, t('errors.generic')), { tone: 'bad' });
+  const update = trpc.backups.update.useMutation();
+  const clearDest = trpc.backups.clearDestination.useMutation();
+  const test = trpc.backups.test.useMutation({
+    onSuccess: (r) => showToast(r.message || t('settings.backupTestOk'), { tone: r.ok ? 'ok' : 'bad' }),
+    onError: failed,
+  });
+  const runNow = trpc.backups.runNow.useMutation({
+    onSuccess: () => showToast(t('settings.backupRunDone')),
+    onError: failed,
+    // A failed run is recorded too, and the line below must not go on saying "succeeded".
+    onSettled: () => void refresh(),
+  });
+
+  const b = status.data;
+  if (!b) {
+    return (
+      <Row label={t('settings.offsiteBackups')}>
+        <span className="st-note">{status.error ? t('console.settings.unknown') : t('settings.statusChecking')}</span>
+      </Row>
+    );
+  }
+
+  const ranAt = b.lastRunAt ? new Date(b.lastRunAt).toLocaleString(i18n.language) : '';
   return (
-    <section className="glass-raised panel">
-      <h2 className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-        <Cloud size={18} /> {t('settings.offsiteBackups')}
-      </h2>
-      <p className="setting-row__hint" style={{ marginBlockEnd: '0.5rem' }}>{t('settings.offsiteBackupsHint')}</p>
-
-      {/* Say what is actually in the file BEFORE the admin picks somewhere to send
-          it. A backup carries people's personal details and every saved key, and
-          it is not encrypted — that has to be known at the moment of choosing. */}
-      <div
-        className="glass-inset panel"
-        style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', marginBlockEnd: '0.9rem', borderInlineStart: '3px solid var(--color-warning)' }}
+    <>
+      <Row
+        label={t('settings.offsiteBackups')}
+        info={t('settings.offsiteBackupsHint')}
+        // What is in the file is said BEFORE choosing somewhere to send it: people's personal
+        // details and every saved key, not encrypted.
+        hint={b.configured ? undefined : t('settings.backupContentsBody')}
       >
-        <AlertTriangle size={18} style={{ color: 'var(--color-warning)', flexShrink: 0, marginBlockStart: 2 }} />
-        <div>
-          <div className="setting-row__title">{t('settings.backupContentsTitle')}</div>
-          <div className="setting-row__hint">{t('settings.backupContentsBody')}</div>
-        </div>
-      </div>
-
-      <div className="setting-row">
-        <div className="setting-row__text">
-          <div className="setting-row__title">{t('settings.backupDestination')}</div>
-          <div className="setting-row__hint">
-            {b.configured && b.destKind !== 'none'
-              ? `${b.destLabel} · ${kindLabel[b.destKind as BackupKind]}`
-              : t('settings.backupNoDestination')}
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button className="btn" onClick={openSetup}>
-            <Cloud size={15} /> {b.configured ? t('settings.backupChange') : t('settings.backupSetUp')}
-          </button>
+        {b.configured && b.destKind !== 'none' ? (
+          <span className="st-value">
+            <bdi>{b.destLabel}</bdi> · {kinds[b.destKind as BackupKind]}
+          </span>
+        ) : (
+          <span className="st-warn">{t('console.settings.notSetUp')}</span>
+        )}
+        <span className="st-acts">
+          <Button kind={b.configured ? 'quiet' : 'outline'} onClick={() => setSetupOpen(true)}>
+            {b.configured ? t('settings.backupChange') : t('console.settings.setUp')}
+          </Button>
           {b.configured && (
-            <button className="btn" disabled={clearDest.isPending} onClick={() => setAskRemove(true)}>
-              <Trash2 size={15} /> {t('settings.backupRemove')}
-            </button>
+            <Button kind="quiet" onClick={() => setAskRemove(true)}>
+              {t('settings.backupRemove')}
+            </Button>
           )}
-        </div>
-      </div>
-
-      <ConfirmDialog
-        open={askRemove}
-        onClose={() => setAskRemove(false)}
-        onConfirm={() => clearDest.mutate()}
-        title={t('confirm.backupRemoveTitle')}
-        body={t('confirm.backupRemoveBody')}
-        cost={t('confirm.backupRemoveCost')}
-        confirmLabel={t('confirm.backupRemoveConfirm')}
-        pending={clearDest.isPending}
-      />
+        </span>
+      </Row>
 
       {b.configured && (
         <>
-          <div className="setting-row">
-            <div className="setting-row__text"><div className="setting-row__title">{t('settings.backupEnable')}</div></div>
-            <Toggle checked={b.enabled} onChange={(v) => update.mutate({ enabled: v })} label={t('settings.backupEnable')} />
-          </div>
-
-          <div className="setting-row">
-            <div className="setting-row__text"><div className="setting-row__title">{t('settings.backupSchedule')}</div></div>
-            <div className="segmented glass-inset">
-              <button
-                className={cn(b.schedule === 'daily' && 'is-active')}
-                aria-pressed={b.schedule === 'daily'}
-                onClick={() => update.mutate({ schedule: 'daily' })}
-              >
-                {t('settings.backupDaily')}
-              </button>
-              <button
-                className={cn(b.schedule === 'weekly' && 'is-active')}
-                aria-pressed={b.schedule === 'weekly'}
-                onClick={() => update.mutate({ schedule: 'weekly' })}
-              >
-                {t('settings.backupWeekly')}
-              </button>
-            </div>
-          </div>
-
-          <div className="setting-row">
-            <div className="setting-row__text">
-              <div className="setting-row__title">{t('settings.backupRetention')}</div>
-              <div className="setting-row__hint">{t('settings.backupRetentionHint')}</div>
-            </div>
-            <input
-              className="input glass-inset"
-              style={{ maxWidth: '6rem' }}
+          <Row label={t('settings.backupEnable')}>
+            <Toggle
+              checked={b.enabled}
+              onChange={async (enabled) => {
+                await update.mutateAsync({ enabled });
+                await refresh();
+              }}
+              label={t('settings.backupEnable')}
+            />
+          </Row>
+          <Row label={t('settings.backupSchedule')}>
+            <Segmented
+              label={t('settings.backupSchedule')}
+              line
+              value={b.schedule}
+              onChange={(schedule) => update.mutate({ schedule }, { onSuccess: () => void refresh(), onError: failed })}
+              options={[
+                { value: 'daily', label: t('settings.backupDaily') },
+                { value: 'weekly', label: t('settings.backupWeekly') },
+              ]}
+            />
+          </Row>
+          <FormRow label={t('settings.backupRetention')} hint={t('settings.backupRetentionHint')}>
+            <Input
+              className="st-short"
               type="number"
               min={1}
               max={365}
-              aria-label={t('settings.backupRetention')}
-              defaultValue={b.retention}
-              // The box always ends up saying what is stored: the number as it was saved
-              // (kept in range), or the old one back when it was empty or refused —
-              // never a value that was not kept.
-              onBlur={(e) => {
-                const box = e.currentTarget;
-                const typed = Math.round(Number(box.value));
-                if (!box.value.trim() || !Number.isFinite(typed)) {
-                  box.value = String(b.retention);
-                  return;
-                }
-                const n = Math.max(1, Math.min(365, typed));
-                box.value = String(n);
-                if (n === b.retention) return;
-                update.mutate(
-                  { retention: n },
-                  {
-                    onSuccess: (r) => { box.value = String(r.retention); },
-                    onError: () => { box.value = String(b.retention); },
-                  },
-                );
-              }}
+              value={retention ?? String(b.retention)}
+              onChange={(e) => onRetention(e.target.value)}
             />
-          </div>
-
-          <div className="setting-row">
-            <div className="setting-row__text">
-              <div className="setting-row__title">{t('settings.backupStatus')}</div>
-              <div className="setting-row__hint">{lastRun}</div>
-            </div>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <button className="btn" disabled={test.isPending} onClick={() => test.mutate()}>
-                <RefreshCw size={15} /> {test.isPending ? t('settings.backupTesting') : t('settings.backupTest')}
-              </button>
-              <button className="btn btn--primary" disabled={runNow.isPending} onClick={() => runNow.mutate()}>
-                <CloudUpload size={15} /> {runNow.isPending ? t('settings.backupRunning') : t('settings.backupRunNow')}
-              </button>
-            </div>
-          </div>
+          </FormRow>
+          <Row label={t('settings.backupStatus')}>
+            <span role="status" className={b.lastResult === 'error' ? 'st-value st-bad' : 'st-value'}>
+              {b.lastResult === 'never' || !b.lastRunAt
+                ? t('settings.backupLastNever')
+                : b.lastResult === 'ok'
+                  ? t('settings.backupLastOk', { date: ranAt })
+                  : t('settings.backupLastError', { date: ranAt, message: b.lastMessage })}
+            </span>
+            <span className="st-acts st-line">
+              <Button kind="quiet" busy={test.isPending} onClick={() => test.mutate()}>
+                {t('settings.backupTest')}
+              </Button>
+              <Button busy={runNow.isPending} onClick={() => runNow.mutate()}>
+                {t('settings.backupRunNow')}
+              </Button>
+            </span>
+          </Row>
         </>
       )}
-    </section>
+
+      {setupOpen && (
+        <BackupDestinationForm
+          onClose={() => setSetupOpen(false)}
+          onSaved={() => {
+            setSetupOpen(false);
+            void refresh();
+            showToast(t('settings.backupSaved'));
+          }}
+        />
+      )}
+      <Confirm
+        open={askRemove}
+        onClose={() => setAskRemove(false)}
+        title={t('confirm.backupRemoveTitle')}
+        body={
+          <div className="st-stack">
+            <p>{t('confirm.backupRemoveBody')}</p>
+            <p>{t('confirm.backupRemoveCost')}</p>
+          </div>
+        }
+        action={t('confirm.backupRemoveConfirm')}
+        danger
+        onConfirm={async () => {
+          await clearDest.mutateAsync();
+          void refresh();
+          showToast(t('settings.backupRemoved'));
+        }}
+      />
+    </>
   );
 }
 
+const DRIVE_COMMAND = 'rclone authorize "drive"';
+
 function BackupDestinationForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
-  const { toast } = useToast();
+  const kinds = useKindLabels();
   const [kind, setKind] = useState<BackupKind>('drive');
   const [folder, setFolder] = useState('OpenMasjidOS-Backups');
   const [host, setHost] = useState('');
@@ -229,23 +199,11 @@ function BackupDestinationForm({ onClose, onSaved }: { onClose: () => void; onSa
   const [url, setUrl] = useState('');
   const [keyPem, setKeyPem] = useState('');
   const [driveToken, setDriveToken] = useState('');
-  const [error, setError] = useState('');
-  const typeId = useId();
+  const typed = [host, port, user, password, share, url, keyPem, driveToken].some(Boolean);
 
-  const save = trpc.backups.setDestination.useMutation({
-    onSuccess: () => { toast(t('settings.backupSaved'), 'success'); onSaved(); },
-    onError: (e) => setError(errorText(e, t('errors.generic'))),
-  });
-
-  const types: Array<{ id: BackupKind; label: string }> = [
-    { id: 'drive', label: t('settings.backupTypeDrive') },
-    { id: 'sftp', label: t('settings.backupTypeSftp') },
-    { id: 'smb', label: t('settings.backupTypeSmb') },
-    { id: 'webdav', label: t('settings.backupTypeWebdav') },
-  ];
+  const save = trpc.backups.setDestination.useMutation({ onSuccess: onSaved });
 
   function submit() {
-    setError('');
     const trimmedFolder = folder.trim() || undefined;
     if (kind === 'drive') {
       save.mutate({ kind, folder: trimmedFolder, driveToken: driveToken.trim() });
@@ -266,165 +224,132 @@ function BackupDestinationForm({ onClose, onSaved }: { onClose: () => void; onSa
   }
 
   return (
-    <>
-      {/* A group of buttons, not a form control, so it is named by the heading rather
-          than by a <label> that could point at nothing. */}
-      <div className="label" id={typeId}>{t('settings.backupType')}</div>
-      <div className="segmented glass-inset" role="group" aria-labelledby={typeId} style={{ marginBlockEnd: '0.7rem' }}>
-        {types.map((ty) => (
-          <button
-            key={ty.id}
-            className={cn(kind === ty.id && 'is-active')}
-            aria-pressed={kind === ty.id}
-            onClick={() => { setKind(ty.id); setError(''); }}
-          >
-            {ty.label}
-          </button>
-        ))}
-      </div>
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('settings.backupSetupTitle')}
+      // A click beside it must not throw away what was typed.
+      locked={save.isPending || typed}
+      actions={
+        <>
+          <Button kind="quiet" disabled={save.isPending} onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button kind="solid" busy={save.isPending} onClick={submit}>
+            {t('settings.backupSave')}
+          </Button>
+        </>
+      }
+    >
+      <Notice tone="warn">{t('settings.backupContentsBody')}</Notice>
+      <Row label={t('settings.backupType')}>
+        <Segmented
+          label={t('settings.backupType')}
+          line
+          value={kind}
+          onChange={(k) => {
+            setKind(k);
+            save.reset();
+          }}
+          options={(['drive', 'sftp', 'smb', 'webdav'] as const).map((value) => ({ value, label: kinds[value] }))}
+        />
+      </Row>
 
       {kind === 'drive' && (
         <>
-          <p className="setting-row__hint">{t('settings.backupDriveIntro')}</p>
-          <ol style={{ margin: '0.4rem 0 0.6rem', paddingInlineStart: '1.2rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', color: 'var(--color-ink)', lineHeight: 1.5 }}>
+          <p>{t('settings.backupDriveIntro')}</p>
+          <ol className="st-steps st-gap">
             <li>
               {t('settings.backupDriveStep1')}{' '}
-              <a
-                href="https://rclone.org/downloads/"
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ color: 'var(--color-primary)', textDecoration: 'none', whiteSpace: 'nowrap' }}
-              >
-                {t('settings.backupDriveStep1Link')} <ExternalLink size={12} style={{ verticalAlign: 'middle' }} />
+              <a className="c-link" href="https://rclone.org/downloads/" target="_blank" rel="noopener noreferrer">
+                {t('settings.backupDriveStep1Link')}
               </a>
             </li>
             <li>
               {t('settings.backupDriveStep2')}
-              <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'stretch', marginBlockStart: '0.35rem' }}>
-                <pre className="logs glass-inset" style={{ maxHeight: 'none', flex: 1, margin: 0 }}>rclone authorize "drive"</pre>
-                <button
-                  type="button"
-                  className="btn btn--sm"
+              <span className="st-acts">
+                <code className="st-code st-codebox" dir="ltr">
+                  {DRIVE_COMMAND}
+                </code>
+                <Button
+                  kind="quiet"
+                  size="sm"
                   onClick={async () => {
                     try {
-                      await navigator.clipboard.writeText('rclone authorize "drive"');
-                      toast(t('settings.backupCopied'), 'success');
+                      await navigator.clipboard.writeText(DRIVE_COMMAND);
+                      showToast(t('settings.backupCopied'));
                     } catch {
-                      toast(t('errors.generic'), 'error');
+                      showToast(t('errors.generic'), { tone: 'bad' });
                     }
                   }}
                 >
-                  <Copy size={14} /> {t('settings.backupCopy')}
-                </button>
-              </div>
+                  {t('settings.backupCopy')}
+                </Button>
+              </span>
             </li>
             <li>{t('settings.backupDriveStep3')}</li>
           </ol>
-          <textarea
-            className="textarea glass-inset"
-            style={{ minHeight: '5rem', fontFamily: 'ui-monospace, monospace' }}
-            placeholder='{"access_token":"…","token_type":"Bearer",…}'
-            aria-label={t('settings.backupDriveTokenLabel')}
-            value={driveToken}
-            onChange={(e) => setDriveToken(e.target.value)}
-          />
+          <FormRow label={t('settings.backupDriveTokenLabel')}>
+            <TextArea
+              className="st-code"
+              dir="ltr"
+              placeholder='{"access_token":"…","token_type":"Bearer",…}'
+              value={driveToken}
+              onChange={(e) => setDriveToken(e.target.value)}
+            />
+          </FormRow>
         </>
       )}
 
+      {(kind === 'sftp' || kind === 'smb') && (
+        <FormRow label={t('settings.backupHost')}>
+          <Input dir="ltr" value={host} onChange={(e) => setHost(e.target.value)} placeholder="nas.local" />
+        </FormRow>
+      )}
       {kind === 'sftp' && (
+        <FormRow label={t('settings.backupPort')}>
+          <Input type="number" value={port} onChange={(e) => setPort(e.target.value)} placeholder="22" />
+        </FormRow>
+      )}
+      {kind === 'smb' && (
+        <FormRow label={t('settings.backupShare')}>
+          <Input dir="ltr" value={share} onChange={(e) => setShare(e.target.value)} placeholder="backups" />
+        </FormRow>
+      )}
+      {kind === 'webdav' && (
+        <FormRow label={t('settings.backupUrl')}>
+          <Input type="url" dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://nas.local/remote.php/dav/files/me/" />
+        </FormRow>
+      )}
+      {kind !== 'drive' && (
         <>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <Field label={t('settings.backupHost')} style={{ flex: 2 }}>
-              {(id) => <input id={id} className="input glass-inset" value={host} onChange={(e) => setHost(e.target.value)} placeholder="nas.local" />}
-            </Field>
-            <Field label={t('settings.backupPort')} style={{ flex: 1 }}>
-              {(id) => <input id={id} className="input glass-inset" type="number" value={port} onChange={(e) => setPort(e.target.value)} placeholder="22" />}
-            </Field>
-          </div>
-          <Field label={t('settings.backupUser')}>
-            {(id) => <input id={id} className="input glass-inset" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" />}
-          </Field>
-          <Field label={t('settings.backupPassword')}>
-            {(id) => (
-              <input id={id} className="input glass-inset" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-            )}
-          </Field>
-          <details>
-            <summary className="setting-row__hint" style={{ cursor: 'pointer' }}>{t('settings.backupKeyOptional')}</summary>
-            <textarea
-              className="textarea glass-inset"
-              style={{ minHeight: '4.5rem', fontFamily: 'ui-monospace, monospace', marginBlockStart: '0.4rem' }}
+          <FormRow label={t('settings.backupUser')}>
+            <Input dir="ltr" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" />
+          </FormRow>
+          <FormRow label={t('settings.backupPassword')}>
+            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+          </FormRow>
+        </>
+      )}
+      {kind === 'sftp' && (
+        <details className="st-more st-gap">
+          <summary>{t('settings.backupKeyOptional')}</summary>
+          <FormRow label={t('settings.backupKeyLabel')}>
+            <TextArea
+              className="st-code"
+              dir="ltr"
               placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
-              aria-label={t('settings.backupKeyLabel')}
               value={keyPem}
               onChange={(e) => setKeyPem(e.target.value)}
             />
-          </details>
-        </>
+          </FormRow>
+        </details>
       )}
 
-      {kind === 'smb' && (
-        <>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <Field label={t('settings.backupHost')} style={{ flex: 2 }}>
-              {(id) => <input id={id} className="input glass-inset" value={host} onChange={(e) => setHost(e.target.value)} placeholder="nas.local" />}
-            </Field>
-            <Field label={t('settings.backupShare')} style={{ flex: 1 }}>
-              {(id) => <input id={id} className="input glass-inset" value={share} onChange={(e) => setShare(e.target.value)} placeholder="backups" />}
-            </Field>
-          </div>
-          <Field label={t('settings.backupUser')}>
-            {(id) => <input id={id} className="input glass-inset" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" />}
-          </Field>
-          <Field label={t('settings.backupPassword')}>
-            {(id) => (
-              <input id={id} className="input glass-inset" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-            )}
-          </Field>
-        </>
-      )}
-
-      {kind === 'webdav' && (
-        <>
-          <Field label={t('settings.backupUrl')}>
-            {(id) => (
-              <input
-                id={id}
-                className="input glass-inset"
-                type="url"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://nas.local/remote.php/dav/files/me/"
-              />
-            )}
-          </Field>
-          <Field label={t('settings.backupUser')}>
-            {(id) => <input id={id} className="input glass-inset" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" />}
-          </Field>
-          <Field label={t('settings.backupPassword')}>
-            {(id) => (
-              <input id={id} className="input glass-inset" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-            )}
-          </Field>
-        </>
-      )}
-
-      <Field label={t('settings.backupFolder')} style={{ marginBlockStart: '0.4rem' }}>
-        {(id) => (
-          <>
-            <input id={id} className="input glass-inset" value={folder} onChange={(e) => setFolder(e.target.value)} />
-            <div className="setting-row__hint">{t('settings.backupFolderHint')}</div>
-          </>
-        )}
-      </Field>
-
-      {error && <p className="form-error">{error}</p>}
-      <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', marginBlockStart: '1rem' }}>
-        <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-        <button className="btn btn--primary" disabled={save.isPending} onClick={submit}>
-          {save.isPending ? t('settings.backupSaving') : t('settings.backupSave')}
-        </button>
-      </div>
-    </>
+      <FormRow label={t('settings.backupFolder')} hint={t('settings.backupFolderHint')}>
+        <Input dir="ltr" value={folder} onChange={(e) => setFolder(e.target.value)} />
+      </FormRow>
+      {save.error && <Notice tone="bad">{errorText(save.error, t('errors.generic'))}</Notice>}
+    </Dialog>
   );
 }
