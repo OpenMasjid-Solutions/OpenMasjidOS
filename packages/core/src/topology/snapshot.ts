@@ -137,7 +137,7 @@ export function readSnapshot(
     leftOut: devices.length < parsed.data.devices.length || links.length < parsed.data.links.length,
     unmasked: parsed.data.devices.slice(0, MAX_DEVICES).some((d) => {
       const sent = (d as { link?: unknown } | null)?.link;
-      return typeof sent === 'string' && sent !== '' && !isMaskedLink(sent);
+      return typeof sent === 'string' && /[^•]/.test(sent) && !isMaskedLink(sent); // nothing but bullets shows nothing
     }),
   };
 }

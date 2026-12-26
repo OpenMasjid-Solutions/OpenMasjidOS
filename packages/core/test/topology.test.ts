@@ -407,13 +407,15 @@ test('A LINK THAT IS NOT FULLY MASKED IS DROPPED — and the camera is kept', ()
     `rtsp://10.0.20.11/${B}\nhunter2`,
     // An ordinary-looking path is not told apart from a password. It has to be masked too.
     'rtsp://10.0.20.31:554/live',
+    // Not leaks, only no use to anybody. Display sends the second for an address it cannot read.
     '',
+    B,
   ];
   for (const link of leaky) {
     assert.equal(isMaskedLink(link), false, `must be refused: ${link}`);
     const r = read([{ ...cam, link }]);
     assert.deepEqual(r.devices, [cam], 'only the link goes');
-    assert.equal(r.unmasked, link !== '', 'and its author can be told');
+    assert.equal(r.unmasked, link !== '' && link !== B, 'and its author can be told');
   }
   const masked = [
     `rtsp://${B}@10.0.20.11:554/${B}`,
