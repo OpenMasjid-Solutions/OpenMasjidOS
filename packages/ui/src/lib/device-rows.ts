@@ -28,6 +28,9 @@ const worstFirst = (a: { state: Device['state'] }, b: { state: Device['state'] }
 /** Something somebody should go and see to. The dot on the rail says there is one. */
 export const needsALook = (d: Device) => d.kind !== 'timetable' && (d.state === 'offline' || d.state === 'attention');
 
+/** "Display", as the top bar and the map call it. With every row starting "OpenMasjid", a narrow column can't tell two apps apart. */
+export const shortName = (app: { name: string }) => app.name.replace(/^OpenMasjid\s+/, '');
+
 export function deviceRows(devices: Device[], links: DeviceLink[]): DeviceRow[] {
   const byKey = new Map(devices.map((d) => [d.key, d]));
   return devices

@@ -20,10 +20,11 @@ import { Page } from '../console/Page';
 import { StatusDot } from '../console/StatusDot';
 import type { Status } from '../console/types';
 import { useListUrl } from '../console/useListUrl';
-import { useAppActions, useAppUpdates } from '../lib/appActions';
+import { useAppActions, useAppUpdates, type AppActions } from '../lib/appActions';
 import { launchApp } from '../lib/apps';
-import { LISTED, deviceRows, type DeviceRow } from '../lib/device-rows';
+import { LISTED, deviceRows, shortName, type DeviceRow } from '../lib/device-rows';
 import { trpc } from '../lib/trpc';
+import type { InstalledApp } from '../lib/types';
 import type { TopologyApp } from '../topology/devices';
 import { useTopology } from '../topology/useTopology';
 import { KIND_ICON, useDeviceWords } from '../topology/words';
@@ -41,6 +42,8 @@ export function Devices() {
   const installed = trpc.apps.list.useQuery().data;
   const rows = useMemo(() => (data ? deviceRows(data.devices, data.links) : []), [data]);
   const apps = data?.apps ?? [];
+  // No rows from an app that couldn't tell us is not the same as no devices.
+  const unsure = !rows.length && apps.some((a) => a.status !== 'ok');
 
   const list = useListUrl({ status: STATES, type: LISTED, app: apps.map((a) => a.id) });
   const [search, setSearch] = useState('');
@@ -123,12 +126,12 @@ export function Devices() {
       id: 'app',
       header: t('console.devices.fromApp'),
       spare: true,
-      sort: (r) => r.device.app.name,
+      sort: (r) => shortName(r.device.app),
       cell: (r) => (
         <span className="c-cell">
           <bdi>
             <Link className="c-link" to={`/apps?panel=${encodeURIComponent(r.device.app.id)}`}>
-              {r.device.app.name}
+              {shortName(r.device.app)}
             </Link>
           </bdi>
         </span>
@@ -187,7 +190,7 @@ export function Devices() {
           </FilterSection>
           {apps.length > 0 && (
             <FilterSection title={t('console.devices.fromApp')}>
-              {apps.map((a) => box('app', a.id, a.name, (r) => r.device.app.id))}
+              {apps.map((a) => box('app', a.id, shortName(a), (r) => r.device.app.id))}
             </FilterSection>
           )}
         </FilterPanel>
@@ -217,22 +220,10 @@ export function Devices() {
         <span className="c-tile">
           <MonitorSmartphone className="c-icon" aria-hidden />
         </span>
-        <bdi>{data ? t('console.devices.count', { count: rows.length }) : t('console.pages.devices')}</bdi>
+        <bdi>{data && !unsure ? t('console.devices.count', { count: rows.length }) : t('console.pages.devices')}</bdi>
       </div>
       {apps.map((app) => (
-        <AppTrouble
-          key={app.id}
-          app={app}
-          doing={actions.workingOn(app.id)}
-          onStart={() => {
-            const row = appOf(app.id);
-            if (row) actions.actionsFor(row).find((a) => a.id === 'start')?.run();
-          }}
-          onUpdate={() => {
-            const row = appOf(app.id);
-            if (row) void actions.checkForUpdate(row);
-          }}
-        />
+        <AppTrouble key={app.id} app={app} row={appOf(app.id)} actions={actions} />
       ))}
       <DataTable
         rows={shown}
@@ -260,10 +251,10 @@ export function Devices() {
           ) : (
             <EmptyState
               icon={MonitorSmartphone}
-              title={t('console.devices.emptyTitle')}
+              title={t(unsure ? 'console.devices.unsureTitle' : 'console.devices.emptyTitle')}
               action={!apps.length && <Button onClick={() => navigate('/store')}>{t('console.apps.openStore')}</Button>}
             >
-              {t('console.devices.emptyBody')}
+              {t(unsure ? 'console.devices.unsureBody' : 'console.devices.emptyBody')}
             </EmptyState>
           )
         }
@@ -273,13 +264,21 @@ export function Devices() {
 }
 
 /** Why an app's devices are missing or unsure, and what to do. Another app's stay in the table. */
-function AppTrouble({ app, doing, onStart, onUpdate }: { app: TopologyApp; doing?: string; onStart: () => void; onUpdate: () => void }) {
+function AppTrouble({ app, row, actions }: { app: TopologyApp; row?: InstalledApp; actions: AppActions }) {
   const { t } = useTranslation();
-  const names = { app: app.name };
-  switch (app.status) {
+  const names = { app: shortName(app) };
+  // Without the installed app itself there is nothing to press.
+  const button = (label: string, run: (row: InstalledApp) => void) =>
+    row && (
+      <Button size="sm" busy={!!actions.workingOn(row.id)} onClick={() => run(row)}>
+        {label}
+      </Button>
+    );
+  // Just turned on, and not asked for its devices since.
+  switch (app.status === 'stopped' && row?.running ? 'unreachable' : app.status) {
     case 'stopped':
       return (
-        <Notice tone="warn" action={<Button size="sm" busy={!!doing} onClick={onStart}>{t('console.devices.turnOn', names)}</Button>}>
+        <Notice tone="warn" action={button(t('console.devices.turnOn', names), (r) => actions.actionsFor(r).find((a) => a.id === 'start')?.run())}>
           {t('console.devices.appOff', names)}
         </Notice>
       );
@@ -287,7 +286,7 @@ function AppTrouble({ app, doing, onStart, onUpdate }: { app: TopologyApp; doing
       return <Notice tone="warn">{t('console.devices.appSilent', names)}</Notice>;
     case 'too-old':
       return (
-        <Notice tone="warn" action={<Button size="sm" busy={!!doing} onClick={onUpdate}>{t('console.shell.updateNamed', { name: app.name })}</Button>}>
+        <Notice tone="warn" action={button(t('console.shell.updateNamed', { name: names.app }), (r) => void actions.checkForUpdate(r))}>
           {t('console.devices.appTooOld', names)}
         </Notice>
       );
@@ -318,7 +317,7 @@ function DeviceFacts({
   const help = words.help(about);
   const percent = new Intl.NumberFormat(undefined, { style: 'percent' });
   return (
-    <>
+    <div className="apps-panel">
       {help && <Notice tone={state === 'offline' ? 'bad' : 'warn'}>{help}</Notice>}
       <Card panel>
         <div className="apps-who">
@@ -348,8 +347,8 @@ function DeviceFacts({
         {t('console.devices.showOnMap')}
       </Button>
       <Button icon={ExternalLink} onClick={() => onManage(device.app.id)}>
-        {t('console.devices.manageIn', { app: device.app.name })}
+        {t('console.devices.manageIn', { app: shortName(device.app) })}
       </Button>
-    </>
+    </div>
   );
 }
