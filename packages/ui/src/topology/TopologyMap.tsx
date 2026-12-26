@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type DragEvent,
   type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
@@ -144,6 +145,8 @@ function useDrag({ canvas, zoomBy, panBy }: Pick<ReturnType<typeof useView>, 'ca
     onPointerMove(e: PointerEvent) {
       const was = fingers.current.get(e.pointerId);
       if (!was) return;
+      // Let go outside the map, which never heard of it.
+      if (!e.buttons) return lift(e);
       const now = { x: e.clientX, y: e.clientY };
       const [other] = [...fingers.current].filter(([id]) => id !== e.pointerId).map(([, p]) => p);
       if (!other && !dragged.current && Math.hypot(now.x - was.x, now.y - was.y) <= 4) return;
@@ -158,6 +161,8 @@ function useDrag({ canvas, zoomBy, panBy }: Pick<ReturnType<typeof useView>, 'ca
     },
     onPointerUp: lift,
     onPointerCancel: lift,
+    /** An app's picture and a link can be dragged by themselves, and that would end the map's own drag. */
+    onDragStart: (e: DragEvent) => e.preventDefault(),
     /** The end of a drag is not a click on whatever was under it. Enter has no `detail`. */
     onClickCapture(e: MouseEvent) {
       if (!dragged.current || e.detail === 0) return;
