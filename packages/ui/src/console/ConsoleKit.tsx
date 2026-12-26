@@ -8,19 +8,27 @@ import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Binoculars, ChartColumn, Download, EllipsisVertical, ExternalLink, Network, RotateCw, Settings, Table, Tablet, Trash2, Unplug,
+  Binoculars, Cable, Cctv, ChartColumn, Download, EllipsisVertical, ExternalLink, MonitorSmartphone, Network, RotateCw, SearchX, Settings,
+  Table, Tablet, Trash2, Tv, Unplug,
 } from 'lucide-react';
 import { ACCENTS, applyAccent, applyTheme } from '../lib/prefs';
 import { Badge } from './Badge';
 import { Button, IconButton } from './Button';
 import { Card } from './Card';
+import { DataTable, type Column } from './DataTable';
+import { DetailPanel } from './DetailPanel';
 import { Confirm } from './Dialog';
 import { EmptyState } from './EmptyState';
 import { Checkbox, Input, RadioGroup, SearchField, Select, TextArea } from './fields';
+import { FilterCheck } from './FilterCheck';
+import { FilterPanel } from './FilterPanel';
+import { FilterSection } from './FilterSection';
 import { FormRow } from './FormRow';
 import { KeyValue } from './KeyValue';
+import { matchesTicked } from './list';
 import { Menu, MenuItem, MenuRule } from './Menu';
 import { Notice, TechnicalDetails } from './Notice';
+import { Page } from './Page';
 import { SaveBar } from './SaveBar';
 import { Segmented } from './Segmented';
 import { SeverityBars } from './SeverityBars';
@@ -29,6 +37,8 @@ import { StatusDot } from './StatusDot';
 import { Tag } from './Tag';
 import { showToast } from './Toast';
 import { Toggle } from './Toggle';
+import type { Status } from './types';
+import { useListUrl } from './useListUrl';
 
 const stack: CSSProperties = { display: 'grid', gap: 'calc(var(--gap) * 1.25)', justifyItems: 'start' };
 const line: CSSProperties = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--gap)' };
@@ -57,6 +67,246 @@ function Swatches({ names }: { names: string[] }) {
       <code dir="ltr">{n}</code>
     </div>
   ));
+}
+
+type Kind = 'screen' | 'kiosk' | 'camera' | 'encoder';
+interface Device {
+  id: string;
+  kind: Kind;
+  name: string;
+  status: Status;
+  /** Its own words when they are not the status's own. */
+  says?: string;
+  room?: string;
+  link?: string;
+  details?: string;
+  app: 'Display' | 'Kiosk';
+  seen?: string;
+}
+// Invented, like the example pages. A real page never shows made-up data (App.tsx keeps
+// this file out of the build).
+const DEVICES: Device[] = [
+  { id: 'tv-main', kind: 'screen', name: 'Main hall screen', status: 'ok', room: 'Main hall', link: 'Main timetable', details: '1080p', app: 'Display', seen: 'just now' },
+  { id: 'tv-foyer', kind: 'screen', name: 'Foyer screen', status: 'ok', room: 'Foyer', link: 'Foyer timetable', details: '720p', app: 'Display', seen: 'just now' },
+  { id: 'tv-sisters', kind: 'screen', name: "Sisters' screen", status: 'ok', room: "Sisters' hall", link: 'Imam camera', details: '1080p', app: 'Display', seen: 'just now' },
+  { id: 'tv-over', kind: 'screen', name: 'Overflow screen', status: 'ok', room: 'Overflow room', link: 'Imam camera', details: '1080p', app: 'Display', seen: 'just now' },
+  { id: 'tv-class1', kind: 'screen', name: 'Classroom screen', status: 'ok', room: 'Classroom 1', link: 'Classroom encoder', details: '720p', app: 'Display', seen: 'just now' },
+  { id: 'tv-office', kind: 'screen', name: 'Office screen', status: 'offline', room: 'Office', link: 'Main hall camera', app: 'Display', seen: '9:02 AM' },
+  { id: 'k1', kind: 'kiosk', name: 'Foyer kiosk', status: 'ok', room: 'Foyer', link: 'Card reader', details: 'App 0.15.0', app: 'Kiosk', seen: 'just now' },
+  { id: 'k2', kind: 'kiosk', name: "Sisters' entrance kiosk", status: 'attention', says: 'Reader battery low', room: "Sisters' entrance", link: 'Card reader', details: 'App 0.15.0', app: 'Kiosk', seen: 'just now' },
+  { id: 'k3', kind: 'kiosk', name: 'Office kiosk', status: 'offline', room: 'Office', link: 'No card reader', details: 'App 0.14.2', app: 'Kiosk', seen: '2 days ago' },
+  { id: 'cam-imam', kind: 'camera', name: 'Imam camera', status: 'ok', says: 'In use', link: "Sisters' screen, Overflow screen", details: '1080p', app: 'Display' },
+  { id: 'cam-hall', kind: 'camera', name: 'Main hall camera', status: 'ok', says: 'In use', link: 'Office screen', details: '1080p', app: 'Display' },
+  { id: 'cam-park', kind: 'camera', name: 'Car park camera', status: 'idle', details: '720p', app: 'Display' },
+  { id: 'enc-lec', kind: 'encoder', name: 'Lecture encoder', status: 'idle', details: '1080p', app: 'Display' },
+  { id: 'enc-class', kind: 'encoder', name: 'Classroom encoder', status: 'ok', says: 'In use', link: 'Classroom screen', details: '720p', app: 'Display' },
+];
+/** The same fourteen over and over, numbered, with one name far too long and one in Arabic. */
+function devices(count: number): Device[] {
+  return Array.from({ length: count }, (_, i) => {
+    const d = DEVICES[i % DEVICES.length]!;
+    if (i < DEVICES.length) return d;
+    const n = Math.floor(i / DEVICES.length) + 1;
+    const name = i === 20 ? 'شاشة القاعة الرئيسية' : i === 21 ? `${d.name} beside the door to the car park, on the left as you come in` : `${d.name} ${n}`;
+    return { ...d, id: `${d.id}-${n}`, name };
+  });
+}
+const KIND_ICON = { screen: Tv, kiosk: Tablet, camera: Cctv, encoder: Cable };
+const STATUSES: Status[] = ['ok', 'attention', 'offline', 'idle'];
+const KINDS: Kind[] = ['screen', 'kiosk', 'camera', 'encoder'];
+const APPS: Device['app'][] = ['Display', 'Kiosk'];
+const LIST_FILTERS = { status: STATUSES, type: KINDS, app: APPS };
+
+/** Filters, table and detail panel together, laid out as the devices example page is. */
+function Lists() {
+  const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const size = params.get('rows') ?? '14';
+  const loading = size === 'loading';
+  const all = useMemo(() => devices(loading ? 0 : Number(size) || 0), [size, loading]);
+  const list = useListUrl(LIST_FILTERS);
+  const [search, setSearch] = useState('');
+  const clear = () => {
+    list.clear();
+    setSearch('');
+  };
+
+  const statusWords: Record<Status, string> = {
+    ok: t('console.kit.statusOk'),
+    attention: t('console.kit.statusAttention'),
+    offline: t('console.kit.statusOffline'),
+    idle: t('console.kit.statusIdle'),
+    unknown: t('console.kit.statusUnknown'),
+  };
+  const kindWords = { screen: t('console.kit.screen'), kiosk: t('console.kit.kiosk'), camera: t('console.kit.camera'), encoder: t('console.kit.encoder') };
+  const kindsWords = { screen: t('console.kit.screens'), kiosk: t('console.kit.kiosks'), camera: t('console.kit.cameras'), encoder: t('console.kit.encoders') };
+  const says = (d: Device) => d.says ?? statusWords[d.status];
+
+  const wanted = search.trim().toLowerCase();
+  const rows = all.filter(
+    (d) =>
+      matchesTicked(list.ticked, { status: d.status, type: d.kind, app: d.app }) &&
+      [d.name, kindWords[d.kind], says(d), d.room, d.link, d.details, d.app].join(' ').toLowerCase().includes(wanted),
+  );
+  const open = all.find((d) => d.id === list.panel);
+
+  const columns: Column<Device>[] = [
+    { id: 'dot', header: t('console.kit.status'), headerHidden: true, phone: true, cell: (d) => <StatusDot status={d.status} label={says(d)} /> },
+    {
+      id: 'name',
+      header: t('console.kit.name'),
+      phone: true,
+      sort: (d) => d.name,
+      cell: (d) => {
+        const Icon = KIND_ICON[d.kind];
+        return <span className="c-cell"><Icon className="c-icon" aria-hidden /><bdi>{d.name}</bdi></span>;
+      },
+    },
+    { id: 'type', header: t('console.kit.type'), sort: (d) => kindWords[d.kind], cell: (d) => kindWords[d.kind] },
+    {
+      id: 'status',
+      header: t('console.kit.status'),
+      phone: true,
+      sort: says,
+      cell: (d) => (d.status === 'attention' ? <span className="c-cell" style={{ color: 'var(--warn)' }}><bdi>{says(d)}</bdi></span> : says(d)),
+    },
+    { id: 'room', header: t('console.kit.room'), sort: (d) => d.room, cell: (d) => d.room ?? '-' },
+    { id: 'link', header: t('console.kit.connectedTo'), sort: (d) => d.link, cell: (d) => d.link ?? '-' },
+    { id: 'details', header: t('console.kit.details'), sort: (d) => d.details, cell: (d) => d.details ?? '-' },
+    { id: 'app', header: t('console.kit.fromApp'), sort: (d) => d.app, cell: (d) => <Link className="c-link" to="/design-system">{d.app}</Link> },
+    { id: 'seen', header: t('console.kit.lastSeen'), cell: (d) => d.seen ?? '-' },
+  ];
+
+  const boxes = <V extends string>(section: keyof typeof LIST_FILTERS, values: V[], words: (v: V) => string, of: (d: Device) => string) =>
+    values.map((v) => (
+      <FilterCheck
+        key={v}
+        label={words(v)}
+        count={loading ? undefined : all.filter((d) => of(d) === v).length}
+        checked={list.ticked[section]!.includes(v)}
+        onChange={(on) => list.tick(section, v, on)}
+      />
+    ));
+
+  const OpenIcon = open && KIND_ICON[open.kind];
+  return (
+    <Card
+      title={t('console.kit.lists')}
+      action={
+        <Segmented
+          line
+          label={t('console.kit.rows')}
+          value={size}
+          onChange={(v) =>
+            setParams((p) => {
+              p.set('rows', v);
+              return p;
+            })
+          }
+          options={['0', '1', '14', '500', 'loading'].map((v) => ({ value: v, label: v === 'loading' ? t('console.kit.loading') : v }))}
+        />
+      }
+    >
+      {/* Stands in for the shell's <main>: a height of its own is all a Page asks for. */}
+      <div style={{ blockSize: 670, border: '1px solid var(--line)' }}>
+        <Page
+          title={t('console.kit.devices')}
+          filters={
+            <FilterPanel
+              id="kit"
+              search={{ label: t('console.kit.search'), value: search, onChange: setSearch }}
+              links={
+                <>
+                  <button type="button" className="c-link" onClick={clear}>{t('console.lists.clearFilters')}</button>
+                  <button type="button" className="c-link">{t('console.kit.pair')}</button>
+                </>
+              }
+            >
+              <FilterSection title={t('console.kit.status')}>{boxes('status', STATUSES, (v) => statusWords[v], (d) => d.status)}</FilterSection>
+              <FilterSection title={t('console.kit.type')}>{boxes('type', KINDS, (v) => kindsWords[v], (d) => d.kind)}</FilterSection>
+              <FilterSection title={t('console.kit.fromApp')}>{boxes('app', APPS, (v) => v, (d) => d.app)}</FilterSection>
+            </FilterPanel>
+          }
+          panel={
+            open && OpenIcon && (
+              <DetailPanel
+                id={open.id}
+                title={open.name}
+                onClose={list.closePanel}
+                tabs={[
+                  {
+                    id: 'overview',
+                    label: t('console.kit.overview'),
+                    icon: Binoculars,
+                    content: (
+                      <>
+                        <Card panel>
+                          <div style={{ ...line, marginBlockEnd: 'calc(var(--gap) * 1.25)' }}>
+                            <span className="c-tile c-tile--lg"><OpenIcon className="c-icon c-icon--lg" aria-hidden /></span>
+                            <div>
+                              <div className="c-card__title"><bdi>{open.name}</bdi></div>
+                              {kindWords[open.kind]}
+                            </div>
+                          </div>
+                          <KeyValue label={t('console.kit.status')} value={says(open)} tone={open.status} />
+                          <KeyValue label={t('console.kit.room')} value={open.room ?? '-'} />
+                          <KeyValue label={t('console.kit.connectedTo')} value={open.link ?? '-'} />
+                          <KeyValue label={t('console.kit.details')} value={open.details ?? '-'} />
+                          <KeyValue label={t('console.kit.lastSeen')} value={open.seen ?? '-'} />
+                        </Card>
+                        <Button icon={Network}>{t('console.kit.showOnMap')}</Button>
+                      </>
+                    ),
+                  },
+                  {
+                    id: 'settings',
+                    label: t('console.kit.settings'),
+                    icon: Settings,
+                    content: (
+                      <>
+                        <Card panel title={t('console.kit.name')}>
+                          <Input aria-label={t('console.kit.name')} defaultValue={open.name} />
+                        </Card>
+                        <Menu trigger={<Button icon={EllipsisVertical}>{t('console.kit.more')}</Button>}>
+                          <MenuItem icon={RotateCw} onSelect={() => {}}>{t('console.kit.restart')}</MenuItem>
+                        </Menu>
+                        <Button kind="quiet" icon={ExternalLink}>{t('console.kit.manage', { app: open.app })}</Button>
+                      </>
+                    ),
+                  },
+                ]}
+              />
+            )
+          }
+        >
+          <div className="c-page__head">
+            <span className="c-tile"><MonitorSmartphone className="c-icon" aria-hidden /></span>
+            <bdi>{loading ? t('console.kit.devices') : t('console.kit.deviceCount', { count: all.length })}</bdi>
+          </div>
+          <DataTable
+            rows={rows}
+            columns={columns}
+            rowId={(d) => d.id}
+            selectedId={open?.id}
+            onOpen={(d) => list.openPanel(d.id)}
+            dimmed={(d) => d.status === 'offline'}
+            loading={loading}
+            empty={
+              all.length ? (
+                <EmptyState icon={SearchX} title={t('console.lists.noMatch')} action={<Button onClick={clear}>{t('console.lists.clearFilters')}</Button>}>
+                  {t('console.lists.noMatchBody')}
+                </EmptyState>
+              ) : (
+                <EmptyState icon={MonitorSmartphone} title={t('console.kit.noDevices')} action={<Button>{t('console.kit.openStore')}</Button>}>
+                  {t('console.kit.noDevicesBody')}
+                </EmptyState>
+              )
+            }
+          />
+        </Page>
+      </div>
+    </Card>
+  );
 }
 
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -124,6 +374,10 @@ export function ConsoleKit() {
             options={[{ value: 'ltr', label: t('console.kit.ltr') }, { value: 'rtl', label: t('console.kit.rtl') }]}
           />
         </Line>
+      </div>
+
+      <div style={{ marginBlockEnd: 'var(--gap)' }}>
+        <Lists />
       </div>
 
       <div style={grid}>

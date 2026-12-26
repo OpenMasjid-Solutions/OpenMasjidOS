@@ -1158,7 +1158,31 @@
       "textColours": "Text",
       "statusColours": "Status and accent",
       "series": "Data series",
-      "sample": "Main hall screen"
+      "sample": "Main hall screen",
+      "lists": "Filters, table and detail panel",
+      "rows": "How many rows",
+      "devices": "Devices",
+      "deviceCount_one": "{{count}} device",
+      "deviceCount_other": "{{count}} devices",
+      "type": "Type",
+      "room": "Room",
+      "fromApp": "From app",
+      "connectedTo": "Connected to",
+      "details": "Details",
+      "lastSeen": "Last seen",
+      "screen": "Screen",
+      "kiosk": "Kiosk",
+      "camera": "Camera",
+      "encoder": "RTSP encoder",
+      "screens": "Screens",
+      "kiosks": "Kiosks",
+      "cameras": "Cameras",
+      "encoders": "RTSP encoders",
+      "noDevices": "No devices yet",
+      "noDevicesBody": "Screens, kiosks and cameras show up here once an app has them.",
+      "openStore": "Open the App Store",
+      "showOnMap": "Show on map",
+      "manage": "Manage in {{app}}"
     }
   }
 }
