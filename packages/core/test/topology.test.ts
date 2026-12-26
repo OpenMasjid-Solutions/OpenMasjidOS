@@ -246,6 +246,12 @@ test('TOO OLD: a 404, or a snapshot in another version', async () => {
   assert.deepEqual(statuses(await fresh().collectTopology()), { 'no-route': 'too-old', 'next-version': 'too-old' });
 });
 
+test('TOO OLD: a Display from before the map, whose sign-in answers for the route it does not have', async () => {
+  install('display', { port: (await serve(json({ error: 'Please sign in.' }, 401))).port });
+  install('refused', { port: (await serve(json({ error: 'forbidden' }, 401))).port }); // the secret did not match: not its age
+  assert.deepEqual(statuses(await fresh().collectTopology()), { display: 'too-old', refused: 'unreachable' });
+});
+
 const STORE = {
   apps: [
     { id: 'display', name: 'D', version: '2.0.0', compose: '', fabric: { provides: [{ capability: 'topology' }] } },

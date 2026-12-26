@@ -75,6 +75,9 @@ async function ask(app: Pick<InstalledApp, 'id' | 'ports'>, timeoutMs: number): 
       timeoutMs,
     });
     if (res.status === 404) return TOO_OLD;
+    // A Display from before the map has no such route, so its sign-in answers instead of a 404.
+    // A real refusal says "forbidden".
+    if (res.status === 401 && res.body.toString('utf8').includes('"Please sign in."')) return TOO_OLD;
     if (res.status !== 200) return unreachable(app.id, `http_${res.status}`);
     const read = readSnapshot(JSON.parse(res.body.toString('utf8')));
     if (read === 'too-old') return TOO_OLD;
