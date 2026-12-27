@@ -551,7 +551,7 @@ test('remote access up and down: two looks before "down", and none when Docker c
   ticks = [];
   startRemoteWatch();
   const tick = ticks[0]!;
-  const down = { event: 'remote.down', params: {}, importance: 3, subject: undefined };
+  const down = { event: 'remote.down', params: { why: 'lost' }, importance: 3, subject: undefined };
   const up = { event: 'remote.up', params: {}, importance: 1, subject: undefined };
 
   assert.deepEqual(await writes(() => turn(tick)), [], 'switched off, and it never was on');
@@ -575,7 +575,7 @@ test('remote access up and down: two looks before "down", and none when Docker c
   docker.tunnel = 'running';
   assert.deepEqual(await writes(() => turn(tick)), [up]);
   settings.updateCloudflare({ enabled: false });
-  assert.deepEqual(await writes(async () => (await turn(tick), await turn(tick))), [{ ...down, importance: 1 }], 'switched off on purpose');
+  assert.deepEqual(await writes(async () => (await turn(tick), await turn(tick))), [{ ...down, params: { why: 'off' }, importance: 1 }], 'switched off on purpose');
 });
 
 // ── what it must never hold ─────────────────────────────────────────────────────

@@ -1516,7 +1516,8 @@
       },
       "remoteDown": {
         "name": "Remote access off",
-        "says": "It stopped working, or it was turned off."
+        "off": "It was turned off in Settings.",
+        "lost": "It stopped working. It is turned on, but not connected."
       },
       "signedIn": {
         "name": "Signed in",

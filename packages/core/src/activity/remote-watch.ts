@@ -12,9 +12,13 @@ const CHECK_MS = 60_000;
 let up: boolean | undefined;
 let downs = 0;
 
-function say(now: boolean, importance?: 1): void {
-  if (now !== up) recordActivity(now ? 'remote.up' : 'remote.down', {}, { importance });
-  up = now;
+function say(now: 'up' | 'off' | 'lost'): void {
+  const isUp = now === 'up';
+  if (isUp !== up) {
+    if (now === 'up') recordActivity('remote.up', {});
+    else recordActivity('remote.down', { why: now }, now === 'off' ? { importance: 1 } : {}); // switched off: routine
+  }
+  up = isUp;
 }
 
 async function tick(): Promise<void> {
@@ -22,14 +26,14 @@ async function tick(): Promise<void> {
   up ??= listActivity({ range: '1M', categories: ['remote'] }).items[0]?.event === 'remote.up';
   if (!getSettings().cloudflare.enabled || !hasToken()) {
     downs = 0;
-    return say(false, 1); // switched off on purpose: routine
+    return say('off');
   }
   if (await cloudflaredRunning()) {
     downs = 0;
-    return say(true);
+    return say('up');
   }
   // `false` is also what it answers when Docker can't be asked, which is not "down".
-  if ((await dockerReachable()) && ++downs >= 2) say(false);
+  if ((await dockerReachable()) && ++downs >= 2) say('lost');
 }
 
 export function startRemoteWatch(): void {

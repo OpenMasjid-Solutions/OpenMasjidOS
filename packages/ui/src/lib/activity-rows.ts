@@ -51,7 +51,10 @@ const EVENTS: Record<ActivityItem['event'], { name: string; says: (p: Params) =>
   'system.started': { name: 'console.activity.systemStarted.name', says: () => 'console.activity.systemStarted.says' },
   'system.updated': { name: 'console.activity.systemUpdated.name', says: () => 'console.activity.systemUpdated.says' },
   'remote.up': { name: 'console.activity.remoteUp.name', says: () => 'console.activity.remoteUp.says' },
-  'remote.down': { name: 'console.activity.remoteDown.name', says: () => 'console.activity.remoteDown.says' },
+  'remote.down': {
+    name: 'console.activity.remoteDown.name',
+    says: (p) => (p.why === 'off' ? 'console.activity.remoteDown.off' : 'console.activity.remoteDown.lost'),
+  },
   'account.signedIn': {
     name: 'console.activity.signedIn.name',
     says: (p) => (p.where === 'outside' ? 'console.activity.signedIn.outside' : 'console.activity.signedIn.here'),

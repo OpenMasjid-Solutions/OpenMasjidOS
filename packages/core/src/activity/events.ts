@@ -30,7 +30,8 @@ export interface ActivityParams {
   'system.started': { count?: number };
   'system.updated': { from: string; to: string };
   'remote.up': Record<string, never>;
-  'remote.down': Record<string, never>;
+  /** `off`: somebody switched it off. `lost`: it is switched on and not connected. */
+  'remote.down': { why: 'off' | 'lost' };
   'account.signedIn': { where: Where };
   'account.failed': { where: Where; count?: number };
   'account.password': Record<string, never>;
