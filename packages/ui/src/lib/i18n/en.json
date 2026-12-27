@@ -1217,7 +1217,8 @@
       "unsureBody": "See above for why, and what you can do.",
       "failedTitle": "Couldn't load your devices",
       "failedBody": "The devices themselves are not affected. Try again in a moment.",
-      "needsALook": "A device needs a look"
+      "needsALook": "A device needs a look",
+      "gone": "That device isn't here any more."
     },
     "pages": {
       "topology": "Topology",

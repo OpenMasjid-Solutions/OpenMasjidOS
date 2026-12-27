@@ -20,7 +20,7 @@ import type { Status } from '../console/types';
 import { useListUrl } from '../console/useListUrl';
 import { launchApp } from '../lib/apps';
 import { trpc } from '../lib/trpc';
-import type { Device, DeviceKind } from '../topology/devices';
+import { hasGone, type Device, type DeviceKind } from '../topology/devices';
 import { buildGraph, type MapNode } from '../topology/graph';
 import { ADD_SOURCE, PAIR_KIOSK } from '../topology/links';
 import { NodePanel, ToApp, TurnOn } from '../topology/panels';
@@ -233,6 +233,12 @@ export function Topology() {
             onClose={() => list.panel && list.closePanel()}
           >
             {notices}
+            {/* Remote access has a place on the map only once we know how it is doing. */}
+            {list.panel && !open && tunnel && hasGone(list.panel, topology.data) && (
+              <Notice tone="warn" action={<Button size="sm" kind="quiet" onClick={list.closePanel}>{t('common.close')}</Button>}>
+                {t('console.devices.gone')}
+              </Notice>
+            )}
             {devices.length > 0 && !devices.some(onMap) && <Notice action={clear}>{t('console.lists.noMatch')}</Notice>}
           </TopologyMap>
         ) : (

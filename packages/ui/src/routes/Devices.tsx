@@ -25,7 +25,7 @@ import { launchApp } from '../lib/apps';
 import { LISTED, deviceRows, shortName, type DeviceRow } from '../lib/device-rows';
 import { trpc } from '../lib/trpc';
 import type { InstalledApp } from '../lib/types';
-import type { TopologyApp } from '../topology/devices';
+import { hasGone, type TopologyApp } from '../topology/devices';
 import { ADD_SOURCE, deviceTarget, PAIR_KIOSK } from '../topology/links';
 import { DeviceButtons } from '../topology/panels';
 import { useTopology } from '../topology/useTopology';
@@ -252,6 +252,11 @@ export function Devices() {
       {apps.map((app) => (
         <AppTrouble key={app.id} app={app} row={appOf(app.id)} actions={actions} />
       ))}
+      {list.panel && data && hasGone(list.panel, data) && (
+        <Notice tone="warn" action={<Button size="sm" kind="quiet" onClick={list.closePanel}>{t('common.close')}</Button>}>
+          {t('console.devices.gone')}
+        </Notice>
+      )}
       <DataTable
         rows={shown}
         columns={columns}

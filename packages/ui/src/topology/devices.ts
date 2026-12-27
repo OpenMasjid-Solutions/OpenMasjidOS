@@ -33,6 +33,10 @@ export function withLastKnown(apps: TopologyApp[], memory: Map<string, Snapshot>
   });
 }
 
+/** A link's device that isn't here any more. Not said while its app can't be asked: it may still be there. */
+export const hasGone = (key: string, { apps, devices }: { apps: TopologyApp[]; devices: Device[] }): boolean =>
+  !devices.some((d) => d.key === key) && !apps.some((app) => !app.snapshot && key.startsWith(deviceKey(app.id, '')));
+
 /** "2 days ago", in the reader's language. */
 export function ago(iso: string, now = Date.now()): string {
   const then = Date.parse(iso);

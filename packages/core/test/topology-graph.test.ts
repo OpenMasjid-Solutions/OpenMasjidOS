@@ -7,13 +7,14 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { topologyEveryState, topologyEveryTrouble, topologyFixture } from './fixtures/topology';
 
 const req = createRequire(__filename);
 const ui = (...p: string[]) => path.join(__dirname, '..', '..', 'ui', 'src', ...p);
-const { ago, flatten, withLastKnown } = req(ui('topology', 'devices.ts')) as typeof import('../../ui/src/topology/devices');
+const { ago, flatten, hasGone, withLastKnown } = req(ui('topology', 'devices.ts')) as typeof import('../../ui/src/topology/devices');
 
 test('DISPLAY RESTARTING TURNS NOTHING RED: its devices stay, as "can\'t tell"', () => {
   const memory: Parameters<typeof withLastKnown>[1] = new Map();
@@ -39,6 +40,18 @@ test('an app that never answered, or is too old to, has no devices to show', () 
   withLastKnown(topologyFixture.apps, memory);
   const old = topologyFixture.apps.map((a) => ({ ...a, status: 'too-old' as const, snapshot: null }));
   assert.deepEqual(flatten(withLastKnown(old, memory)).devices, []);
+});
+
+test('A LINK TO A DEVICE THAT HAS GONE SAYS SO, on both pages, but not while its app cannot be asked', () => {
+  const now = (apps: typeof topologyFixture.apps) => ({ apps, ...flatten(apps) });
+  const all = now(topologyFixture.apps);
+  assert.equal(hasGone(all.devices[0]!.key, all), false);
+  assert.equal(hasGone('display:taken-down', all), true);
+  assert.equal(hasGone('uninstalled:tv', all), true);
+  const off = now(topologyFixture.apps.map((a) => (a.id === 'display' ? { ...a, status: 'stopped' as const, snapshot: null } : a)));
+  assert.equal(hasGone('display:taken-down', off), false, 'nobody could tell us');
+  assert.equal(hasGone('kiosk:taken-down', off), true, 'the other app did answer');
+  for (const page of ['Devices', 'Topology']) assert.match(fs.readFileSync(ui('routes', `${page}.tsx`), 'utf8'), /hasGone\(list\.panel, [^)]*\) && \(\s*<Notice[^]*?'console\.devices\.gone'/, page);
 });
 
 test('two apps may use the same id: a device, its links and a reader\'s kiosk stay inside their own app', () => {
