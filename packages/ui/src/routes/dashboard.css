@@ -10,7 +10,8 @@
 .dash__soon { display: inline-block; inline-size: 64px; vertical-align: middle; }
 .dash__rule { margin-block: var(--gap); border: 0; border-block-start: 1px solid var(--line); }
 .dash__rule--wide { margin-block: var(--pad); }
-.dash__hint { margin-block: 2px var(--gap); color: var(--text-4); font-size: var(--fs-small); }
+.dash__hint { margin-block: 2px var(--gap); color: var(--text-4); font-size: var(--fs-small); text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }
+.dash__about { color: var(--text-4); font-size: var(--fs-small); }
 
 /* ── This server ───────────────────────────────────────── */
 .dash__head { display: flex; align-items: center; gap: var(--gap); }

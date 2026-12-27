@@ -7,6 +7,8 @@
  * else in `.c-main` is an older page, and gets the width and padding it was drawn for.
  */
 
+.splash-greeting { color: var(--text-1); font-size: var(--fs-page); text-align: center; }
+
 .c-shell {
   /* Older pages leave this much room at their end. It was the floating dock's height. */
   --dock-clearance: calc(var(--gap) * 4);

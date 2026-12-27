@@ -43,9 +43,16 @@ export function ConsoleShell({ children, onSignedOut }: { children: ReactNode; o
     } catch {
       /* private mode — just shows each load */
     }
-    const id = setTimeout(() => setShowSplash(false), 250);
+    const id = setTimeout(() => setShowSplash(false), 700); // long enough to read the greeting
     return () => clearTimeout(id);
   }, [showSplash]);
+
+  const user = trpc.auth.me.useQuery().data?.username;
+  const [hour] = useState(() => new Date().getHours());
+  const greeting = t(
+    hour < 12 ? 'console.shell.goodMorning' : hour < 18 ? 'console.shell.goodAfternoon' : 'console.shell.goodEvening',
+    { name: prefs.dashboardName.trim() || user || 'OpenMasjidOS' },
+  );
 
   // The app tabs' poll. It goes on trying, so this clears by itself.
   const poll = trpc.apps.list.useQuery(undefined, { refetchInterval: 8000 });
@@ -87,7 +94,7 @@ export function ConsoleShell({ children, onSignedOut }: { children: ReactNode; o
       <AnimatePresence>
         {showSplash && (
           <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--scene-base)' }}>
-            <Splash onSkip={() => setShowSplash(false)} />
+            <Splash greeting={greeting} onSkip={() => setShowSplash(false)} />
           </div>
         )}
       </AnimatePresence>

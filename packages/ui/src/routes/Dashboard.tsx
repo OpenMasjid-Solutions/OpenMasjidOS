@@ -178,10 +178,17 @@ function LinkButton({ to, icon: Icon, children }: { to: string; icon: LucideIcon
 }
 
 /** A fact that is on its way is a grey bar. One that nobody could tell us says so: it is never 0. */
-function Fact({ label, value, tone }: { label: ReactNode; value: ReactNode; tone?: Status }) {
+function Fact({ label, about, value, tone }: { label: ReactNode; about?: string; value: ReactNode; tone?: Status }) {
   const { t } = useTranslation();
   const soon = <span className="c-skel__bar dash__soon" aria-hidden />;
-  return <KeyValue label={label} tone={tone} value={value === undefined ? soon : value === null ? t('console.dashboard.notReported') : value} />;
+  const said = about ? (
+    <span className="dash__with">
+      {label} <small className="dash__about">{about}</small>
+    </span>
+  ) : (
+    label
+  );
+  return <KeyValue label={said} tone={tone} value={value === undefined ? soon : value === null ? t('console.dashboard.notReported') : value} />;
 }
 
 interface Asked {
@@ -386,6 +393,8 @@ function ServerCard({ stats, cpu, apps, running, devices = [], diskLow }: Server
         : cf.enabled
           ? [t('console.settings.notConnecting'), 'offline']
           : [t('console.settings.off')];
+  const cores = stats?.cpuCores ? t('console.dashboard.cores', { count: stats.cpuCores }) : undefined;
+  const processor = cores && stats?.cpuSpeedGHz ? t('console.dashboard.coresSpeed', { cores, speed: stats.cpuSpeedGHz.toFixed(1) }) : cores;
   const graph = stepsPath(cpu, 254, 40);
 
   return (
@@ -451,6 +460,7 @@ function ServerCard({ stats, cpu, apps, running, devices = [], diskLow }: Server
       />
       <Fact
         label={t('console.map.processor')}
+        about={processor}
         value={stats && (stats.cpuUnread ? null : t('console.dashboard.percent', { n: stats.cpuPercent / 100 }))}
       />
       <Fact
@@ -814,7 +824,7 @@ const Health = memo(function Health({ topology, apps }: { topology: Topology; ap
               ? t('console.dashboard.deviceSays', { name, status })
               : t('console.dashboard.partSays', { name, part: words.name(about), status })}
           </bdi>{' '}
-          {words.help(about)}
+          <bdi>{words.help(about)}</bdi>
         </span>
         <Tip text={see}>
           <Link className="c-iconbtn" to={`/topology?panel=${encodeURIComponent(device.key)}`} aria-label={see}>
