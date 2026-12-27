@@ -240,7 +240,8 @@ OpenMasjidOS/
 │   │   │   │                            #   segments no app may take)
 │   │   │   ├── commands/                # WhatsApp admin commands: normalise → gate → parse →
 │   │   │   │                            #   registry → execute, + reply/conversation/os
-│   │   │   ├── fabric/                  # app↔app broker (appLink), proxy, appCommands
+│   │   │   ├── fabric/                  # app↔app broker (appLink), proxy, appCommands, ask (the one way
+│   │   │   │                            #   the platform asks apps)
 │   │   │   ├── files/                   # File Explorer sandbox (protectedReason)
 │   │   │   ├── notify/                  # email, webhook, alerts, whatsapp (the queue),
 │   │   │   │                            #   whatsapp-gateway (the OpenWA client), whatsapp-inbound
@@ -679,9 +680,14 @@ narrow rail of pages down the side, and one page at a time. It replaced the gree
 cards, the grid of app cards and the dock, and **Hasan asked for none of those to come back**. What each
 one did still exists, in its new place: before removing anything, check that its action has one.
 
-- **Top bar:** the home tab, a tab per app that has a web page (its symbol comes from ONE map of
-  minimal icons; the real logos stay in the App Store and everywhere else), the search, waiting updates
-  as a badge, and the account menu.
+- **Top bar:** the OpenMasjid mark and `OpenMasjidOS` at the far left (home), a house and **Home**, a tab
+  per app that has a web page, **the masjid's name in the middle** (from Settings → Masjid profile), the
+  search, waiting updates as a badge, and the account menu. The middle stays EMPTY until a name is set,
+  and the name goes before it would touch a tab: "OpenMasjid" once stood there three times over.
+- **Our own apps are drawn as plain symbols, from ONE map**: Display a screen with a clock, Donations a
+  card, Companion a phone with a clock, Kiosk a card being tapped, Students a book. A logo made for a
+  store page cannot be read at 20px. **The App Store keeps the real logos**, and any other app keeps its
+  own icon everywhere.
 - **Rail:** Dashboard, Topology, Devices, Apps, App Store, Files, Settings, Activity, Alerts
   (`console/shell/pages.ts`). Under 900px it is a bar along the bottom. Every page is one route, a filter is in its
   URL, and a panel is `?panel=<id>`, so a link can point at exactly what it means.
@@ -723,7 +729,7 @@ Settings is about the **platform, the dashboard and the masjid's own contact fac
   `/api/public/appearance` and `#omos=` always say `wallpaper: "none"` and `wallpaperImage: ""` —
   because leaving the fields out would leave the last picture on an app's screen for good. A
   `wallpaper` left in an older `settings.json` is ignored.
-- **Dashboard name:** cosmetic title shown in the header (default `OpenMasjidOS`; a masjid may rename it to whatever they like — this is decoration, not prayer config).
+- **Dashboard name:** the title on the sign-in page and on the browser's own tab (default `OpenMasjidOS`). Decoration only. It is not in the top bar: the name there is the masjid's, from Settings → Masjid profile (§12).
 - **Masjid logo:** an optional uploaded logo (PNG/JPG/WebP, ≤1 MB; raster only — no SVG). Stored server-side as raw bytes (`config/branding/`, chmod 600), NOT a data URI in settings. Reused across the masjid's outbound comms: notification webhooks (Slack/Discord) show it as the sender avatar, OS-sent emails (alerts + the test) show it as a remote `<img>` — **both only when remote access is configured**, because the receiving service fetches the image from *its* network, so a LAN address is useless — and apps can read it over the Fabric (`/api/public/appearance` → `logo`) to brand their own receipts. **Email deliberately does NOT use a CID attachment** (it did until v0.47.0): the MIME was correct — nodemailer emits `multipart/related` + `Content-Disposition: inline`, and Resend's `content_id` is its only documented inline lever with no disposition field — but mail clients list *any* part carrying a filename in their attachment row, so the logo arrived as a downloadable `logo.png`. Dropping the filename is the only thing that changes the MIME and it breaks inline rendering in Outlook/Thunderbird, so the only provider-independent fix is to send no attachment at all. Without a tunnel, the masjid's name renders as a text wordmark instead (always rendered, so a client that blocks remote images is never left with a blank header). Admin upload/clear (`/api/branding/logo`) is auth-gated and registered on the dashboard listener only, never the HTTP front door — so from outside it is reachable only through remote administration, on the dashboard's own address, by a session that passed the second factor (§13.2e, §15); the read is the public `GET /api/public/logo`. Still presentation, not masjid/prayer config.
 - **UI language: there is NO language control, and this is deliberate.** English is the only
   locale, `i18n/index.ts` registers only `en`, and Settings has never rendered a picker. The

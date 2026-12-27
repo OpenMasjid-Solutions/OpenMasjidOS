@@ -61,7 +61,8 @@ new place.
   outlines you can see, in dark and light and with all five accent colours. Apps set to match
   OpenMasjidOS are told there is no wallpaper, so they clear the picture they had saved.
 - **A bar across the top and a rail at the side** take the place of the dock. The bar has a tab for
-  each app you use, the updates, and the search; the rail has Dashboard, Topology, Devices, Apps, App
+  each app you use, your masjid's name (once it is in Settings → Masjid profile), the updates, and the
+  search; the rail has Dashboard, Topology, Devices, Apps, App
   Store, Files, Activity, Alerts and Settings. On a phone the rail is along the bottom.
 - **Search** (press `/`, or Ctrl or Cmd and K) goes straight to a screen, kiosk, card reader, camera,
   timetable, app or setting.
@@ -83,7 +84,13 @@ new place.
   and place on the map, once, for the apps that can use them (`GET /api/fabric/masjid`, on the masjid's
   network only).
 - **Settings** has a list of sections with an Overview. Alerts are a page of their own.
-- **Leaving with something unsaved asks first**, on every page with a Save button.
+- **Leaving with something unsaved asks first**, on every page with a Save button, and so does signing
+  out.
+- **Our own apps have plain symbols**, easy to tell apart at a glance: a screen with a clock for Display,
+  a card for Donations, a phone with a clock for Companion, a card being tapped for Kiosk and a book for
+  Students. The App Store still shows their logos.
+- **An update or a restart no longer loses the last few minutes** of Activity and of the graphs: they are
+  saved before OpenMasjidOS stops (`saveOnStop`). It also stops at once now, not ten seconds later.
 
 ### Dashboard
 
