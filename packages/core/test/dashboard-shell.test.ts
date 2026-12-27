@@ -67,6 +67,7 @@ test('“NEEDS ATTENTION” NEVER SAYS ALL IS WELL WHILE THE INTERNET IS DOWN, n
   assert.match(src, /internet\.data\?\.now\?\.up === 0\) say\('internet', 'offline', null, /, 'and never measured is not down');
   assert.match(src, /const others = \[[^\]]*\binternet\b/, 'nor before it has been asked');
   assert.match(src, /copy\.lastBackupName \? t\('console\.dashboard\.backupsOlder'\) : t\('console\.dashboard\.backupsNoCopy'\)/);
+  assert.match(src, /n\.key === 'backup' \? \{ find: t\('settings\.offsiteBackups'\) \}/, 'and the backup rows go to the backups, not to the top of Advanced');
 });
 
 test('FROM OUTSIDE, THE CONTROLS THAT COULD CUT THE TUNNEL ARE LOCKED', () => {
