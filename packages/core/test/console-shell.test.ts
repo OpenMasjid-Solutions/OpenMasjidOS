@@ -117,13 +117,22 @@ test('the windows belong to the sign-in, and nothing in the shell is drawn over 
   assert.match(read('console', 'shell', 'TopBar.tsx'), /onSelect=\{\(\) => restore\(w\.id\)\}/, 'a minimised window must have a way back');
 });
 
-test('a new page opens at its top with the focus in it, and the welcome ends by itself', () => {
+test('a new page opens at its top with the focus in it', () => {
   const src = read('console', 'shell', 'ConsoleShell.tsx');
   const change = /if \(lastPath\.current === pathname\) return;([\s\S]*?)\}, \[pathname/.exec(src)?.[1] ?? '';
   assert.match(change, /main\.current\?\.scrollTo\(0, 0\)/);
   assert.match(change, /main\.current\?\.focus\(/);
-  const ms = /setTimeout\(\(\) => setShowSplash\(false\), (\d+)\)/.exec(src)?.[1];
-  assert.ok(Number(ms) < 1000, `${ms} ms`);
+});
+
+test('THE FIRST SCREEN IS NEVER BLANK, and nothing has to be sat through', () => {
+  // The page itself holds the name, for as long as the dashboard's code takes to arrive (a
+  // phone on a slow line); the dashboard then shows the same until it knows who is signed in.
+  const html = fs.readFileSync(path.join(UI, '..', 'index.html'), 'utf8');
+  assert.match(html, /<div id="root"><div class="c-boot"><b>OpenMasjidOS<\/b><\/div><\/div>/);
+  const root = read('Root.tsx');
+  assert.match(root, /if \(me\.isLoading\) return <Loading \/>;/);
+  assert.match(root, /<div className="c-boot" role="status">\s*<b>OpenMasjidOS<\/b>/);
+  assert.doesNotMatch(read('styles', 'console.css').match(/\.c-boot[^}]*\}/g)!.join(), /animation|transition/);
 });
 
 test('the updates panel says so when either check could not be made', () => {

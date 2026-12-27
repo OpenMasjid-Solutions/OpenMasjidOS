@@ -13,7 +13,6 @@ export interface Prefs {
   accent: string;
   dashboardName: string;
   language: string;
-  showSplash: boolean;
   pinnedApps: string[];
   /** Show the glass clock widget on the dashboard. */
   showClock: boolean;
@@ -30,7 +29,6 @@ const DEFAULTS: Prefs = {
   accent: 'cyan',
   dashboardName: '',
   language: 'en',
-  showSplash: true,
   pinnedApps: [],
   showClock: true,
   clock24h: false,
@@ -71,6 +69,11 @@ export function applyTheme(theme: Prefs['theme']): void {
   document.documentElement.setAttribute('data-theme', resolved);
 }
 
+/** The browser's own tab. The sign-in page says it too. */
+function applyName(name: string): void {
+  document.title = name.trim() || 'OpenMasjidOS';
+}
+
 export function applyLanguage(lang: string): void {
   document.documentElement.setAttribute('lang', lang);
   document.documentElement.setAttribute('dir', RTL_LANGS.has(lang) ? 'rtl' : 'ltr');
@@ -78,7 +81,7 @@ export function applyLanguage(lang: string): void {
 }
 
 // ── store ───────────────────────────────────────────────────────────────────
-/** Only what is still a preference: a browser may hold the wallpaper an older dashboard had. */
+/** Only what is still a preference: a browser may hold the wallpaper and the welcome animation an older dashboard had. */
 function load(): Prefs {
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
@@ -114,6 +117,7 @@ export const prefsStore = {
     if (part.accent !== undefined) applyAccent(state.accent);
     if (part.theme !== undefined) applyTheme(state.theme);
     if (part.language !== undefined) applyLanguage(state.language);
+    if (part.dashboardName !== undefined) applyName(state.dashboardName);
     emit();
   },
   togglePin(id: string) {
@@ -148,6 +152,7 @@ export const prefsStore = {
     applyAccent(state.accent);
     applyTheme(state.theme);
     applyLanguage(state.language);
+    applyName(state.dashboardName);
     window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
       if (state.theme === 'system') applyTheme('system');
     });

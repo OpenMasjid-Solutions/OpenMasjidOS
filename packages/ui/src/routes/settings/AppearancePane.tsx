@@ -173,9 +173,6 @@ export function AppearancePane() {
         <FormRow label={t('settings.dashboardName')} info={t('settings.dashboardNameHint')}>
           <Input placeholder={t('settings.dashboardNamePlaceholder')} value={shownName} onChange={(e) => setName(e.target.value)} />
         </FormRow>
-        <Row label={t('settings.showSplash')}>
-          <Toggle checked={prefs.showSplash} onChange={(showSplash) => prefsStore.patch({ showSplash })} label={t('settings.showSplash')} />
-        </Row>
         <Row label={t('settings.showClock')}>
           <Toggle checked={prefs.showClock} onChange={(showClock) => prefsStore.patch({ showClock })} label={t('settings.showClock')} />
         </Row>

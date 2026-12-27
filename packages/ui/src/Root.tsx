@@ -15,7 +15,6 @@ import { useToast } from './components/ToastProvider';
 import { AuthScreen } from './components/AuthScreen';
 import { ConsoleShell } from './console/shell/ConsoleShell';
 import { Skeleton } from './console/Skeleton';
-import { Splash } from './components/Splash';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MasjidMark } from './components/Glyphs';
 import { Dashboard } from './routes/Dashboard';
@@ -52,7 +51,7 @@ export function Root() {
    * back within half a minute — which is exactly what someone does after an app
    * tells them to "press Open from the dashboard" — would skip the check and send
    * the same dead cookie again. A refetch with data already present does not show
-   * the splash or remount the sign-in screen, so a two-step sign-in in progress
+   * the loading screen or remount the sign-in screen, so a two-step sign-in in progress
    * (with the admin away in their authenticator app) keeps its place.
    */
   const me = trpc.auth.me.useQuery(undefined, {
@@ -69,7 +68,7 @@ export function Root() {
   const { t } = useTranslation();
   const location = useLocation();
 
-  if (me.isLoading) return <Splash />;
+  if (me.isLoading) return <Loading />;
   if (!me.data && me.isError) {
     return <Unreachable retrying={me.isFetching} onRetry={() => void me.refetch()} />;
   }
@@ -133,6 +132,17 @@ export function Root() {
         </Suspense>
       </ErrorBoundary>
     </ConsoleShell>
+  );
+}
+
+/** Until the first sign-in check is answered, which is usually too soon to see: what index.html already shows. */
+function Loading() {
+  const { t } = useTranslation();
+  return (
+    <div className="c-boot" role="status">
+      <b>OpenMasjidOS</b>
+      <span>{t('common.loading')}</span>
+    </div>
   );
 }
 

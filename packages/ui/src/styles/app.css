@@ -612,7 +612,7 @@ button {
      modals & dialogs     250
      toasts               260   (must clear a modal, or a toast raised from
                                  inside a dialog is invisible)
-     splash               300   (components/AppShell.tsx)
+     menus & tooltips     300   (styles/console.css)
    Modals used to sit at 100, BELOW the window band — so a confirmation or an
    install dialog opened while a log, terminal or file window was on screen
    rendered behind it, and the app looked frozen: the backdrop dimmed, nothing
