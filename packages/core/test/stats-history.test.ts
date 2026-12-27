@@ -20,13 +20,13 @@ test('a record is saved at once, then at most once per interval, and a refused s
   const save = throttledSave(() => {
     saves += 1;
     if (saves === 1) throw new Error('disk full');
-  }, 60);
+  }, 200);
   save();
   assert.equal(saves, 1);
   save();
   save();
   assert.equal(saves, 1, 'two changes inside the interval wait for one save');
-  await new Promise((r) => setTimeout(r, 120));
+  await new Promise((r) => setTimeout(r, 600)); // the held one at 200, and its own interval over by 400
   assert.equal(saves, 2);
   save();
   assert.equal(saves, 3, 'the interval has passed, so this one is saved at once');

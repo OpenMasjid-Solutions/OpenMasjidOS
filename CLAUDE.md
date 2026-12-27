@@ -269,12 +269,13 @@ OpenMasjidOS/
 │       │   ├── console/                # the console's own parts: DataTable, FilterPanel,
 │       │   │   │                       #   DetailPanel, Dialog, FormRow, SaveBar, Notice…
 │       │   │   ├── shell/              # top bar, app tabs, rail, updates, search
-│       │   │   └── charts/             # LineChart, UptimeStrip, HealthStages, Donut (own SVG)
+│       │   │   └── charts/             # LineChart, BarChart, UptimeStrip, HealthStages, Donut (own SVG)
 │       │   ├── topology/               # the map: graph (what is drawn), words, links, panels
 │       │   ├── routes/                 # one file per page: Dashboard, Topology, Devices, Apps,
 │       │   │   │                       #   Store, StoreCustom, Files, Activity, Alerts, Settings,
 │       │   │   │                       #   OpenApp (/open/<app>), NotFound (sign-in is
 │       │   │   │                       #   components/AuthScreen.tsx)
+│       │   │   ├── dashboard/          # one file per dashboard block (§12)
 │       │   │   └── settings/           # one file per Settings pane, sections.ts the list (§13.5)
 │       │   ├── components/             # what pages share: AppIcon, AppLogs, Terminal, Windows,
 │       │   │                           #   PhoneField, UpdateModal, RestoreModal, …
@@ -295,6 +296,7 @@ OpenMasjidOS/
 │       │   │   ├── apps.ts             # Open: the LAN port, or `apps.openRemote` from outside
 │       │   │   ├── update-endings.ts   # what an app update's close code means; React-free
 │       │   │   │                       #   so a core test holds it to the server's (§13.4)
+│       │   │   ├── attention.ts        # what "Needs attention" lists, worst first; React-free too
 │       │   │   ├── session.ts          # the dashboard key: this origin's storage on the LAN, memory only from outside (§15)
 │       │   │   ├── files.ts            # File Explorer transfers + the 100 MB limit from outside
 │       │   │   └── i18n/               # en.json + helpers (RTL aware)
@@ -694,17 +696,21 @@ one did still exists, in its new place: before removing anything, check that its
   URL, and a panel is `?panel=<id>`, so a link can point at exactly what it means.
 - **Search** (`/`, or Ctrl/Cmd+K) goes to any device, app or setting. It **only ever navigates**.
 
-**Dashboard, block by block.** The rail at its side says what this server is: name, address, uptime,
-version, apps, and who provides its internet. Beside it:
+**Dashboard, block by block** (`routes/dashboard/`, one file each). The rail at its side says what this
+server is and how it is now: name, address, uptime, version, temperature, processor and memory, apps,
+remote access, whether the internet works, how quickly, and who provides it. Beside it, in this order:
 
-1. **CPU, memory and storage** over an hour to a month (`stats.history`), health bars and donuts.
-2. **Internet** (`stats/internet.ts`): how quickly an answer comes back, how much is lost, and a bar of
+1. **Needs attention:** only problems somebody can fix, worst first, and each row opens the exact place to
+   fix it. At most six, then a link to the rest; only devices are ever left out. On a phone it comes before
+   the rail. "The internet is down" is not one: nothing here can fix that, and the rail says it.
+2. **On screens now:** what each screen shows and its next change.
+3. **Internet** (`stats/internet.ts`): how quickly an answer comes back, how much is lost, and a bar of
    when the line was up. The core opens a connection to two well-known addresses, as an ordinary
    program does, because a real ping needs a privilege the container does not have.
-3. **Money coming in** (`giving.stats`, §15): shown only when an app that takes donations is installed,
+4. **CPU, memory and storage** over an hour to a month (`stats.history`).
+5. **Money coming in** (`giving.stats`, §15): shown only when an app that takes donations is installed,
    with a **Test mode** tag whenever one of them is on test keys. Two currencies are two figures.
-4. **Needs attention:** only problems somebody can fix, and each row opens the exact place to fix it.
-5. **On screens now:** what each screen shows and its next change.
+6. The tiles, health bars and donuts.
 
 Rules that hold for all of it:
 
