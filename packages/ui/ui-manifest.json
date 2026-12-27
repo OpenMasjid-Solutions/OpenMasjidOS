@@ -28,7 +28,7 @@
     "./app.css"
   ],
   "theme": {
-    "radius": "var(--radius-button)",
+    "radius": "var(--r-sm)",
     "defaultScheme": "dark",
     "accent": {
       "light": "#0B6580",

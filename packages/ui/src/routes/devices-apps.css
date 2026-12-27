@@ -2,6 +2,7 @@
 /* Copyright (C) 2026 OpenMasjid-Solutions */
 /* The Devices and Apps pages. Everything they share with the other pages is in console.css. */
 /* On two lines on a phone: "Battery 1…" would be another number. */
+.apps-linked { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; column-gap: var(--gap); }
 .apps-attention { color: var(--warn); white-space: normal; }
 .apps-version { display: inline-flex; align-items: center; gap: var(--gap); }
 .apps-version > .c-link { padding-inline-start: var(--gap); border-inline-start: 1px solid var(--line-strong); }

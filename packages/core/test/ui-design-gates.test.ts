@@ -185,6 +185,45 @@ test('the type stack is set in tokens.css and inherited everywhere else', () => 
   );
 });
 
+test('every token used is defined, and every class has a rule', () => {
+  // Neither fails anywhere else: an unknown var() is dropped and an unknown class does
+  // nothing, so what depended on it just looks wrong on the one page nobody opened.
+  const css = walk(UI, ['.css']).map((f) => code(fs.readFileSync(f, 'utf8'))).join('\n');
+  const scripts = walk(UI, ['.ts', '.tsx']).map((f) => ({ file: rel(f), src: code(fs.readFileSync(f, 'utf8')) }));
+  const all = [css, ...scripts.map((s) => s.src)].join('\n');
+  const missing: string[] = [];
+
+  // `'--x': value` in an inline style defines one too. Radix sets its own at run time.
+  const defined = [...all.matchAll(/(--[a-zA-Z][\w-]*)['"]?\s*:/g)].map((m) => m[1]!);
+  const uses = [...all.matchAll(/(?:var\(|getPropertyValue\(')(--[\w-]+)(\$\{)?/g)];
+  assert.ok(uses.length > 500, `expected the stylesheets, found ${uses.length} uses`);
+  for (const [, name, more] of uses) {
+    if (name!.startsWith('--radix-')) continue;
+    if (!(more ? defined.some((d) => d.startsWith(name!)) : defined.includes(name!))) missing.push(name!);
+  }
+
+  // Tailwind's own utilities, which only the shadcn primitives and this wrapper use.
+  const utilities = (file: string) => file.startsWith('components/ui/') || file === 'components/CheckboxField.tsx';
+  const styled = [...new Set([...css.matchAll(/\.(-?[a-zA-Z_][\w-]*)/g)].map((m) => m[1]!))];
+  for (const { file, src } of scripts.filter((s) => !utilities(s.file))) {
+    for (const m of src.matchAll(/\bclassName=/g)) {
+      const from = m.index + m[0].length;
+      let to = from + 1;
+      if (src[from] === '{') for (let open = 1; open > 0; to++) open += src[to] === '{' ? 1 : src[to] === '}' ? -1 : 0;
+      else to = src.indexOf('"', to) + 1;
+      // What a value is compared with is not a class.
+      const value = src.slice(from, to).replace(/[!=]==\s*'[^']*'/g, '');
+      for (const [, , text] of value.matchAll(/(['"`])(.*?)\1/gs)) {
+        for (const name of text!.replace(/\$\{[^}]*\}/g, '*').split(/\s+/).filter(Boolean)) {
+          const known = name.endsWith('*') ? styled.some((c) => c.startsWith(name.slice(0, -1))) : styled.includes(name);
+          if (!known) missing.push(`${file}  .${name}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
 test('keyframes stay where they are and do not multiply', () => {
   // CLAUDE.md §14 requires prefers-reduced-motion be honoured unconditionally.
   // tokens.css does it for every animation at once, but one added in passing is still

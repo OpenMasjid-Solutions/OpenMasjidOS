@@ -73,7 +73,6 @@ export function AppIcon({ app, size, plain }: { app: IconApp; size: number; /** 
   if (known)
     return (
       <svg
-        className="app-symbol"
         width={size}
         height={size}
         viewBox="0 0 20 20"

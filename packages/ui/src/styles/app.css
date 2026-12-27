@@ -21,15 +21,9 @@ body {
 #root {
   min-height: 100vh;
 }
-a {
-  color: inherit;
-  text-decoration: none;
-}
-button {
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
+/* Only what Tailwind's own reset leaves out. Repeated here, outside its layers, `color: inherit`
+   beat the ink a primitive sets on itself: a checkbox's tick was dark on dark in light. */
+button { cursor: pointer; }
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

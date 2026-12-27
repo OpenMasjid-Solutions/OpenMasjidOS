@@ -64,7 +64,7 @@ function palette(theme: Theme, accent: string): (name: string) => string {
       .map((n) => Math.round(n).toString(16).padStart(2, '0'))
       .join('')}`;
   };
-  return (name) => colour(`var(${name})`);
+  return (name) => colour(name.startsWith('--') ? `var(${name})` : name);
 }
 
 /** The accents Settings offers, with the swatch each is shown as. */
@@ -80,8 +80,8 @@ test('EVERY PAIR OF TEXT AND SURFACE READS IN BOTH THEMES, WITH EVERY ACCENT', (
   // gold (1.67:1): the two clicks that most need reading. So the pairs are measured.
   const PAIRS: Array<[string, string]> = [
     ['--on-accent', '--accent-fill'],
-    ['--color-on-danger', '--color-danger'],
-    ['--color-danger-ink', '--color-danger-subtle'],
+    ['--destructive-foreground', '--destructive'],
+    ['--bad', 'color-mix(in srgb, var(--bad-fill) 12%, var(--bg))'], // `.c-btn--danger` under a pointer
     ['--on-solid', '--ok-solid'],
     ['--on-solid', '--warn-solid'],
     ['--on-solid', '--bad-solid'],

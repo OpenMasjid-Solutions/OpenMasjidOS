@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { X, Minus, Maximize2 } from 'lucide-react';
 import { useWindows, WindowVisibleProvider, type WindowState } from './Windows';
 import { IconButton } from '../console/Button';
+import { cn } from '../lib/cn';
 import { ErrorBoundary } from './ErrorBoundary';
 
 export function WindowManager() {
@@ -98,11 +99,11 @@ function WindowFrame({ win, zIndex }: { win: WindowState; zIndex: number }) {
   return (
     <div
       ref={frameRef}
-      className={`console win-pos${win.fullscreen || pos ? '' : ' win-pos--center'}`}
+      className={cn('console win-pos', !win.fullscreen && !pos && 'win-pos--center')}
       style={{ ...positionStyle, zIndex, display: win.minimized ? 'none' : undefined }}
       onPointerDown={() => focus(win.id)}
     >
-      <div className={`win${win.wide ? ' win--wide' : ''}`} style={win.fullscreen ? { width: '100%', height: '100%', maxHeight: 'none' } : undefined}>
+      <div className={cn('win', win.wide && 'win--wide')} style={win.fullscreen ? { width: '100%', height: '100%', maxHeight: 'none' } : undefined}>
         <header className="win-head" onPointerDown={startDrag} onDoubleClick={(e) => onButton(e) || toggleFullscreen(win.id)}>
           <h2 className="win-title">
             {win.icon}
