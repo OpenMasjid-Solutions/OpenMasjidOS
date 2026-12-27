@@ -105,7 +105,9 @@ healthcheck uses busybox `wget` against `/api/health`.
 - `apps/manager.listInstalled()` merges on-disk metadata with **live Docker
   discovery**: any running `omos-*` project without metadata is recovered and
   re-shown (and its metadata re-persisted). A running app can never silently
-  vanish from the dashboard after a core update.
+  vanish from the dashboard after a core update. When Docker cannot be asked, every
+  app in the list is marked `unread`: nobody knows whether it is on, so nothing calls
+  it off.
 
 ## Ports & data
 - **HTTPS on 443** is the dashboard (`TLS_PORT`), behind a self-signed certificate
