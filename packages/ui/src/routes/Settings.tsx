@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * Platform settings only (CLAUDE.md §13): appearance, account, email, WhatsApp, payments,
- * remote access and this server. No masjid/prayer config ever lives here; that belongs to
- * apps. This file is the shell: the section list, the search, and the dialogs that must
+ * Platform settings only (CLAUDE.md §13): who the masjid is, appearance, account, email,
+ * WhatsApp, payments, remote access and this server. Prayer times never live here; they
+ * belong to apps. This file is the shell: the section list, the search, and the dialogs that must
  * survive leaving a section. Each section is a file of its own in routes/settings/.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -22,6 +22,7 @@ import { showToast } from '../console/Toast';
 import { UpdateModal } from '../components/UpdateModal';
 import { RestoreModal } from '../components/RestoreModal';
 import { OverviewPane } from './settings/OverviewPane';
+import { ProfilePane } from './settings/ProfilePane';
 import { AppearancePane } from './settings/AppearancePane';
 import { AccountPane } from './settings/AccountPane';
 import { EmailPanel } from './settings/EmailPanel';
@@ -161,6 +162,7 @@ export function Settings() {
           asking the server (WhatsApp, email, payments and remote access each poll). */}
       <div className="settings-pane" ref={pane}>
         {show('overview') && <OverviewPane />}
+        {show('profile') && <ProfilePane />}
         {show('appearance') && <AppearancePane />}
         {show('account') && <AccountPane />}
         {show('email') && <EmailPanel />}

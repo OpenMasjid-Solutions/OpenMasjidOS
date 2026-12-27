@@ -424,10 +424,20 @@ test("THE MASJID'S DETAILS ARE CHECKED, and every one may be left empty", async 
     [{ longitude: 0 }, /both the latitude and the longitude/],
   ];
   for (const [patch, says] of bad) {
-    await assert.rejects(saveMasjid(patch), (e: { cause?: { issues?: Array<{ message: string }> } }) => {
-      const message = e.cause?.issues?.[0]?.message ?? '';
+    await assert.rejects(saveMasjid(patch), (error: never) => {
+      // As the page gets it: the words, and which box they belong beside. Half a pair belongs to neither.
+      const { message, data } = settingsRouter._def._config.errorFormatter({
+        error,
+        shape: { message: 'raw', code: -32600, data: { code: 'BAD_REQUEST', httpStatus: 400 } },
+        type: 'mutation',
+        path: 'saveMasjid',
+        input: patch,
+        ctx: undefined,
+      });
       assert.match(message, says, JSON.stringify(patch));
       assert.doesNotMatch(message, /[—–]/);
+      const box = Object.keys(patch).find((k) => k !== 'latitude' || message.includes(k));
+      assert.equal(data.field, message.includes('both') ? undefined : box, JSON.stringify(patch));
       return true;
     });
   }

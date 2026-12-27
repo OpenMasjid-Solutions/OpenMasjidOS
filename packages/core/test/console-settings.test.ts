@@ -39,7 +39,7 @@ test('EVERY CHANGE THE OLD PAGES COULD MAKE CAN STILL BE MADE', () => {
     commands: ['addPerson', 'probe', 'removePerson', 'setEnabled', 'setScope'],
     email: ['save', 'test'],
     notifications: ['test'],
-    settings: ['update'],
+    settings: ['saveMasjid', 'update'],
     stripe: ['remove', 'save'],
     system: ['addSshKey', 'freeSpace', 'reboot', 'reconnectApps', 'regenerateCert', 'setCustomCert', 'setUpdateChannel'],
     whatsapp: [
@@ -132,6 +132,7 @@ test('WHAT IS TYPED WHILE A SAVE RUNS IS KEPT', () => {
     ['AccountPane.tsx', 'setForm((now) => (now === pressed ? detailsOf(stored) : now))'],
     ['WhatsAppPanel.tsx', 'setForm((now) => (now === pressed.form ? boxesOf(r) : now))'],
     ['WhatsAppPanel.tsx', "setApiKey((now) => (now === pressed.apiKey ? '' : now))"],
+    ['ProfilePane.tsx', 'setForm((f) => (f === pressed ? formOf(now) : f))'],
   ] as const)
     assert.ok(src(file).includes(refill), `${file}: the answer must not replace what was typed since`);
 });
@@ -183,7 +184,7 @@ test('which alert may go where is the server’s to say', () => {
 test('Settings opens on the Overview, and Alerts is still one press away', () => {
   const shell = src('Settings.tsx');
   assert.match(shell, /const DEFAULT_SECTION: SectionId = 'overview'/);
-  assert.match(shell, /to: '\/alerts'/);
+  assert.match(read('console', 'shell', 'pages.ts'), /to: '\/alerts'/, 'in the rail, on every page');
   // An old bookmark, and every alert email sent before the pages were split.
   assert.match(read('Root.tsx'), /path="\/settings\/alerts" element=\{<Navigate to="\/alerts" replace \/>\}/);
 });

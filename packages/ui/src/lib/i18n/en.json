@@ -708,6 +708,7 @@
     "whatsappUnlinked": "That number has been unlinked.",
     "whatsappUnlinkUnconfirmed": "The connection was stopped, but WhatsApp did not confirm the phone was unlinked. Open WhatsApp on that phone → Settings → Linked devices and remove it there.",
     "nav": {
+      "profile": "Masjid profile",
       "overview": "Overview",
       "appearance": "Appearance",
       "account": "Account",
@@ -919,7 +920,24 @@
     "internet": {},
     "giving": {},
     "attention": {},
-    "profile": {},
+    "profile": {
+      "about": "Who your masjid is. The name is shown at the top of this dashboard, and your apps start with these details. Changing them here never changes what is already saved in an app. Apps can show the name, address and contacts to the public.",
+      "masjid": "Your masjid",
+      "name": "Name",
+      "address": "Address",
+      "chooseLogo": "Choose it in Appearance",
+      "contact": "Contact",
+      "email": "Email",
+      "website": "Website",
+      "region": "Place and money",
+      "useHere": "Use this device's: {{zone}}",
+      "currency": "Currency",
+      "notChosen": "Not chosen",
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "placeInfo": "Exactly where the masjid is, for apps that need it. Most maps show both numbers when you press and hold on a place.",
+      "placeHint": "Optional. Fill in both, or leave both empty."
+    },
     "find": {
       "label": "Search",
       "tip": "Search (press / or {{keys}})",

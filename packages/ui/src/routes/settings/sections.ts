@@ -6,6 +6,7 @@ import {
   Binoculars,
   CreditCard,
   Globe,
+  IdCard,
   KeyRound,
   Mail,
   MessageCircle,
@@ -20,6 +21,7 @@ import {
  */
 export const SECTIONS = [
   { id: 'overview', icon: Binoculars, group: 0 },
+  { id: 'profile', icon: IdCard, group: 1 },
   { id: 'appearance', icon: Palette, group: 1 },
   { id: 'account', icon: KeyRound, group: 1 },
   { id: 'email', icon: Mail, group: 2 },
@@ -46,6 +48,21 @@ export function useSettingsSections(): SettingsSection[] {
   const { t } = useTranslation();
   const words: Record<SectionId, { label: string; inside: string[] }> = {
     overview: { label: t('settings.nav.overview'), inside: [] },
+    profile: {
+      label: t('settings.nav.profile'),
+      inside: [
+        t('console.profile.name'),
+        t('console.profile.address'),
+        t('settings.logo'),
+        t('console.profile.email'),
+        t('console.settings.phone'),
+        t('console.profile.website'),
+        t('settings.timezone'),
+        t('console.profile.currency'),
+        t('console.profile.latitude'),
+        t('console.profile.longitude'),
+      ],
+    },
     appearance: {
       label: t('settings.nav.appearance'),
       inside: [

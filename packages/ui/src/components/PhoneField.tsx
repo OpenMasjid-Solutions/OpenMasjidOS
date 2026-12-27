@@ -29,12 +29,13 @@ interface PhoneFieldProps {
   onChange: (e164: string) => void;
   label: string;
   hint?: string;
+  error?: string;
   disabled?: boolean;
   /** On the same line as the number, for an action that belongs to it, like "Get a code". */
   trailing?: ReactNode;
 }
 
-export function PhoneField({ value, onChange, label, hint, disabled, trailing }: PhoneFieldProps) {
+export function PhoneField({ value, onChange, label, hint, error, disabled, trailing }: PhoneFieldProps) {
   const { t } = useTranslation();
   const split = useMemo(() => splitPhone(value), [value]);
   // "Other" chosen on purpose. It has to be remembered: on an empty field the choice
@@ -63,12 +64,13 @@ export function PhoneField({ value, onChange, label, hint, disabled, trailing }:
   }
 
   return (
-    <FormRow label={label} hint={dial ? (hint ?? t('settings.phoneHint')) : t('settings.phoneHintOther')}>
+    <FormRow label={label} hint={dial ? (hint ?? t('settings.phoneHint')) : t('settings.phoneHintOther')} error={error}>
       <span className="st-phone">
         {/* The row's label, id and hint belong to the number, not to this. */}
         <Select
           id={undefined}
           aria-describedby={undefined}
+          aria-invalid={undefined}
           value={dial}
           disabled={disabled}
           onChange={(e) => setDial(e.target.value)}
