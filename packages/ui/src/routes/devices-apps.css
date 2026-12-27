@@ -10,6 +10,8 @@
 .apps-actions > :last-child { grid-column: 2; }
 /* Half a version number says nothing, and cutting one would take its Update link with it. */
 .c-table__fit:has(.apps-whole, .apps-version) { inline-size: max-content; }
+/* What an app is using is short, so its name keeps the width a cell has where nothing is spare. */
+.c-table td.c-table__name:has(.apps-name) { max-inline-size: 340px; }
 
 /* An app's own picture, in the tile the other pages keep for icons. */
 :is(.apps-name, .apps-who) .app-icon { border-radius: var(--r-md); font-size: var(--fs-app); }
@@ -21,7 +23,7 @@
    be about every panel. */
 .apps-panel { display: contents; }
 /* Each line reads in its own direction, on the page's side. */
-.apps-panel .c-card--panel > p { margin-block: var(--gap); color: var(--text-3); text-align: match-parent; unicode-bidi: plaintext; }
+.apps-panel .c-card--panel > p { margin-block: var(--gap); color: var(--text-3); text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }
 .apps-panel .c-card__head + p { margin-block-start: 0; }
 .apps-panel .c-card--panel > .c-btn { inline-size: 100%; margin-block-start: calc(var(--gap) * 1.25); }
 .apps-panel .apps-who + .c-btn { margin-block-start: calc(var(--gap) * 1.75); }
