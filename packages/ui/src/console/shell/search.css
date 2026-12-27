@@ -16,8 +16,9 @@
     background: var(--bg);
     color: var(--text-3);
   }
-  .c-tray .c-find__open:hover:not(:disabled) { background: var(--bg); color: var(--text-1); }
-  .c-find__open::before { content: none; }
+  /* Named with .c-roundbtn to outweigh its circle and its hover (shell.css), whichever file loads last. */
+  .c-tray .c-roundbtn.c-find__open:hover:not(:disabled) { background: var(--surface-1); color: var(--text-1); }
+  .c-roundbtn.c-find__open::before { content: none; }
   .c-find__open > :not(.c-icon) { display: block; }
 }
 .c-find__open kbd { margin-inline-start: auto; padding-inline: calc(var(--gap) * .75); border: 1px solid var(--line-strong); border-radius: var(--r-xs); font: var(--fs-mini)/1.5 var(--font); }
