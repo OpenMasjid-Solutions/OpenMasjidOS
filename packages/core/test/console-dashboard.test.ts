@@ -31,6 +31,8 @@ const {
   uptime,
 } = createRequire(__filename)(path.join(__dirname, '..', '..', 'ui', 'src', 'console', 'charts', 'math.ts')) as typeof import('../../ui/src/console/charts/math');
 
+const { money } = createRequire(__filename)(path.join(__dirname, '..', '..', 'ui', 'src', 'routes', 'dashboard', 'money.ts')) as typeof import('../../ui/src/routes/dashboard/money');
+
 const MIN = 60_000;
 const T0 = Date.UTC(2026, 0, 5, 12);
 /** Steps a minute apart, all measured, with the given `up` each. */
@@ -117,6 +119,16 @@ test('a bar starts at zero and is rounded at its end only, up or down', () => {
 test('an average is of what was measured, and of nothing it is nothing', () => {
   assert.equal(mean([10, null, 20]), 15);
   assert.equal(mean([null, null]), null);
+});
+
+test('MONEY IS WHOLE MINOR UNITS, and how many of those make one is the currency’s own', () => {
+  assert.match(money('usd', 2).say(125000), /^\$1,250\.00$/);
+  assert.match(money('jpy', 0).say(1250), /1,250$/);
+  assert.match(money('kwd', 3).say(12500), /12\.500$/);
+  assert.match(money('usd', 2).say(-2000), /^-\$20\.00$/, 'after refunds');
+  assert.equal(money('usd', 2).sign, '$');
+  assert.equal(money('kwd', 3).sign, 'KWD');
+  assert.equal(money('usd', 2).short(1500), '1.5K');
 });
 
 test('AN APP’S COLOUR GOES WITH THE APP: not with its size, its place in the list, or who else is measured', () => {

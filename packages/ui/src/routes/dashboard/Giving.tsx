@@ -43,8 +43,10 @@ export const Giving = memo(function Giving({ ready }: { ready: boolean }) {
   return (
     <Card>
       <div className="dash__bar">
-        <h2>{t('console.giving.title')}</h2>
-        {testing.length > 0 && <Tag>{t('console.giving.testMode')}</Tag>}
+        <h2 className="dash__with">
+          {t('console.giving.title')}
+          {testing.length > 0 && <Tag>{t('console.giving.testMode')}</Tag>}
+        </h2>
         <Segmented
           line
           label={t('console.dashboard.range')}

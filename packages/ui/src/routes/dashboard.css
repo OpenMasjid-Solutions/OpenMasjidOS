@@ -44,6 +44,14 @@
 .dash__strip > bdi { color: var(--text-1); }
 .dash__failed { display: grid; place-content: center; justify-items: center; gap: var(--pad); text-align: center; }
 
+/* ── Money coming in ───────────────────────────────────── */
+.dash__figures { display: flex; flex-wrap: wrap; gap: var(--gap) calc(var(--gap) * 5); margin-block: 0 var(--pad); }
+.dash__figures dt { color: var(--text-3); font-size: var(--fs-small); }
+.dash__figures dd { margin: 0; color: var(--text-1); font-size: var(--fs-page); font-weight: 600; }
+/* Not real money: said in the colour of a warning. */
+.dash__bar .c-tag { color: var(--warn); }
+.dash__currency { margin-block-end: calc(var(--gap) / 2); color: var(--text-1); font-weight: 600; }
+
 /* ── Tiles and health ──────────────────────────────────── */
 .dash__fleet { display: flex; flex-wrap: wrap; align-items: start; gap: calc(var(--gap) * 2.5) calc(var(--gap) * 5); }
 .dash__fleet h2 { margin-block-end: var(--gap); color: var(--text-3); }

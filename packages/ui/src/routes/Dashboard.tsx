@@ -25,6 +25,7 @@ import type { StatsSnapshot } from '../lib/types';
 import { useTopology } from '../topology/useTopology';
 import { useDeviceWords } from '../topology/words';
 import { Health, Tiles } from './dashboard/Fleet';
+import { Giving } from './dashboard/Giving';
 import { History } from './dashboard/History';
 import { Internet } from './dashboard/Internet';
 import { Failed, LinkButton, Name, usePlace } from './dashboard/parts';
@@ -105,6 +106,7 @@ export function Dashboard() {
         <div className="dash__main">
           <Internet range={range} onRange={setRange} />
           <History live={recorded || hour.isPending ? null : { samples, asked: first }} range={range} onRange={setRange} />
+          <Giving ready={installed.isFetched} />
           {apps ? (
             apps.length > 0 ? (
               <Tiles apps={apps} usage={usage.data} devices={topology.data?.devices} />
