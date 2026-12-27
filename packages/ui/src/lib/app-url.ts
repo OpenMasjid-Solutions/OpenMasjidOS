@@ -35,6 +35,10 @@ export interface OpenableApp {
   exposed?: boolean;
 }
 
+/** Whether a shared app has an internet address. Until Remote access is set up, being shared
+ *  is only a choice. `cf` is `cloudflare.status`; not known yet is not "no". */
+export const sharesOnline = (cf?: { enabled: boolean; domain: string }) => !cf || (cf.enabled && !!cf.domain);
+
 export interface Viewpoint {
   /** This dashboard is the remote one (auth.me → remote, which follows the front
    *  door's hand-over, not a header). */

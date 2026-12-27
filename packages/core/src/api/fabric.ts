@@ -22,7 +22,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { COOKIE_NAME, getSessionUser } from '../auth/sessions';
 import { appAccessSsoUser } from '../system/app-access';
-import { findFabricApp, appDeclaresAlert, type FabricApp } from '../apps/manager';
+import { findFabricApp, appDeclaresAlert, listAppAlerts, type FabricApp } from '../apps/manager';
+import { recordActivity } from '../activity/store';
 import { registerAppLink } from '../fabric/appLink';
 import { sendNotification } from '../notify/notify';
 import { sendEmail } from '../notify/email';
@@ -795,6 +796,13 @@ export function registerFabric(server: FastifyInstance): void {
     const level = (levels as readonly string[]).includes(String(body.level))
       ? (body.level as (typeof levels)[number])
       : 'warning';
+    // The label from its manifest, never the title or text: those name donors and families.
+    const label = listAppAlerts().find((a) => a.appId === app.id)?.alerts.find((a) => a.id === alertId)?.label;
+    recordActivity(
+      'app.alert',
+      { app: app.name, alert: label ?? alertId },
+      { app: app.id, importance: ({ info: 1, success: 1, warning: 2, error: 3 } as const)[level] },
+    );
     const result = await deliverAlert({
       source: app.id,
       sourceName: app.name,

@@ -28,6 +28,9 @@ process.env.OPENMASJID_DATA_DIR = DATA;
 const req = createRequire(__filename);
 const { sendBackupEarly, sendBackup } = req('../src/api/backup-download') as typeof import('../src/api/backup-download');
 const backup = req('../src/system/backup') as typeof import('../src/system/backup');
+const { listActivity } = req('../src/activity/store') as typeof import('../src/activity/store');
+/** What the activity log says about backups, newest first. */
+const logged = () => listActivity({ range: '1D' }).items.map((e) => e.event);
 type StartBackup = import('../src/api/backup-download').StartBackup;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -163,6 +166,7 @@ test('a backup that cannot start breaks the download off — never a short file 
     res.resume();
     await new Promise((r) => res.once('close', r));
     assert.equal(res.complete, false, 'the browser must see a failed download');
+    assert.equal(logged()[0], 'backup.failed');
   } finally {
     await srv.close();
   }
@@ -196,8 +200,11 @@ test(
       request.destroy();
       assert.ok(await until(srv.sawClose));
       release();
+      const before = logged();
       assert.ok(await until(() => made.handle !== null), 'the real backup started');
       const outcome = await Promise.race([made.handle!.done, sleep(10_000).then(() => null)]);
+      await sleep(50);
+      assert.deepEqual(logged(), before, 'cancelling a download is not a backup that failed');
       assert.ok(
         outcome,
         'tar must be ended — otherwise every later backup is refused as "already running" until a restart',
@@ -258,6 +265,7 @@ test('A BACKUP TAR FAILED IS NEVER DELIVERED AS A WHOLE FILE — the download is
     [true, 'tar succeeded'],
   ] as const) {
     const srv = await serve(async () => made(Buffer.from('PART-OF-AN-ARCHIVE'), ok));
+    const before = logged().length;
     try {
       const { res } = await getHeaders(srv.url);
       let body = '';
@@ -265,6 +273,8 @@ test('A BACKUP TAR FAILED IS NEVER DELIVERED AS A WHOLE FILE — the download is
       await new Promise((r) => res.once('close', r));
       assert.equal(res.complete, ok, `${what}: the browser must see ${ok ? 'a whole file' : 'a failed download'}`);
       if (ok) assert.equal(body, 'PART-OF-AN-ARCHIVE');
+      await until(() => logged().length > before);
+      assert.deepEqual(logged().slice(0, -before || undefined), [ok ? 'backup.done' : 'backup.failed'], what);
     } finally {
       await srv.close();
     }

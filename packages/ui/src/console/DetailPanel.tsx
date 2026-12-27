@@ -7,6 +7,7 @@ import { X, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IconButton } from './Button';
 import { pageDir } from './dir';
+import { focusIsLost, giveFocus, openerOf, trailOf } from './focus';
 import { Tip } from './Tip';
 import { useEscape } from './useEscape';
 
@@ -43,24 +44,21 @@ export function DetailPanel({ id, title, tabs, onClose }: DetailPanelProps) {
     if (open) {
       // Nobody opens it from a box. A row that comes back after a missed refresh brings its
       // panel with it, and must not take the keys from someone typing or ticking.
-      if (focused?.closest('.c-filters, input, textarea, select')) return;
+      if (focused !== openerOf(root.current, id) && focused?.closest('.c-filters, input, textarea, select')) return;
       // It is still outside the page, which must not scroll sideways to meet it.
       heading.current?.focus({ preventScroll: true });
       return;
     }
     // Only if the focus was in here. Someone typing in the search keeps their place.
-    if (focused !== document.body && !root.current?.contains(focused)) return;
-    const page = root.current?.closest('.c-page');
-    const opener =
-      page?.querySelector<HTMLElement>(`[data-opens="${CSS.escape(id)}"]`) ??
-      page?.querySelector<HTMLElement>('.c-page__content');
-    opener?.focus();
+    if (!focusIsLost() && !root.current?.contains(focused)) return;
+    giveFocus(trailOf(root.current).slice(1));
   }, [open, id]);
 
   return (
     <motion.aside
       ref={root}
       className="c-panel"
+      data-panel={id}
       aria-labelledby={titleId}
       initial={{ x: outside }}
       animate={{ x: 0 }}

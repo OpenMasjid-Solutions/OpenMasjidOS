@@ -292,6 +292,16 @@ test('a backup waiting to be restored, and its unpacked copy, are private', asyn
   assert.doesNotThrow(() => m.resolveFile('/notes.txt'), 'a neighbour is still the masjid’s');
 });
 
+test('what the machine recorded about itself is private', async () => {
+  // <data>/.records holds the activity log: who signed in, and when.
+  const { m, dir } = freshManager();
+  fs.mkdirSync(path.join(dir, '.records'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.records', 'activity.json'), '{}');
+  await assert.rejects(m.listDir('/.records'), protectedRefusal);
+  assert.ok(isProtectedError(() => m.resolveFile('/.records/activity.json')));
+  assert.ok(isProtectedError(() => m.removeEntry('/.records')));
+});
+
 test('the apps folder itself cannot be renamed or deleted', async () => {
   const { m } = freshManager();
   assert.ok(isProtectedError(() => m.removeEntry('/apps')));

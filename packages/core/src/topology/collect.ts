@@ -20,6 +20,7 @@ import { CodedError, PLATFORM_CALLER_ID, proxyToTarget } from '../fabric/proxy';
 import { log } from '../logger';
 import { fetchCatalog } from '../store/catalog';
 import { appHost } from '../system/app-host';
+import { within } from '../util/within';
 import { readSnapshot, TOPOLOGY_CAPABILITY, type AppTopologyV1 } from './snapshot';
 
 export interface TopologyResult {
@@ -118,15 +119,6 @@ function refreshOffered(): Promise<void> | null {
       offered = new Set(apps.filter(provides).map((a) => a.id));
     })
     .catch(() => undefined); // fetchCatalog says so itself
-}
-
-/** What `work` gives, or null when it has not in `ms`. */
-function within<T>(work: Promise<T>, ms: number): Promise<T | null> {
-  let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<null>((resolve) => {
-    timer = setTimeout(resolve, ms, null);
-  });
-  return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
 let listing: ReturnType<typeof listInstalledWithHealth> | null = null;

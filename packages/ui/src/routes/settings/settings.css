@@ -39,7 +39,6 @@
   .st-nav { flex-direction: row; inline-size: auto; overflow: auto hidden; padding: var(--gap); border: 0; border-block-end: 1px solid var(--line); }
   .st-nav a { white-space: nowrap; }
   .st-nav :is(hr, h2, .c-search, .st-nav__foot) { display: none; }
-  .c-row__control > .st-acts:not(:first-child) { margin-block: calc(var(--gap) / 2); }
 }
 @media (pointer: coarse) {
   .st-nav a { min-block-size: 44px; }
@@ -75,7 +74,7 @@
 }
 /* A line of its own in a row whose other parts sit side by side. */
 .st-line { flex-basis: 100%; min-inline-size: 0; }
-.st-gap { margin-block-start: var(--gap); }
+.st-gap:not(.c-row__control > *) { margin-block-start: var(--gap); }
 .st-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap) var(--pad); }
 .st-steps { display: grid; gap: calc(var(--gap) / 2); padding-inline-start: calc(var(--gap) * 2.5); list-style: decimal; }
 .st-bullets { display: grid; gap: calc(var(--gap) / 2); padding-inline-start: calc(var(--gap) * 2.5); list-style: disc; }
@@ -131,8 +130,8 @@
 .st-logo { max-inline-size: 160px; max-block-size: 56px; padding: calc(var(--gap) / 2); border-radius: var(--r-sm); background: var(--on-solid); object-fit: contain; } /* most logos are drawn for white paper */
 @media (pointer: coarse) {
   .st-swatch::after { content: ''; position: absolute; inset: -8px; }
-  :is(.settings-pane, .al-notice) .c-link, .st-more > summary { position: relative; }
-  :is(.settings-pane, .al-notice) .c-link::after, .st-more > summary::after { content: ''; position: absolute; inset: -13px 0; }
+  .st-more > summary { position: relative; }
+  .st-more > summary::after { content: ''; position: absolute; inset: -13px 0; }
   .st-path .c-input { block-size: var(--control-h); }
 }
 

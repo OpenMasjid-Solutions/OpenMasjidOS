@@ -38,7 +38,10 @@ import { Toggle } from '../console/Toggle';
 import type { Status } from '../console/types';
 import { useListUrl } from '../console/useListUrl';
 import { AppMenu, tagOf, useAppActions, useAppUpdates, type AppActions, type UpdateCheck } from '../lib/appActions';
+import { sharesOnline } from '../lib/app-url';
+import { useAppUsage } from '../lib/app-usage';
 import { isRemoteSession } from '../lib/apps';
+import { formatBytes, formatUptime } from '../lib/format';
 import { trpc } from '../lib/trpc';
 import type { InstalledApp } from '../lib/types';
 import './devices-apps.css';
@@ -52,11 +55,33 @@ const facts = (app: InstalledApp, onlineAt: string | null, check?: UpdateCheck) 
   shared: onlineAt ? 'yes' : 'no',
 });
 
-/** Whether a shared app has an internet address. Until Remote access is set up, being shared is only a choice. */
-function useSharesOnline() {
-  const cf = trpc.cloudflare.status.useQuery().data;
-  return !cf || (cf.enabled && !!cf.domain);
+/** What each app is using. Not known is not nothing: a dash, and never 0. */
+function useUsage(ready: boolean) {
+  const { t, i18n } = useTranslation();
+  const { data, isPending } = useAppUsage(ready);
+  const of = (app: InstalledApp) => (app.running ? data?.find((u) => u.id === app.id) : undefined);
+  const percent = new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 1 });
+  function say<T>(value: T | null | undefined, words: (value: T) => string) {
+    if (isPending) return '';
+    if (value != null) return <bdi>{words(value)}</bdi>;
+    return (
+      <>
+        <span aria-hidden>–</span>
+        <span className="visually-hidden">{t('console.apps.notReported')}</span>
+      </>
+    );
+  }
+  return {
+    of,
+    processor: (app: InstalledApp) => say(of(app)?.cpuPercent, (n) => percent.format(n / 100)),
+    memory: (app: InstalledApp) => say(of(app)?.memBytes, formatBytes),
+    // At least a minute: one that has only just started is not one we know nothing about.
+    uptime: (app: InstalledApp) =>
+      say(of(app)?.startedAt, (at) => formatUptime(Math.max(60, (Date.now() - Date.parse(at)) / 1000))),
+  };
 }
+
+const useSharesOnline = () => sharesOnline(trpc.cloudflare.status.useQuery().data);
 
 /** `/apps/<id>`, from a bookmark or an alert's email, is that app's panel now. */
 export function ToAppPanel() {
@@ -78,10 +103,13 @@ export function Apps() {
   // Read them from there once the server adds them.
   const checks = trpc.useQueries((q) => apps.map((a) => q.apps.checkUpdate({ id: a.id })));
   const checkOf = (app: InstalledApp) => checks[apps.indexOf(app)]?.data;
-  const sharesOnline = useSharesOnline();
-  const onlineAt = (app: InstalledApp) => (app.exposed && sharesOnline ? `/${app.path}` : null);
+  const online = useSharesOnline();
+  const onlineAt = (app: InstalledApp) => (app.exposed && online ? `/${app.path}` : null);
 
-  const list = useListUrl(FILTERS);
+  const usage = useUsage(installed.isFetched);
+
+  // `tab=logs` in a link to an app's panel opens it on its logs.
+  const list = useListUrl({ ...FILTERS, tab: ['logs'] });
   const [search, setSearch] = useState('');
   const clear = () => {
     list.clear();
@@ -93,7 +121,12 @@ export function Apps() {
     updates.start(app);
     list.openPanel(app.id);
   };
-  const [logsOf, setLogsOf] = useState<string>();
+  const [logsOf, setLogsOf] = useState(list.ticked.tab?.length ? list.panel : undefined);
+  // Used once and taken out, or the next app opened here would have it in its address too.
+  useEffect(() => {
+    if (list.ticked.tab?.length) list.tick('tab', 'logs', false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const actions = useAppActions({
     webTerminal: trpc.settings.get.useQuery().data?.webTerminal,
     onUpdate: update,
@@ -103,13 +136,15 @@ export function Apps() {
     },
     onUninstalled: (app) => app.id === list.panel && list.closePanel(),
   });
+  // From the platform's own list as it says on `apps`, so not from `rows` or `apps`.
+  const open = installed.data?.find((a) => a.id === list.panel);
   // shortcut: DetailPanel can't be told which tab to open on, so its second one is pressed.
-  // Give it a `tab` when another page wants this.
+  // Give it a `tab` when a page has more than one to open on.
   useEffect(() => {
-    if (!logsOf || logsOf !== list.panel) return;
+    if (!logsOf || logsOf !== open?.id) return;
     document.querySelectorAll('.c-panel [role=tab]')[1]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     setLogsOf(undefined);
-  }, [logsOf, list.panel]);
+  }, [logsOf, open?.id]);
 
   /** What it is doing now, in a word or two. */
   function says(app: InstalledApp): { status: Status; words: string } {
@@ -125,8 +160,6 @@ export function Apps() {
       matchesTicked(list.ticked, facts(app, onlineAt(app), checkOf(app))) &&
       [app.name, t(tagOf(app).key), says(app).words, checkOf(app)?.current, onlineAt(app)].join(' ').toLowerCase().includes(wanted),
   );
-  // From the platform's own list as it says on `apps`, so not from `rows` or `apps`.
-  const open = installed.data?.find((a) => a.id === list.panel);
 
   // Moving an app to the other channel is Settings' job, which brings the platform across too.
   const newer = apps.filter((a) => checkOf(a)?.reason === 'version');
@@ -170,7 +203,7 @@ export function Apps() {
       sort: (app) => says(app).words,
       cell: (app) =>
         says(app).status === 'attention' ? (
-          <span className="c-cell apps-attention">
+          <span className="apps-attention">
             <bdi>{says(app).words}</bdi>
           </span>
         ) : (
@@ -199,6 +232,30 @@ export function Apps() {
           </span>
         );
       },
+    },
+    {
+      id: 'processor',
+      header: t('console.apps.processor'),
+      align: 'end',
+      spare: true,
+      sort: (app) => usage.of(app)?.cpuPercent,
+      cell: usage.processor,
+    },
+    {
+      id: 'memory',
+      header: t('console.apps.memory'),
+      align: 'end',
+      spare: true,
+      sort: (app) => usage.of(app)?.memBytes,
+      cell: usage.memory,
+    },
+    {
+      id: 'uptime',
+      header: t('console.apps.uptime'),
+      spare: true,
+      // The later it started, the shorter it has been up.
+      sort: (app) => -Date.parse(usage.of(app)?.startedAt ?? ''),
+      cell: usage.uptime,
     },
     {
       id: 'shared',
@@ -285,7 +342,17 @@ export function Apps() {
                 id: 'overview',
                 label: t('console.apps.overview'),
                 icon: Binoculars,
-                content: <Overview app={open} says={says(open)} check={checkOf(open)} actions={actions} updates={updates} onUpdate={update} />,
+                content: (
+                  <Overview
+                    app={open}
+                    says={says(open)}
+                    check={checkOf(open)}
+                    usage={usage}
+                    actions={actions}
+                    updates={updates}
+                    onUpdate={update}
+                  />
+                ),
               },
               { id: 'logs', label: t('appDetail.logs'), icon: ScrollText, content: <AppLogs id={open.id} /> },
               { id: 'settings', label: t('console.apps.settings'), icon: Settings, content: <AppSettings app={open} actions={actions} /> },
@@ -343,6 +410,7 @@ function Overview({
   app,
   says,
   check,
+  usage,
   actions,
   updates,
   onUpdate,
@@ -350,6 +418,7 @@ function Overview({
   app: InstalledApp;
   says: { status: Status; words: string };
   check?: UpdateCheck;
+  usage: ReturnType<typeof useUsage>;
   actions: AppActions;
   updates: ReturnType<typeof useAppUpdates>;
   onUpdate: (app: InstalledApp) => void;
@@ -422,6 +491,9 @@ function Overview({
       )}
       <Card panel>
         <KeyValue label={t('console.apps.status')} value={says.words} tone={says.status} />
+        <KeyValue label={t('console.apps.uptime')} value={usage.uptime(app)} />
+        <KeyValue label={t('console.apps.processor')} value={usage.processor(app)} />
+        <KeyValue label={t('console.apps.memory')} value={usage.memory(app)} />
         <KeyValue label={t('console.apps.version')} value={check?.current || '-'} />
         <KeyValue label={t('console.apps.from')} value={t(tagOf(app).key)} />
         <KeyValue label={t('console.apps.address')} value={address || '-'} />
@@ -452,12 +524,12 @@ function AppSettings({ app, actions }: { app: InstalledApp; actions: AppActions 
   const routes = trpc.cloudflare.routes.useQuery(undefined, { refetchInterval: (q) => !q.state.data && 8_000 }).data;
   const route = routes?.apps.find((r) => r.id === app.id);
   const setExposed = trpc.cloudflare.setExposed.useMutation();
-  const sharesOnline = useSharesOnline();
+  const online = useSharesOnline();
   const doing = actions.workingOn(app.id);
 
   async function share(exposed: boolean) {
     await setExposed.mutateAsync({ id: app.id, exposed });
-    showToast(t(!exposed ? 'settings.cfExposedOff' : sharesOnline ? 'settings.cfExposedOn' : 'appDetail.internetPending'));
+    showToast(t(!exposed ? 'settings.cfExposedOff' : online ? 'settings.cfExposedOn' : 'appDetail.internetPending'));
     await Promise.all([utils.cloudflare.routes.invalidate(), utils.apps.list.invalidate()]);
   }
 

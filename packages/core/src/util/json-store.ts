@@ -6,6 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { log } from '../logger';
 
 export function readJson<T>(file: string, fallback: T): T {
   try {
@@ -51,6 +52,32 @@ export function writeFileAtomic(file: string, data: string, mode = 0o600): void 
     }
     throw err;
   }
+}
+
+/**
+ * `save`, but at most once every `everyMs`, for a file that changes all day on an SD card:
+ * at once when the last save is older than that, otherwise when it falls due. A save the
+ * disk refuses is logged, and tried again at the next change.
+ */
+export function throttledSave(save: () => void, everyMs = 5 * 60_000): () => void {
+  let due = -Infinity;
+  let timer: NodeJS.Timeout | null = null;
+  const run = () => {
+    timer = null;
+    due = performance.now() + everyMs;
+    try {
+      save();
+    } catch (err) {
+      log.warn(`Could not save a record: ${(err as Error).message}`);
+    }
+  };
+  return () => {
+    if (timer) return;
+    const wait = due - performance.now();
+    if (wait <= 0) return run();
+    timer = setTimeout(run, wait);
+    timer.unref?.();
+  };
 }
 
 export function ensureDir(dir: string): void {

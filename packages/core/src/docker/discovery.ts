@@ -24,6 +24,8 @@ export interface DiscoveredApp {
   id: string;
   /** True if any container in the project is running. */
   running: boolean;
+  /** Ids of its running containers. */
+  runningIds: string[];
   /** Published host ports across the project's containers. */
   ports: number[];
   /** com.openmasjid.kind label if present ("catalog" | "custom"). */
@@ -56,6 +58,12 @@ export interface DiscoveryResult {
   ok: boolean;
 }
 
+/** The app project these container labels name, or null: not an app's (ours included). */
+export function appProject(labels: Record<string, string> | null | undefined): string | null {
+  const project = labels?.[PROJECT_LABEL];
+  return project?.startsWith(PROJECT_PREFIX) && !RESERVED_PROJECTS.has(project) ? project : null;
+}
+
 /**
  * Live Docker state, WITH whether we actually managed to read it.
  *
@@ -73,20 +81,24 @@ export async function discoverAppsResult(): Promise<DiscoveryResult> {
 
   for (const c of containers) {
     const labels = c.Labels ?? {};
-    const project = labels[PROJECT_LABEL];
-    if (!project || !project.startsWith(PROJECT_PREFIX) || RESERVED_PROJECTS.has(project)) continue;
+    const project = appProject(labels);
+    if (!project) continue;
 
     const id = project.slice(PROJECT_PREFIX.length);
     const existing = result.get(project) ?? {
       project,
       id,
       running: false,
+      runningIds: [] as string[],
       ports: [] as number[],
       kind: labels['com.openmasjid.kind'],
       name: labels['com.openmasjid.name'],
     };
 
-    if (c.State === 'running') existing.running = true;
+    if (c.State === 'running') {
+      existing.running = true;
+      existing.runningIds.push(c.Id);
+    }
     for (const p of c.Ports ?? []) {
       if (p.PublicPort && !existing.ports.includes(p.PublicPort)) {
         existing.ports.push(p.PublicPort);

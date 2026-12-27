@@ -43,6 +43,8 @@ export function FilterPanel({ id, lead, search, children, links }: FilterPanelPr
   const phone = useSyncExternalStore(onPhoneChange, () => phoneQuery.matches);
   const [column, setColumn] = useState(() => !wasClosed(id));
   const [sheet, setSheet] = useState(false);
+  // Turned sideways into a wide window and back, it starts closed again.
+  if (!phone && sheet) setSheet(false);
   const open = phone ? sheet : column;
   const handle = useRef<HTMLButtonElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);

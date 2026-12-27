@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { APPS_DIR, PORT } from '../config';
+import { recordActivity } from '../activity/store';
 import { log } from '../logger';
 import { writeJson, ensureDir } from '../util/json-store';
 import {
@@ -135,6 +136,8 @@ function prettify(id: string): string {
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
 }
+
+const nameOf = (id: string): string => loadMeta(id)?.name ?? prettify(id);
 
 /**
  * An app's record — null when there is none, or when the file there is not this app's
@@ -1072,6 +1075,7 @@ export async function installCatalogApp(
   if (res.code !== 0) {
     throw new Error(res.stderr.trim() || 'The app failed to start.');
   }
+  recordActivity('app.installed', { app: app.name, version: app.version }, { app: app.id });
   const installed = (await getInstalled(app.id))!;
   if (httpsPort != null && installed.ports[0] != null) {
     ensureProxy(app.id, httpsPort, installed.ports[0]);
@@ -1119,6 +1123,7 @@ async function installStack(opts: {
   if (res.code !== 0) {
     throw new Error(res.stderr.trim() || 'The app failed to start.');
   }
+  recordActivity('app.installed', { app: name }, { app: id });
   return (await getInstalled(id))!;
 }
 
@@ -1645,17 +1650,21 @@ export async function startApp(id: string, acknowledgeRisk = false): Promise<voi
     if (!acknowledgeRisk || held.kind === 'refusal') throw new AppNeedsReviewError(held);
     acknowledgeReview(id);
   }
+  // The platform calls this on running apps too, to hand them a new address: not a start.
+  const before = await discoverAppsResult();
   // Prefer a fresh `up` when we have the compose file (recreates if needed),
   // otherwise fall back to `start` for orphaned projects.
   const res = fs.existsSync(composePath(id))
     ? await composeUp(projectOf(id), composePath(id), envPath(id))
     : await composeStart(projectOf(id));
   throwIfFailed(res, id, "This app couldn't be started. Its logs may say why.");
+  if (before.ok && !before.apps.get(projectOf(id))?.running) recordActivity('app.started', { app: nameOf(id) }, { app: id });
 }
 
 export async function stopApp(id: string): Promise<void> {
   suppressOfflineAlert(id); // admin-initiated stop — don't fire the offline alert
   throwIfFailed(await composeStop(projectOf(id)), id, "This app couldn't be stopped. Please try again.");
+  recordActivity('app.stopped', { app: nameOf(id) }, { app: id });
 }
 
 /** docker/compose.ts reports a failure only in the exit code, so say it here: in plain
@@ -1678,6 +1687,7 @@ export async function restartApp(id: string): Promise<void> {
   if (held) throw new AppNeedsReviewError(held);
   suppressOfflineAlert(id); // brief intended downtime
   throwIfFailed(await composeRestart(projectOf(id)), id, "This app couldn't be restarted. Its logs may say why.");
+  recordActivity('app.restarted', { app: nameOf(id) }, { app: id });
 }
 
 export async function appLogs(id: string, tail = 200): Promise<string> {
@@ -2041,6 +2051,7 @@ async function updateCatalogAppInner(id: string, onLine: (s: string) => void): P
     // would make "update the app" the one fix an admin cannot apply.
     review: undefined,
   });
+  recordActivity('app.updated', { app: app.name || meta.name, from: meta.version, to: app.version }, { app: id });
 
   // Start (or tear down) the per-app HTTPS proxy to match the new state.
   if (wantsHttps && httpsPort != null) {
@@ -2080,6 +2091,7 @@ async function updateCatalogAppInner(id: string, onLine: (s: string) => void): P
  */
 export async function removeApp(id: string, deleteData = false): Promise<void> {
   assertAppFree(id, 'remove');
+  const name = nameOf(id); // its record goes with it
   // `compose down` stops it for some seconds before its record goes: not an outage.
   suppressOfflineAlert(id);
   const file = fs.existsSync(composePath(id)) ? composePath(id) : undefined;
@@ -2103,4 +2115,5 @@ export async function removeApp(id: string, deleteData = false): Promise<void> {
     log.warn(`Cleanup after removing ${id} had a problem.`, err);
   }
   invalidateFabricIndex(); // the app's secret (if any) is gone
+  recordActivity('app.removed', { app: name }, { app: id });
 }

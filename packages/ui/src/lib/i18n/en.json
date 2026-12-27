@@ -125,84 +125,20 @@
     }
   },
   "dashboard": {
-    "greeting": {
-      "morning": "Good morning",
-      "afternoon": "Good afternoon",
-      "evening": "Good evening"
-    },
-    "yourMasjid": "your masjid",
-    "statsTitle": "System status",
-    "statusOk": "Everything is running smoothly",
-    "taglines": [
-      "Everything is running smoothly",
-      "All systems calm and steady",
-      "Your masjid's tech is in good hands",
-      "Quietly doing its job",
-      "Running peacefully",
-      "All good here",
-      "Smooth sailing",
-      "Everything's in order",
-      "Calm and collected",
-      "Humming along nicely",
-      "Steady as she goes",
-      "All clear",
-      "Running like clockwork",
-      "Peace and quiet on the server",
-      "Everything in its place",
-      "Ticking along nicely",
-      "All systems nominal",
-      "Rock solid",
-      "Nothing to worry about",
-      "Keeping things running",
-      "At your service",
-      "Ready when you are",
-      "All quiet on the server",
-      "Working away in the background",
-      "Everything looks great"
-    ],
-    "taglinesBusy": [
-      "Running hot — your server is under heavy load",
-      "Working hard — resources are running high",
-      "Things are busy — you may want to check your apps",
-      "Under heavy load right now",
-      "Resources are running high",
-      "Time to give the server some breathing room"
-    ],
-    "stats": {
-      "cpu": "Processor",
-      "memory": "Memory",
-      "disk": "Storage",
-      "temp": "Temperature",
-      "uptime": "Uptime",
-      "apps": "Apps running",
-      "cores_one": "{{count}} core",
-      "cores_other": "{{count}} cores",
-      "coresSpeed": "{{cores}} · {{speed}} GHz"
-    },
     "installedApps": "Your apps",
-    "noAppsTitle": "No apps installed yet",
-    "noAppsBody": "Browse the App Store to find apps for your masjid — prayer times, announcements, donation pages, and more.",
-    "browseStore": "Browse the App Store",
     "diskWarnTitle": "Storage is almost full ({{percent}}% used)",
     "diskWarnBody": "Free up space by removing apps or files you no longer need, so your apps keep running smoothly.",
     "channelFixTitle": "This machine isn't running {{channel}} yet",
     "channelFixBody": "You've chosen a different update channel, but the software running here is still from the old one. Install v{{version}} to finish the switch — your apps and their data are left untouched.",
     "updateTitle": "A new version is available — v{{version}}",
     "updateBody": "Update OpenMasjidOS to get the latest features and fixes. Your apps and their data are left untouched.",
-    "appUpdateTitle_one": "An app update is available",
-    "appUpdateTitle_other": "{{count}} app updates are available",
-    "appUpdateRow": "{{name}} — v{{current}} → v{{latest}}",
     "appRowChannelToDev": "{{name}} — switch to the Development version (v{{latest}})",
     "appRowChannelToStable": "{{name}} — return to the Stable version (v{{latest}})",
-    "appPendingTitle_one": "1 app is not on your selected channel yet",
-    "appPendingTitle_other": "{{count}} apps are not on your selected channel yet",
     "restoreReportTitle": "Your last restore needs a look",
     "restoreReportNoData": "These apps' data couldn't be put back, so they have whatever was already on this machine: {{apps}}.",
     "restoreReportNotStarted": "These apps didn't start after the restore: {{apps}}. Open each one to see why.",
     "restoreReportNotPaused": "These apps couldn't be paused for the restore, so their data may not have been put back cleanly: {{apps}}. Please check them.",
     "restoreReportDismiss": "I've checked them",
-    "devChannelTitle": "You're on Development builds.",
-    "devChannelBody": "This software is still being tested. You can switch back to Stable in Settings → Advanced.",
     "whatsappDownTitle": "WhatsApp needs linking again",
     "whatsappDownBody": "Your phone was signed out of WhatsApp, so messages are not going out. They are being held safely until you link it again.",
     "whatsappDownBodyHeld_one": "Your phone was signed out of WhatsApp, so messages are not going out. {{count}} is being held safely until you link it again.",
@@ -474,7 +410,7 @@
     "channelPendingTitle_other": "{{count}} apps are still on the other channel",
     "channelPendingBody": "Update them so everything runs the same channel. Their settings and data are kept.",
     "channelUpdateAll": "Update all to {{label}}",
-    "channelDevNote": "You'll be told when a new Development build is ready. Update it just like a Stable release.",
+    "channelDevNote": "This software is still being tested. You'll be told when a new Development build is ready. Update it just like a Stable release.",
     "sslSelfSignedNote": "Browsers show a one-time \"not secure\" warning on each device: click Advanced, then Proceed, once. Use your own certificate from a real domain to remove the warning.",
     "sslRecoveredCustom": "On {{date}} the certificate you uploaded could no longer be read, so OpenMasjidOS made a temporary one to keep this dashboard reachable. Please use yours again above. (What went wrong: {{reason}}.)",
     "sslRecoveredSelfSigned": "On {{date}} this server's certificate could no longer be read, so OpenMasjidOS made a new one. Your devices may ask you to accept it once more. (What went wrong: {{reason}}.)",
@@ -1102,6 +1038,9 @@
     },
     "shell": {
       "skip": "Skip to the page",
+      "goodMorning": "Good morning, {{name}}",
+      "goodAfternoon": "Good afternoon, {{name}}",
+      "goodEvening": "Good evening, {{name}}",
       "appOff": "{{name}} (turned off)",
       "moveHint": "To move this app, hold Shift and press the left or right arrow key.",
       "moreApps": "More apps",
@@ -1129,6 +1068,10 @@
       "findMore": "Find more apps",
       "name": "Name",
       "version": "Version",
+      "processor": "Processor",
+      "memory": "Memory",
+      "uptime": "Uptime",
+      "notReported": "not reported",
       "actions": "Actions",
       "actionNamed": "{{action}}: {{name}}",
       "moreNamed": "More for {{name}}",
@@ -1268,10 +1211,6 @@
         "from": "{{days}}, from {{start}}",
         "fromTo": "{{days}}, {{start}} to {{end}}"
       }
-    },
-    "soon": {
-      "title": "This page isn't ready yet",
-      "body": "It's coming in a later update. Everything you can do today is still where it was."
     },
     "store": {
       "show": "Which apps to show",
@@ -1428,6 +1367,194 @@
       "needsOpenwa": "Needs OpenWA",
       "needsLinking": "No phone linked",
       "noPhone": "No WhatsApp number on your account"
+    },
+    "dashboard": {
+      "notReported": "Not reported",
+      "percent": "{{n, number(style: percent; maximumFractionDigits: 1)}}",
+      "serverSettings": "Server settings",
+      "cores_one": "{{count}} core",
+      "cores_other": "{{count}} cores",
+      "coresSpeed": "{{cores}}, {{speed}} GHz",
+      "appsRunning_one": "{{count}} app running",
+      "appsRunning_other": "{{count}} apps running",
+      "sources_one": "{{count}} camera or encoder",
+      "sources_other": "{{count}} cameras and encoders",
+      "needsLook": "{{what}}. Something there needs a look.",
+      "updateReady": "Update ready",
+      "switchReady": "Switch ready",
+      "updates_one": "{{count}} update",
+      "updates_other": "{{count}} updates",
+      "temperature": "Temperature",
+      "degrees": "{{n, number(style: unit; unit: celsius)}}",
+      "shared_one": "{{shared}} of {{count}} app",
+      "shared_other": "{{shared}} of {{count}} apps",
+      "seeScreens": "See what is on each screen",
+      "onScreens": "On screens now",
+      "seeAll": "See all",
+      "backupsNone": "Keep a copy of your settings and app data somewhere safe.",
+      "backupsSetUp": "Set up backups",
+      "backupsOff": "Backups are set up, but turned off. No new copies are being made.",
+      "backupsFailed": "The backup on {{date}} at {{time}} didn't finish. Your newest copy is older than that.",
+      "backupsNever": "No backup yet",
+      "backupsFirst": "The first one will run by itself, or you can start it now.",
+      "backupsOpen": "Go to backups",
+      "chart": "What the chart shows",
+      "system": "System",
+      "range": "How far back",
+      "range1h": "1h",
+      "range1D": "1D",
+      "range1W": "1W",
+      "range1M": "1M",
+      "live": "Live",
+      "now": "Now",
+      "systemChart": "Processor and memory over time",
+      "storageChart": "Storage used over time",
+      "storageUsed": "Storage used",
+      "serverOff": "The server was off",
+      "serverPartly": "Off or restarting for part of this time",
+      "notRecordedYet": "Not recorded yet",
+      "notMeasured": "Not measured",
+      "upAll": "The server was on the whole time.",
+      "upOff_one": "The server was off or restarting once, on {{when}}.",
+      "upOff_other": "The server was off or restarting {{count}} times, most recently on {{when}}.",
+      "upSince": "Not recorded yet before {{when}}.",
+      "chartFailed": "Couldn't load this chart. Try again in a moment.",
+      "usesMemory": "Using {{memory}} of memory",
+      "giving": "Giving at the kiosk",
+      "appRunning": "{{app}} running",
+      "picturesReady": "Pictures ready",
+      "screensOn": "Screens on",
+      "kiosksOn": "Kiosks on",
+      "readersConnected": "Readers connected",
+      "seeDevice": "See {{name}}",
+      "deviceSays": "{{name}}: {{status}}.",
+      "partSays": "{{name}}, {{part}}: {{status}}.",
+      "app": "App",
+      "appMemory": "App memory",
+      "otherApps": "{{count}} other apps",
+      "size": "Size",
+      "savedData": "Saved data",
+      "free": "Free",
+      "ofUsed": "of {{total}} used",
+      "storageFree": "{{free}} free"
+    },
+    "activity": {
+      "search": "Search activity",
+      "range": "How far back",
+      "ranges": {
+        "day": "1D",
+        "days": "3D",
+        "week": "1W",
+        "month": "1M"
+      },
+      "category": "Category",
+      "event": "Event",
+      "description": "Description",
+      "importance": "Importance",
+      "when": "Date / Time",
+      "categories": {
+        "apps": "Apps",
+        "alerts": "Alerts",
+        "system": "System",
+        "remote": "Remote access",
+        "account": "Account",
+        "backups": "Backups"
+      },
+      "other": "Other",
+      "appLogs": "App logs",
+      "alertSettings": "Alert settings",
+      "download": "Download",
+      "seeIn": "See {{what}} in {{page}}",
+      "emptyTitle": "Nothing has happened yet",
+      "emptyBody": "When an app is turned on or off, someone signs in or a backup is made, you'll see it here.",
+      "quietTitle": "Nothing has happened in this time",
+      "showMonth": "Show the last month",
+      "failedTitle": "Couldn't load the activity",
+      "failedBody": "Try again in a moment.",
+      "notFound": "We couldn't find that entry. It may be older than what is shown.",
+      "appInstalled": {
+        "name": "App installed",
+        "says": "{{app}} was installed.",
+        "version": "{{app}} was installed, version {{version}}."
+      },
+      "appUpdated": {
+        "name": "App updated",
+        "says": "{{app}} was updated.",
+        "to": "{{app}} was updated to {{to}}.",
+        "fromTo": "{{app}} was updated to {{to}}, from {{from}}."
+      },
+      "appRemoved": {
+        "name": "App removed",
+        "says": "{{app}} was removed."
+      },
+      "appStarted": {
+        "name": "App turned on",
+        "says": "{{app}} was turned on."
+      },
+      "appStopped": {
+        "name": "App turned off",
+        "says": "{{app}} was turned off."
+      },
+      "appRestarted": {
+        "name": "App restarted",
+        "says": "{{app}} was restarted."
+      },
+      "appCrashed": {
+        "name": "App went offline",
+        "says": "{{app}} stopped unexpectedly.",
+        "says_other": "{{app}} stopped unexpectedly, {{count, number}} times."
+      },
+      "appAlert": {
+        "name": "Alert from an app",
+        "says": "{{app}}: {{alert}}",
+        "says_other": "{{app}}: {{alert}}, {{count, number}} times"
+      },
+      "systemStarted": {
+        "name": "System started",
+        "says": "OpenMasjidOS started.",
+        "says_other": "OpenMasjidOS started {{count, number}} times."
+      },
+      "systemUpdated": {
+        "name": "System updated",
+        "says": "OpenMasjidOS was updated to {{to}}, from {{from}}."
+      },
+      "remoteUp": {
+        "name": "Remote access on",
+        "says": "Remote access is running."
+      },
+      "remoteDown": {
+        "name": "Remote access off",
+        "off": "It was turned off in Settings.",
+        "lost": "It stopped running, although it is turned on."
+      },
+      "signedIn": {
+        "name": "Signed in",
+        "here": "Someone signed in at this server's own address.",
+        "outside": "Someone signed in through remote access."
+      },
+      "signInFailed": {
+        "name": "Sign-in refused",
+        "here": "Someone couldn't sign in at this server's own address.",
+        "here_other": "Someone couldn't sign in at this server's own address, {{count, number}} times.",
+        "outside": "Someone couldn't sign in through remote access.",
+        "outside_other": "Someone couldn't sign in through remote access, {{count, number}} times."
+      },
+      "password": {
+        "name": "Password changed",
+        "says": "The dashboard password was changed."
+      },
+      "backupDone": {
+        "name": "Backup finished",
+        "says": "A backup was made."
+      },
+      "backupFailed": {
+        "name": "Backup failed",
+        "says": "A backup couldn't be finished."
+      },
+      "newer": {
+        "name": "Something new",
+        "says": "Reload this page to see what this was."
+      }
     },
     "kit": {
       "title": "Component sheet",

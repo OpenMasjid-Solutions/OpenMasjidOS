@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (C) 2026 OpenMasjid-Solutions */
+/* The Activity page. Everything it shares with the other lists is in console.css. */
+.act-top { display: grid; gap: var(--gap); margin-block-start: var(--gap); }
+.act-top .c-seg { inline-size: auto; }
+.act-top__levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
+.act-top__levels .c-btn { padding-inline: 0; }
+.act-top__levels .c-btn[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
+.c-filters__scroll > .act-top + .c-fsec { margin-block-start: calc(var(--gap) * 1.25); }
+
+.c-filters__links .c-link:disabled { color: var(--text-disabled); text-decoration: none; cursor: default; }
+.act-app .app-icon { border-radius: var(--r-xs); font-size: var(--fs-mini); }
+
+/* A time without its end is no time: on a phone the event gives way. */
+.c-table__fit:has(> div > .act-when) { inline-size: max-content; }
+
+/* A long sentence is cut as one, not each name in it. */
+.c-cell bdi > bdi { display: inline; }
+
+/* It reads in its own direction, on the page's side. */
+.act-says { margin-block-end: calc(var(--gap) * 1.25); text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }
+.act-level { display: inline-flex; align-items: center; gap: var(--gap); }

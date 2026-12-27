@@ -17,7 +17,7 @@ import { Notice } from '../Notice';
 import { Rail } from './Rail';
 import { lostContact } from './tabs';
 import { TopBar } from './TopBar';
-import { UpdatesPanel, useUpdates } from './UpdatesPanel';
+import { OpenUpdates, UpdatesPanel, useUpdates } from './UpdatesPanel';
 import './shell.css';
 
 const SPLASH_FLAG = 'omos-splash-shown';
@@ -43,9 +43,16 @@ export function ConsoleShell({ children, onSignedOut }: { children: ReactNode; o
     } catch {
       /* private mode — just shows each load */
     }
-    const id = setTimeout(() => setShowSplash(false), 250);
+    const id = setTimeout(() => setShowSplash(false), 700); // long enough to read the greeting
     return () => clearTimeout(id);
   }, [showSplash]);
+
+  const user = trpc.auth.me.useQuery().data?.username;
+  const [hour] = useState(() => new Date().getHours());
+  const greeting = t(
+    hour < 12 ? 'console.shell.goodMorning' : hour < 18 ? 'console.shell.goodAfternoon' : 'console.shell.goodEvening',
+    { name: prefs.dashboardName.trim() || user || 'OpenMasjidOS' },
+  );
 
   // The app tabs' poll. It goes on trying, so this clears by itself.
   const poll = trpc.apps.list.useQuery(undefined, { refetchInterval: 8000 });
@@ -56,6 +63,12 @@ export function ConsoleShell({ children, onSignedOut }: { children: ReactNode; o
   const updates = useUpdates();
   const [updatesOpen, setUpdatesOpen] = useState(false);
   const closeUpdates = useCallback(() => setUpdatesOpen(false), []);
+  /** The button on the page that opened it, when it wasn't the one in the bar. */
+  const opener = useRef<HTMLElement | null>(null);
+  const openUpdates = useCallback((from: HTMLElement) => {
+    opener.current = from;
+    setUpdatesOpen(true);
+  }, []);
   // The last one is done, and its button has gone.
   useEffect(() => {
     if (updates.count === 0) closeUpdates();
@@ -81,7 +94,7 @@ export function ConsoleShell({ children, onSignedOut }: { children: ReactNode; o
       <AnimatePresence>
         {showSplash && (
           <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--scene-base)' }}>
-            <Splash onSkip={() => setShowSplash(false)} />
+            <Splash greeting={greeting} onSkip={() => setShowSplash(false)} />
           </div>
         )}
       </AnimatePresence>
@@ -93,7 +106,10 @@ export function ConsoleShell({ children, onSignedOut }: { children: ReactNode; o
           onSignedOut={onSignedOut}
           updateCount={updates.count}
           updatesOpen={updatesOpen}
-          onUpdates={() => setUpdatesOpen((open) => !open)}
+          onUpdates={() => {
+            opener.current = null;
+            setUpdatesOpen((open) => !open);
+          }}
           updatesButton={updatesButton}
         />
         <Rail />
@@ -107,9 +123,14 @@ export function ConsoleShell({ children, onSignedOut }: { children: ReactNode; o
           </div>
         )}
         <main ref={main} className="c-main" tabIndex={-1}>
-          {children}
+          <OpenUpdates.Provider value={openUpdates}>{children}</OpenUpdates.Provider>
         </main>
-        <UpdatesPanel updates={updates} open={updatesOpen} onClose={closeUpdates} back={() => updatesButton.current ?? main.current} />
+        <UpdatesPanel
+          updates={updates}
+          open={updatesOpen}
+          onClose={closeUpdates}
+          back={() => (opener.current?.isConnected ? opener.current : (updatesButton.current ?? main.current))}
+        />
       </div>
       {/* Outside the shell's grid: a window goes above all of it. */}
       <WindowManager />

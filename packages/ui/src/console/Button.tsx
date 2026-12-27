@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { forwardRef, type ButtonHTMLAttributes } from 'react';
+import { forwardRef, useImperativeHandle, useRef, type ButtonHTMLAttributes } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '../lib/cn';
+import { holdFocus, trailOf, useHeld } from './focus';
 import { Tip } from './Tip';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -10,21 +11,37 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   kind?: 'solid' | 'outline' | 'quiet' | 'danger';
   size?: 'md' | 'sm';
   icon?: LucideIcon;
-  /** Work in progress: disabled, same width, with a spinner. */
+  /** Work in progress: does nothing when pressed, but keeps the focus. Same width, with a spinner. */
   busy?: boolean;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { kind = 'outline', size = 'md', icon: Icon, busy, disabled, className, children, ...rest },
+  { kind = 'outline', size = 'md', icon: Icon, busy, disabled, onClick, className, children, ...rest },
   ref,
 ) {
+  const el = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(ref, () => el.current!);
+  const off = disabled || busy;
+  const held = useHeld(el, !!disabled);
+  const marked = busy || held;
   return (
     <button
-      ref={ref}
+      ref={el}
       type="button"
       {...rest}
-      disabled={disabled || busy}
+      disabled={disabled && !marked}
+      aria-disabled={marked || undefined}
       aria-busy={busy || undefined}
+      // The mouse, Enter, Space and submitting the form it belongs to all come through here.
+      onClick={(e) => {
+        if (!off) {
+          // It may be gone once it has done its work, such as "Clear filters" and "Try again".
+          if (el.current === document.activeElement) holdFocus(trailOf(el.current));
+          return onClick?.(e);
+        }
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       className={cn('c-btn', `c-btn--${kind}`, size === 'sm' && 'c-btn--sm', className)}
     >
       <span className="c-btn__body">

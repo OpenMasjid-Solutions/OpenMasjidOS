@@ -132,6 +132,9 @@ export function removeBackupLeftovers(): void {
   log.warn('Removed .backup-staging left behind by a backup that did not finish.');
 }
 
+/** Is this Docker volume an app's? Not the platform's own (the Cloudflare tunnel's). */
+export const isAppVolume = (name: string): boolean => name.startsWith('omos-') && !name.startsWith('omos-cloudflared');
+
 /** Named Docker volumes that belong to installed apps (compose project omos-*),
  *  excluding OpenMasjidOS's own infra (e.g. the Cloudflare tunnel). `ok: false`
  *  means we could not ASK Docker — very different from "there are none", since
@@ -146,7 +149,7 @@ async function appVolumeNames(): Promise<{ ok: boolean; names: string[] }> {
     names: res.stdout
       .split('\n')
       .map((s) => s.trim())
-      .filter((n) => n.startsWith('omos-') && !n.startsWith('omos-cloudflared')),
+      .filter(isAppVolume),
   };
 }
 

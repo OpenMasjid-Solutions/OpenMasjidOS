@@ -9,6 +9,7 @@
  */
 import { isUpdating } from './update-lock';
 import { listInstalledWithHealth } from '../apps/manager';
+import { recordActivity } from '../activity/store';
 import { deliverAlert } from '../notify/alerts';
 import { appOffline } from '../notify/alert-copy';
 import { isOfflineSuppressed } from './offline-suppress';
@@ -42,6 +43,7 @@ async function tick(): Promise<void> {
     seen.add(a.id);
     const prev = wasRunning.get(a.id);
     if (primed && prev === true && !a.running && !isOfflineSuppressed(a.id)) {
+      recordActivity('app.crashed', { app: a.name }, { app: a.id });
       // Wording lives in notify/alert-copy.ts; `text` is the webhook body.
       const copy = appOffline(a.name, a.id);
       deliverAlert({ source: 'os', text: copy.summary, ...copy }).catch((err) =>

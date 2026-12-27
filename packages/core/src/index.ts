@@ -20,6 +20,9 @@ import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from '@trpc/server/a
 
 import { HOST, PORT, TLS_PORT, UI_DIR, CONFIG_DIR, APPS_DIR } from './config';
 import { VERSION } from './version';
+import { recordActivity, recordStart } from './activity/store';
+import { startRemoteWatch } from './activity/remote-watch';
+import { noteAnswers, noteError } from './activity/sign-ins';
 import { ensureCert, loadCert, setLiveServer } from './system/tls';
 import { adoptStripeAccounts, restoreAppProxies } from './apps/manager';
 import { log } from './logger';
@@ -61,6 +64,7 @@ import { trackHandedOverSocket } from './system/remote-sockets';
 import { registerAppOpen } from './system/app-access';
 import { adoptLegacyEmailBinding } from './auth/twofactor';
 import { startAlertMonitor } from './system/alert-monitor';
+import { startStatsHistory } from './stats/history';
 import { startUpdateMonitor } from './system/update-monitor';
 import { startAddressMonitor } from './system/address-monitor';
 import { startStripeMonitor } from './system/stripe-monitor';
@@ -185,11 +189,17 @@ async function main() {
       // carry hundreds of sign-in attempts. The dashboard's client splits at 20.
       maxBatchSize: 40,
       createContext,
-      onError({ path, error }) {
+      onError({ path, error, ctx }) {
+        noteError(path, error.code, ctx?.handedOver === true);
         const line = `tRPC error${path ? ` on "${path}"` : ''}: ${error.message}`;
         // A signed-out tab still asking (its live stats, say) is not a fault of the server's.
         if (error.code === 'UNAUTHORIZED') log.debug(line);
         else log.error(line);
+      },
+      // Only looks, for the activity log: an empty answer changes no header and no status.
+      responseMeta({ paths, data, ctx }) {
+        noteAnswers(paths, data, ctx?.handedOver === true);
+        return {};
       },
     },
   };
@@ -278,6 +288,7 @@ async function main() {
       backup = await backupStream();
     } catch (err) {
       const busy = err instanceof BackupBusyError;
+      if (!busy) recordActivity('backup.failed', {});
       return reply.code(busy ? 409 : 500).send({ error: (err as Error).message });
     }
     if (gone) {
@@ -548,6 +559,9 @@ async function main() {
     log.info(`OpenMasjidOS core v${VERSION} listening on http://${HOST}:${PORT}`);
   }
 
+  // The activity log: that the server started, and on which version.
+  recordStart();
+
   // Scheduled off-site backups (Google Drive / NAS) — a lightweight tick that
   // runs a backup when one is due. No-op until the admin configures a destination.
   startBackupScheduler();
@@ -555,6 +569,9 @@ async function main() {
   // Watch installed apps and email/webhook the admin when one goes offline
   // (gated by the granular alert toggles). No-op until email/webhook is set up.
   startAlertMonitor();
+
+  // One sample of the machine a minute, for the dashboard's chart.
+  startStatsHistory();
 
   // Watch for a new core version + newer versions of installed apps, and raise the
   // core-update / app-update alerts the moment one is detected (gated by the matrix).
@@ -605,6 +622,7 @@ async function main() {
       'Remote access (Cloudflare tunnel) not started: TLS is unavailable, so the tunnel would expose the dashboard. Restore TLS to enable remote access.',
     );
   }
+  startRemoteWatch();
 }
 
 main().catch((err) => {

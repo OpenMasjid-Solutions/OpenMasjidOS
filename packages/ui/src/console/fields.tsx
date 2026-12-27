@@ -2,6 +2,7 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 import {
   forwardRef,
+  useRef,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -9,6 +10,7 @@ import {
 } from 'react';
 import { Search } from 'lucide-react';
 import { cn } from '../lib/cn';
+import { useHeld } from './focus';
 import { useFieldProps } from './FormRow';
 
 /*
@@ -69,9 +71,18 @@ interface CheckboxProps {
 }
 
 export function Checkbox({ label, checked, onChange, disabled }: CheckboxProps) {
+  const box = useRef<HTMLInputElement>(null);
+  const held = useHeld(box, !!disabled);
   return (
     <label className="c-check">
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input
+        ref={box}
+        type="checkbox"
+        checked={checked}
+        disabled={disabled && !held}
+        aria-disabled={held || undefined}
+        onChange={(e) => !held && onChange(e.target.checked)}
+      />
       <span>{label}</span>
     </label>
   );

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Download, X } from 'lucide-react';
 import { AppIcon } from '../../components/AppIcon';
 import { AppUpdate } from '../../components/AppUpdate';
-import { anyModalOpen } from '../../components/Modal';
 import { UpdateAllApps } from '../../components/UpdateAllApps';
 import { UpdateModal } from '../../components/UpdateModal';
 import { useWindows } from '../../components/Windows';
@@ -14,14 +13,18 @@ import { trpc } from '../../lib/trpc';
 import { Button, IconButton } from '../Button';
 import { Card } from '../Card';
 import { Notice } from '../Notice';
+import { useEscape } from '../useEscape';
 
 const SIX_HOURS = 21_600_000;
+
+/** Opens the updates panel from a page. It is given the button, which gets the focus back. */
+export const OpenUpdates = createContext<(from: HTMLElement) => void>(() => undefined);
 
 /** What the updates button counts and its panel lists. */
 export function useUpdates() {
   const core = trpc.system.checkUpdate.useQuery(undefined, { refetchInterval: SIX_HOURS });
-  const { data: apps = [], isError: appsUnsure } = trpc.apps.updates.useQuery(undefined, { refetchInterval: SIX_HOURS });
-  return { core, apps, appsUnsure, count: (core.data?.updateAvailable ? 1 : 0) + apps.length };
+  const { data: apps = [], isPending: appsPending, isError: appsUnsure } = trpc.apps.updates.useQuery(undefined, { refetchInterval: SIX_HOURS });
+  return { core, apps, appsUnsure, appsPending, count: (core.data?.updateAvailable ? 1 : 0) + apps.length };
 }
 
 interface UpdatesPanelProps {
@@ -51,20 +54,7 @@ export function UpdatesPanel({ updates: { core, apps, appsUnsure }, open, onClos
     // Not `back`: a new one is no reason to move the focus.
   }, [open]);
 
-  const windowInFront = windows.windows.some((w) => !w.minimized);
-  useEffect(() => {
-    if (!open || windowInFront) return;
-    // Escape closes the topmost thing only. A menu or a dialog has already dealt with it, or
-    // is about to; in a box it belongs to the box, as in WindowManager.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || anyModalOpen()) return;
-      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]')) return;
-      e.preventDefault();
-      onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, windowInFront, onClose]);
+  useEscape(open, onClose);
 
   /** Locked until it finishes: closed and started again, one update runs over the other. */
   function openUpdate(name: string, dedupeKey: string, node: (onDone: () => void) => ReactNode) {

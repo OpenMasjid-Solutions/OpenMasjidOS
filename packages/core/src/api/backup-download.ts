@@ -15,7 +15,8 @@
  */
 import type { ServerResponse } from 'node:http';
 import type { FastifyReply } from 'fastify';
-import { backupFilename, backupRefusal, backupStream, type BackupHandle } from '../system/backup';
+import { recordActivity } from '../activity/store';
+import { BackupBusyError, backupFilename, backupRefusal, backupStream, type BackupHandle } from '../system/backup';
 import { NO_STORE_HEADERS } from '../system/tunnel-refusals';
 import { log } from '../logger';
 
@@ -42,16 +43,29 @@ export function sendBackup(res: ServerResponse, backup: BackupHandle): void {
     return;
   }
   // The browser left: end tar, which is what clears "a backup is already running".
-  res.once('close', () => backup.stream.destroy());
-  backup.stream.on('error', () => res.destroy());
+  let left = false;
+  let broken = false;
+  res.once('close', () => {
+    left = !broken;
+    backup.stream.destroy();
+  });
+  backup.stream.on('error', () => {
+    broken = true;
+    res.destroy();
+  });
   const ended = new Promise<boolean>((resolve) => {
     backup.stream.once('end', () => resolve(true));
     backup.stream.once('close', () => resolve(false)); // after 'end' this is a no-op
   });
   backup.stream.pipe(res, { end: false });
   void Promise.all([ended, backup.done]).then(([finished, result]) => {
-    if (finished && result.ok) res.end();
-    else res.destroy();
+    if (finished && result.ok) {
+      res.end();
+      recordActivity('backup.done', {});
+      return;
+    }
+    if (!left) recordActivity('backup.failed', {}); // somebody who cancelled knows
+    res.destroy();
   });
 }
 
@@ -105,6 +119,7 @@ export function sendBackupEarly(res: ServerResponse, start: StartBackup = backup
     },
     (err: unknown) => {
       log.warn(`A backup download from outside could not start: ${(err as Error).message}`);
+      if (!(err instanceof BackupBusyError)) recordActivity('backup.failed', {});
       res.destroy();
     },
   );
