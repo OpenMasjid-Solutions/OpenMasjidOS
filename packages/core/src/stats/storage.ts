@@ -78,7 +78,8 @@ function folderBytes(): Promise<number> {
  *  data folder, what Docker keeps is no part of the figures the dashboard shows. */
 function onOneDisk(): boolean {
   const [docker, data] = ['/', DATA_DIR].map((p) => fs.statfsSync(p));
-  return docker.blocks * docker.bsize === data.blocks * data.bsize;
+  // Two disks of one model are the same size, but not as full as each other.
+  return docker.blocks * docker.bsize === data.blocks * data.bsize && Math.abs(docker.bfree - data.bfree) * 100 < data.blocks;
 }
 
 async function measure(): Promise<StorageUse | null> {

@@ -31,7 +31,9 @@ let asked: string[] = [];
 let listing: () => Promise<unknown> = () => Promise.resolve([]);
 let df: () => unknown = () => ({});
 
-const { docker } = req('../src/docker/client') as { docker: Record<string, unknown> & { modem: Record<string, unknown> } };
+const { docker, readDockerDisk } = req('../src/docker/client') as Pick<typeof import('../src/docker/client'), 'readDockerDisk'> & {
+  docker: Record<string, unknown> & { modem: Record<string, unknown> };
+};
 docker.listContainers = () => {
   asked.push('list');
   return listing();
@@ -43,6 +45,7 @@ docker.getContainer = (id: string) => ({
     asked.push(`stats ${id}`);
     assert.deepEqual([o.stream, o['one-shot']], [false, true], 'Docker must not take a second or two per container');
     const answer = fakes[id].stats?.() ?? {};
+    if (answer === 'cut') return new Promise(() => {}); // the connection broke half-way: dockerode never says so
     return answer === 'stuck' ? aborted(o.abortSignal as AbortSignal) : answer;
   },
   inspect: async () => ({ State: { StartedAt: fakes[id].started ?? '2026-10-01T08:00:00.123456789Z' } }),
@@ -157,6 +160,7 @@ test('ONE STUCK CONTAINER HOLDS NOBODY UP, and part of an app is not called the 
     d2: { app: 'display', stats: () => 'stuck' },
     s1: { app: 'students', stats: counters(() => 5) },
     s2: { app: 'students', stats: () => { throw new Error('no such container'); } },
+    k1: { app: 'kiosk', stats: () => 'cut' },
     n1: { app: 'notices', stats: counters(() => 5) },
   };
   const from = performance.now();
@@ -167,7 +171,10 @@ test('ONE STUCK CONTAINER HOLDS NOBODY UP, and part of an app is not called the 
     assert.equal(got.get(id)!.memBytes, null, id);
     assert.ok(got.get(id)!.startedAt, 'Docker did say when it started');
   }
+  assert.equal(got.get('kiosk')!.cpuPercent, null);
   assert.equal(got.get('notices')!.cpuPercent, 5, 'found by Docker, with no record of ours');
+  df = () => new Promise(() => {});
+  await assert.rejects(readDockerDisk(20), 'nor does a disk question that was cut off');
 });
 
 test('DOCKER UNREACHABLE IS NULLS FOR EVERY APP, not "nothing is installed", and never an error', async () => {
@@ -248,7 +255,8 @@ test('IT IS MEASURED IN THE BACKGROUND, ONCE, AND KEPT TEN MINUTES', async () =>
   const statfs = fs.statfsSync;
   const { getStorage } = storage;
   let blocks = (_p: string) => 1000;
-  (fs as { statfsSync: unknown }).statfsSync = (p: string) => ({ bsize: 4096, blocks: blocks(p) });
+  let free = (_p: string) => 400;
+  (fs as { statfsSync: unknown }).statfsSync = (p: string) => ({ bsize: 4096, blocks: blocks(p), bfree: free(p) });
   const pause = () => new Promise((r) => setTimeout(r, 200));
   const until = async (done: () => unknown) => {
     for (let i = 0; i < 100 && !done(); i++) await new Promise((r) => setTimeout(r, 50));
@@ -300,6 +308,12 @@ test('IT IS MEASURED IN THE BACKGROUND, ONCE, AND KEPT TEN MINUTES', async () =>
     assert.equal(getStorage(), null);
     assert.equal(dfs(), 4, 'and Docker is not even asked');
     blocks = () => 1000;
+    free = (p) => (p === '/' ? 900 : 400); // a second disk of the same model
+    getStorage(minutes(4));
+    await pause();
+    assert.equal(getStorage(), null);
+    assert.equal(dfs(), 4);
+    free = (p) => (p === '/' ? 401 : 400); // the same one, written to between the two questions
     getStorage(minutes(11));
     await until(() => getStorage());
     assert.equal(getStorage(minutes(60)), null, 'an answer from a visit long before is not shown as now');

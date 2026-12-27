@@ -6,6 +6,7 @@
  * mounted into the container by the installer's compose file.
  */
 import Docker from 'dockerode';
+import { within } from '../util/within';
 
 const socketPath = process.env.DOCKER_SOCKET ?? '/var/run/docker.sock';
 
@@ -21,6 +22,9 @@ export async function dockerReachable(): Promise<boolean> {
   }
 }
 
+/* The two below stop asking at `ms` AND stop waiting: docker-modem never answers when the
+   connection is cut part-way through a reply, and its abort signal does nothing by then. */
+
 /** What one container is using, straight from Docker. Null where it did not say in `ms`. */
 export async function readContainer(id: string, ms: number) {
   const container = docker.getContainer(id);
@@ -28,8 +32,8 @@ export async function readContainer(id: string, ms: number) {
   // One shot: without it Docker takes a second or two to measure the processor itself.
   const options = { stream: false, 'one-shot': true, abortSignal } as { stream: false };
   const [stats, info] = await Promise.all([
-    container.stats(options).catch(() => null),
-    container.inspect({ abortSignal }).catch(() => null),
+    within(container.stats(options), ms).catch(() => null),
+    within(container.inspect({ abortSignal }), ms).catch(() => null),
   ]);
   return { stats, startedAt: info?.State?.StartedAt ?? null };
 }
@@ -43,8 +47,8 @@ export interface DockerDisk {
 }
 
 /** What Docker keeps on the disk. SLOW: it measures every volume. Rejects after `ms`. */
-export function readDockerDisk(ms: number): Promise<DockerDisk> {
-  return new Promise((resolve, reject) => {
+export async function readDockerDisk(ms: number): Promise<DockerDisk> {
+  const asked = new Promise<DockerDisk>((resolve, reject) => {
     docker.modem.dial(
       // Not `docker.df()`: Docker 29 and later list what they counted only when asked to.
       {
@@ -69,4 +73,7 @@ export function readDockerDisk(ms: number): Promise<DockerDisk> {
       },
     );
   });
+  const disk = await within(asked, ms);
+  if (!disk) throw new Error('Docker did not answer in time');
+  return disk;
 }
