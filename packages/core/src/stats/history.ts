@@ -15,7 +15,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { RECORDS_DIR } from '../config';
+import { CLOCK_SET_MS, RECORDS_DIR } from '../config';
 import { log } from '../logger';
 import { throttledSave, writeFileAtomic } from '../util/json-store';
 import { collectStats, type StatsSnapshot } from './collector';
@@ -51,8 +51,6 @@ const RANGES: Record<HistoryRange, { step: number; keep: number }> = {
   '1M': { step: 240, keep: 180 },
 };
 
-/** Before this a clock has plainly not been set yet. */
-const CLOCK_SET_MS = Date.UTC(2026, 0, 1);
 /** Minutes a clock may stay behind the newest sample before it is believed. */
 const BELIEVE_AFTER = 120;
 /** Longest run of lost minutes that is not called an outage when the machine was on for all

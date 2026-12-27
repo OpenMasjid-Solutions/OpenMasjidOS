@@ -30,6 +30,9 @@ export const APPS_DIR = path.join(DATA_DIR, 'apps');
  *  this machine's own. */
 export const RECORDS_DIR = path.join(DATA_DIR, '.records');
 
+/** Before this the machine's clock has plainly not been set yet. */
+export const CLOCK_SET_MS = Date.UTC(2026, 0, 1);
+
 /** TCP port the daemon binds to. 8723 is the local-development default (the Vite dev
  *  server proxies to it); the installer, the compose file and the image all set 80.
  *  In production this is the HTTP front door (health, Fabric, and a redirect to

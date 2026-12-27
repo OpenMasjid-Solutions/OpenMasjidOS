@@ -1651,14 +1651,14 @@ export async function startApp(id: string, acknowledgeRisk = false): Promise<voi
     acknowledgeReview(id);
   }
   // The platform calls this on running apps too, to hand them a new address: not a start.
-  const wasRunning = (await discoverApps()).get(projectOf(id))?.running;
+  const before = await discoverAppsResult();
   // Prefer a fresh `up` when we have the compose file (recreates if needed),
   // otherwise fall back to `start` for orphaned projects.
   const res = fs.existsSync(composePath(id))
     ? await composeUp(projectOf(id), composePath(id), envPath(id))
     : await composeStart(projectOf(id));
   throwIfFailed(res, id, "This app couldn't be started. Its logs may say why.");
-  if (!wasRunning) recordActivity('app.started', { app: nameOf(id) }, { app: id });
+  if (before.ok && !before.apps.get(projectOf(id))?.running) recordActivity('app.started', { app: nameOf(id) }, { app: id });
 }
 
 export async function stopApp(id: string): Promise<void> {

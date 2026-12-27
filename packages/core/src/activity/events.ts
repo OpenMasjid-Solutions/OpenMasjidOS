@@ -13,7 +13,8 @@ export type Importance = 1 | 2 | 3 | 4; // routine, worth a look, needs attentio
 export const ACTIVITY_CATEGORIES = ['apps', 'alerts', 'system', 'remote', 'account', 'backups'] as const;
 export type ActivityCategory = (typeof ACTIVITY_CATEGORIES)[number];
 
-/** `where` somebody signed in: on the masjid's network, or through remote access. */
+/** `where` somebody signed in: at this server's own address, or through remote access. The first
+ *  is not always the masjid's network: a server can have a public address. */
 type Where = 'here' | 'outside';
 
 /** What each event's `params` hold. `app` is the app's name; `count` is there when the same

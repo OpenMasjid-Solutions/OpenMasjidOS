@@ -165,6 +165,15 @@ test('A CLOCK THAT JUMPS DOES NOT LOSE THE LOG, or put it out of order', async (
       mock.restoreAll();
     });
   }
+  // A machine with no internet never learns the time, however long it runs.
+  await atTime(Date.UTC(2020, 0, 1), async () => {
+    const s = boot({ items: kept });
+    mock.method(performance, 'now', () => 2 * 60 * MIN);
+    s.recordActivity('app.restarted', { app: 'Display' });
+    await fiveMinutes();
+    assert.equal(onDisk().items.length, 4);
+    mock.restoreAll();
+  });
 });
 
 test('at most 5,000 are kept, in pages of at most 500 that stay right while more arrive', () => {
@@ -245,6 +254,10 @@ test('A MONTH OF NOISE DOES NOT PUSH THE REST OF THE HISTORY OUT', () => {
   const events = said(s);
   assert.equal(events.length, 5_000);
   assert.equal(events.filter((e) => e === 'app.updated').length, 2_400);
+  // Remote access that comes and goes is written every time, and still makes room only for itself.
+  for (let i = 0; i < 2_000; i++) s.recordActivity(i % 2 ? 'remote.down' : 'remote.up', (i % 2 ? { why: 'lost' } : {}) as never);
+  assert.equal(said(s).filter((e) => e === 'app.updated').length, 2_400);
+  assert.equal(said(s)[0], 'remote.down', 'the last one says how it is now');
 });
 
 // ── a bad file, a bad disk ──────────────────────────────────────────────────────
@@ -255,6 +268,8 @@ test('A DAMAGED OR FOREIGN FILE NEVER STOPS A START', () => {
     s.recordStart('1.0.0');
     assert.deepEqual(said(s), ['system.started'], JSON.stringify(file));
   }
+  // Nothing of ours is this big, and reading it could take the memory of a small machine.
+  assert.deepEqual(all(boot(JSON.stringify({ items: [entry(Date.now() - MIN)] }) + ' '.repeat(16 * 1024 * 1024))), []);
   fs.rmSync(FILE);
   fs.mkdirSync(FILE);
   assert.deepEqual(all(boot()), []);
@@ -432,6 +447,9 @@ test('an app started, stopped, restarted and removed', POSIX_ONLY, async () => {
 
 test('AN ACTION THAT WAS REFUSED, OR FAILED, IS NOT WRITTEN DOWN', POSIX_ONLY, async () => {
   installed('display', 'Display');
+  docker.up = false; // whether it was already running cannot be told
+  assert.deepEqual(await writes(() => manager.startApp('display')), []);
+  docker.up = true;
   command('docker', 'exit 1');
   const app = { id: 'quran', name: 'Quran', version: '1.0.0', compose: COMPOSE } as never;
   assert.deepEqual(
@@ -553,29 +571,44 @@ test('remote access up and down: two looks before "down", and none when Docker c
   const tick = ticks[0]!;
   const down = { event: 'remote.down', params: { why: 'lost' }, importance: 3, subject: undefined };
   const up = { event: 'remote.up', params: {}, importance: 1, subject: undefined };
+  /** That many looks, one after another. */
+  const look = async (times: number) => {
+    for (let i = 0; i < times; i++) await turn(tick);
+  };
 
   assert.deepEqual(await writes(() => turn(tick)), [], 'switched off, and it never was on');
   settings.updateCloudflare({ enabled: true, domain: 'omos.example.org' });
-  assert.deepEqual(await writes(async () => (await turn(tick), await turn(tick))), [up]);
+  assert.deepEqual(await writes(() => look(3)), [up]);
 
-  docker.tunnel = 'restarting'; // the loop a refused token ends in
-  assert.deepEqual(await writes(() => turn(tick)), [], 'one look is not enough');
+  docker.tunnel = 'restarting';
+  assert.deepEqual(await writes(() => look(1)), [], 'one look is not enough');
   docker.tunnel = 'running';
-  assert.deepEqual(await writes(() => turn(tick)), []);
+  assert.deepEqual(await writes(() => look(2)), []);
   docker.up = false;
-  assert.deepEqual(await writes(async () => (await turn(tick), await turn(tick), await turn(tick))), [], 'could not ask is not down');
+  assert.deepEqual(await writes(() => look(3)), [], 'could not ask is not down');
   docker.up = true;
   docker.tunnel = 'missing';
   assert.deepEqual(
-    await writes(() => lock.withUpdateLock('restore', 'busy', async () => (await turn(tick), await turn(tick), await turn(tick)))),
+    await writes(() => lock.withUpdateLock('restore', 'busy', () => look(3))),
     [],
     'nothing is said during a restore',
   );
-  assert.deepEqual(await writes(async () => (await turn(tick), await turn(tick), await turn(tick))), [down]);
+  assert.deepEqual(await writes(() => look(3)), [down]);
+  // The loop a refused token ends in: it runs for a moment now and then.
+  assert.deepEqual(
+    await writes(async () => {
+      for (const now of ['running', 'restarting', 'restarting', 'running', 'restarting', 'restarting']) {
+        docker.tunnel = now;
+        await look(1);
+      }
+    }),
+    [],
+    'it never came back',
+  );
   docker.tunnel = 'running';
-  assert.deepEqual(await writes(() => turn(tick)), [up]);
+  assert.deepEqual(await writes(() => look(2)), [up]);
   settings.updateCloudflare({ enabled: false });
-  assert.deepEqual(await writes(async () => (await turn(tick), await turn(tick))), [{ ...down, params: { why: 'off' }, importance: 1 }], 'switched off on purpose');
+  assert.deepEqual(await writes(() => look(2)), [{ ...down, params: { why: 'off' }, importance: 1 }], 'switched off on purpose');
 });
 
 // ── what it must never hold ─────────────────────────────────────────────────────

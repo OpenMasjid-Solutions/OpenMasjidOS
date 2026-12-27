@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { RECORDS_DIR } from '../config';
+import { CLOCK_SET_MS, RECORDS_DIR } from '../config';
 import { log } from '../logger';
 import { ensureDir, throttledSave, writeFileAtomic } from '../util/json-store';
 import { VERSION } from '../version';
@@ -34,15 +34,21 @@ const RANGE_MS = { '1D': DAY_MS, '3D': 3 * DAY_MS, '1W': 7 * DAY_MS, '1M': 30 * 
 const KEEP_MS = RANGE_MS['1M'];
 const MAX_ENTRIES = 5_000;
 const PAGE = 500;
+/** Several times what a full log takes. */
+const MAX_FILE_BYTES = 16 * 1024 * 1024;
 const MAX_TEXT = 200;
 
 /** What a stranger, an app or a crash loop can set off all day long. The same one about the
  *  same thing within REPEAT_MS is counted, not written again. */
 const NOISY = new Set<ActivityEvent>(['account.failed', 'app.alert', 'app.crashed', 'system.started']);
 const REPEAT_MS = 10 * 60_000;
+/** What may fill half the log and no more. A connection that comes and goes is not counted
+ *  up like the others: its last entry has to say how it is now. */
+const CROWDS = new Set<ActivityEvent>([...NOISY, 'remote.up', 'remote.down']);
 
 /** A machine with no clock of its own can start in the wrong year until it has asked the
- *  internet, so nothing is thrown away for its age in the first hour. */
+ *  internet, so nothing is thrown away for its age in the first hour, nor in a year that
+ *  is long gone. */
 const CLOCK_SETTLES_MS = 60 * 60_000;
 
 const Entry = z.object({
@@ -63,6 +69,7 @@ interface Log {
 function load(): Log {
   const items: ActivityItem[] = [];
   try {
+    if (fs.statSync(FILE).size > MAX_FILE_BYTES) throw new Error('it is far too big');
     const file = JSON.parse(fs.readFileSync(FILE, 'utf8')) as { version?: unknown; items?: unknown } | null;
     let last = 0;
     for (const raw of Array.isArray(file?.items) ? file.items : []) {
@@ -84,8 +91,8 @@ const current = (): Log => (loaded ??= load());
 
 const save = throttledSave(() => {
   const state = current();
-  if (performance.now() > CLOCK_SETTLES_MS) {
-    const now = Date.now();
+  const now = Date.now();
+  if (performance.now() > CLOCK_SETTLES_MS && now >= CLOCK_SET_MS) {
     // Either way round: an entry from a year that hasn't come yet is a wrong clock's too.
     state.items = state.items.filter((e) => Math.abs(now - Date.parse(e.at)) < KEEP_MS);
   }
@@ -135,9 +142,9 @@ export function recordActivity<E extends ActivityEvent>(
     } else {
       items.push(entry);
       if (items.length > MAX_ENTRIES) {
-        // The noisy ones may fill half the log and no more, so a month of them leaves the rest of the history alone.
-        const tooNoisy = items.filter((e) => NOISY.has(e.event)).length > MAX_ENTRIES / 2;
-        items.splice(tooNoisy ? items.findIndex((e) => NOISY.has(e.event)) : 0, 1);
+        // So a month of them leaves the rest of the history alone.
+        const crowded = items.filter((e) => CROWDS.has(e.event)).length > MAX_ENTRIES / 2;
+        items.splice(crowded ? items.findIndex((e) => CROWDS.has(e.event)) : 0, 1);
       }
     }
     setImmediate(save); // the write waits for the disk; what is being recorded does not

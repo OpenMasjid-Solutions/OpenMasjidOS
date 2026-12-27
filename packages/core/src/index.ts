@@ -20,7 +20,7 @@ import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from '@trpc/server/a
 
 import { HOST, PORT, TLS_PORT, UI_DIR, CONFIG_DIR, APPS_DIR } from './config';
 import { VERSION } from './version';
-import { recordStart } from './activity/store';
+import { recordActivity, recordStart } from './activity/store';
 import { startRemoteWatch } from './activity/remote-watch';
 import { noteAnswers, noteError } from './activity/sign-ins';
 import { ensureCert, loadCert, setLiveServer } from './system/tls';
@@ -288,6 +288,7 @@ async function main() {
       backup = await backupStream();
     } catch (err) {
       const busy = err instanceof BackupBusyError;
+      if (!busy) recordActivity('backup.failed', {});
       return reply.code(busy ? 409 : 500).send({ error: (err as Error).message });
     }
     if (gone) {
