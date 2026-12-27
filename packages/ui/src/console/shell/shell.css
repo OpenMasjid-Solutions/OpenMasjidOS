@@ -69,7 +69,6 @@ body:has(.c-shell) .scene { display: none; }
 .c-topbar a:focus-visible, .c-topbar .c-apptab:focus-visible { outline-offset: -2px; }
 .c-masjid { display: flex; align-items: center; gap: var(--gap); max-inline-size: 220px; padding-inline: calc(var(--gap) * 2); color: var(--text-1); }
 .c-masjid > span { flex: none; color: var(--accent); }
-.c-masjid > bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .c-apptabs { flex: 1; display: flex; min-inline-size: 0; }
 .c-apptabs--drop { outline: 1px dashed var(--accent); outline-offset: -4px; }
 /* Named with the bar throughout, to win over .c-iconbtn on the "More apps" button and the round ones. */

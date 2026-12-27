@@ -208,7 +208,7 @@ export function Files() {
             {e.protected ? (
               <bdi>{e.name}</bdi>
             ) : (
-              <button type="button" className="c-link files-name" data-opens={joinPath(path, e.name)} onClick={() => openEntry(e)}>
+              <button type="button" className="c-link" data-opens={joinPath(path, e.name)} onClick={() => openEntry(e)}>
                 <bdi>{e.name}</bdi>
               </button>
             )}
