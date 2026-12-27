@@ -131,9 +131,15 @@
 @media (pointer: coarse) {
   .st-swatches { gap: calc(var(--gap) * 2); } /* or one's margin would take a tap meant for the next */
   .st-swatch::after { content: ''; position: absolute; inset: -8px; }
-  .st-more > summary { position: relative; }
-  .st-more > summary::after { content: ''; position: absolute; inset: -13px 0; }
-  .st-path .c-input { block-size: var(--control-h); }
+  .st-more > summary, .c-row__note .c-details > summary { padding-block: 13px; }
+  .st-pair > .c-link:first-child { min-inline-size: 44px; text-align: start; }
+  .st-table td:has(> .st-pair) { block-size: 45px; } /* 44, and the line under it */
+  .st-table td:has(> .c-toggle) { min-block-size: 44px; align-content: center; } /* the table clips the unseen margin */
+  :is(.settings-pane, .st-nav, .c-row) .c-input { min-block-size: 44px; }
+}
+@media (pointer: coarse) and (min-width: 900px) {
+  .st-group .c-row__label { min-block-size: calc(44px + var(--gap)); }
+  .st-group .c-row__control::before { block-size: 44px; }
 }
 
 /* ── Alerts ────────────────────────────────────────────── */
