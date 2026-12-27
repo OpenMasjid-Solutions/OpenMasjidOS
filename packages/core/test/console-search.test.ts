@@ -11,7 +11,6 @@ import { createRequire } from 'node:module';
 const req = createRequire(__filename);
 const UI = path.join(__dirname, '..', '..', 'ui', 'src');
 const { asksForSomething, fold, mentions, opensSearch, search } = req(path.join(UI, 'lib', 'search.ts')) as typeof import('../../ui/src/lib/search');
-const { appIcon } = req(path.join(UI, 'console', 'appIcon.ts')) as typeof import('../../ui/src/console/appIcon');
 const read = (...p: string[]) => fs.readFileSync(path.join(UI, ...p), 'utf8');
 
 const thing = (name: string, ...also: string[]) => ({ names: [name], also });
@@ -107,14 +106,4 @@ test('NOTHING WAITS BETWEEN THE KEY PRESS AND OPENING AN APP, or its new tab is 
   assert.match(src, /launchApp\(app, navigate, deviceTarget\(d\)\)/, 'a device opens at its place in its app');
   assert.match(src, /filter\(\(a\) => !a\.managed\)/, 'an app the platform drives is not offered');
   assert.doesNotMatch(src, /dangerouslySetInnerHTML/);
-});
-
-test('every app has a symbol in the top bar, a copy the masjid added itself included', () => {
-  const is = (a: string, b: string) => assert.equal(appIcon(a), appIcon(b), `${a} as ${b}`);
-  const known = ['display', 'donations', 'companion', 'kiosk', 'students', 'openwa', 'something-else'];
-  assert.equal(new Set(known.map(appIcon)).size, known.length, 'no two of them look the same');
-  is('whatsapp', 'openwa');
-  for (const id of ['openmasjid-kiosk', 'custom-kiosk', 'custom-openmasjid-kiosk-2', 'community-openmasjid-kiosk']) is(id, 'kiosk');
-  for (const id of ['constructor', '__proto__', 'custom-', 'digital-display', 'kiosk-mode']) is(id, 'something-else');
-  assert.doesNotMatch(read('console', 'shell', 'AppTabs.tsx'), /AppIcon/);
 });

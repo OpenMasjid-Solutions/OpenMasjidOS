@@ -1073,6 +1073,7 @@
     },
     "shell": {
       "skip": "Skip to the page",
+      "home": "Home",
       "appOff": "{{name}} (turned off)",
       "moveHint": "To move this app, hold Shift and press the left or right arrow key.",
       "moreApps": "More apps",

@@ -122,6 +122,11 @@ test('AN APP’S COLOUR GOES WITH THE APP: not with its size, its place in the l
   const size: Record<string, number | null> = { a: null, b: 5, c: 900, d: 1, e: 2 };
   const parts = shares(apps.slice(0, 5), (x) => size[x.id] ?? null, all);
   assert.deepEqual(parts.map((p) => [p.apps[0]!.id, p.color]), ['b', 'c', 'd', 'e'].map((id) => [id, all.get(id)]), 'one that was not measured moves nobody');
+  const ours = appColours(['companion', 'a', 'openmasjid-display', 'b', 'display', 'kiosk'].map((id, i) => ({ id, createdAt: `2026-01-0${i}` })));
+  assert.deepEqual(Object.fromEntries(ours), {
+    'openmasjid-display': 'var(--cat-1)', kiosk: 'var(--cat-4)', companion: 'var(--cat-5)', // the hues of their symbols
+    a: 'var(--cat-2)', b: 'var(--cat-3)', display: OTHER, // and everybody else what is left
+  });
 });
 
 test('the donut: apps past the fifth share one part, and one nobody could measure is in none of them', () => {

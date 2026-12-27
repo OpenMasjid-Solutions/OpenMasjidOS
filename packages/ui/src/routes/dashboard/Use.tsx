@@ -3,6 +3,7 @@
 /** What is using the memory and the storage. */
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AppIcon } from '../../components/AppIcon';
 import { Card } from '../../console/Card';
 import { Donut } from '../../console/charts/Donut';
 import { appColours, shares, sum } from '../../console/charts/math';
@@ -58,6 +59,7 @@ export const AppUse = memo(function AppUse({ apps, usage }: { apps: InstalledApp
                     <td>
                       <span className="c-cell">
                         {measured && <Swatch color={colours.get(a.id)!} />}
+                        <AppIcon app={a} size={20} />
                         <bdi>{shortName(a)}</bdi>
                       </span>
                     </td>

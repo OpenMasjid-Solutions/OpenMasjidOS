@@ -63,8 +63,8 @@
 .c-topbar.console { border-block-end: 1px solid var(--line); background: var(--surface-2); }
 /* The bar is the height of its links, so a ring outside them would be cut off. */
 .c-topbar a:focus-visible, .c-topbar .c-apptab:focus-visible { outline-offset: -2px; }
-.c-masjid { display: flex; align-items: center; gap: var(--gap); max-inline-size: 220px; padding-inline: calc(var(--gap) * 2); color: var(--text-1); }
-.c-masjid > span { flex: none; color: var(--accent); }
+.c-brand { flex: none; display: flex; align-items: center; gap: var(--gap); padding-inline: calc(var(--gap) * 2); color: var(--text-1); font-size: var(--fs-title); font-weight: 600; }
+.c-brand > span { color: var(--accent); }
 .c-apptabs { flex: 1; display: flex; min-inline-size: 0; }
 .c-apptabs--drop { outline: 1px dashed var(--accent); outline-offset: -4px; }
 /* Named with the bar throughout, to win over .c-iconbtn on the "More apps" button and the round ones. */
@@ -88,20 +88,20 @@
 .c-apptab--wait { pointer-events: none; }
 .c-apptab--wait > .c-skel__bar { inline-size: 20px; block-size: 20px; border-radius: var(--r-xs); }
 .c-apptab > .c-dot { position: absolute; inset-block-end: 9px; inset-inline-end: 9px; }
-.c-topbar .app-icon, .c-menu .app-icon, .c-updates .app-icon { border-radius: var(--r-xs); font-size: var(--fs-mini); }
-.c-wordmark {
+.c-updates .app-icon { border-radius: var(--r-xs); font-size: var(--fs-mini); }
+/* The masjid's name. AppTabs says how wide it may be. */
+.c-masjid {
   position: absolute;
   inset: 0;
   inline-size: max-content;
   margin-inline: auto;
   display: flex;
   align-items: center;
-  color: var(--text-3);
+  color: var(--text-1);
+  font-size: var(--fs-title);
   font-weight: 600;
-  letter-spacing: .01em;
   pointer-events: none;
 }
-.c-wordmark--off { visibility: hidden; }
 
 .c-tray { display: flex; align-items: center; gap: var(--pad); padding-inline: calc(var(--gap) * 2); }
 /* "PM 8:37" is what a right-to-left page makes of it otherwise. */
@@ -201,8 +201,8 @@
     --phonebar-h: 56px;
     grid-template: 'top' var(--topbar-h) 'lost' auto 'main' minmax(0, 1fr) 'rail' var(--phonebar-h) / minmax(0, 1fr);
   }
-  .c-topbar .c-apptab--on, .c-apptabs, .c-wordmark, .c-tray .clock-widget { display: none; }
-  .c-masjid { flex: 1; min-inline-size: 0; max-inline-size: none; }
+  .c-topbar .c-apptab--on, .c-apptabs, .c-masjid, .c-tray .clock-widget { display: none; }
+  .c-brand { flex: 1; min-inline-size: 0; }
   .c-rail { flex-direction: row; padding: 0; border-inline-end: 0; border-block-start: 1px solid var(--line); }
   .c-rail hr, .c-rail__item--more { display: none; }
   /* The page that is open is behind this button. */

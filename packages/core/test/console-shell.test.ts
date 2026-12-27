@@ -76,19 +76,31 @@ test('a dragged tab goes to the side the pointer is on, in the reading direction
   assert.deepEqual([110, 135].map((x) => laterHalf(x, tab, true)), [true, false]);
 });
 
-test('AT NO WIDTH DO THE TABS RUN PAST THEIR ROOM OR UNDER THE WORDMARK', () => {
+test('AT NO WIDTH DO THE TABS RUN PAST THEIR ROOM, OR THE MASJID’S NAME TOUCH THEM OR THE TRAY', () => {
   for (let count = 0; count <= 20; count++) {
     for (let bar = 900; bar <= 2600; bar += 7) {
-      const [lead, tray, wordmark] = [380, 230, 77];
+      const [lead, tray] = [260, 430];
       const room = bar - lead - tray;
-      const fit = fitTabs(count, { bar, lead, room, wordmark });
+      const fit = fitTabs(count, { bar, lead, room });
       const drawn = (fit.shown + (fit.shown < count ? 1 : 0)) * TAB_W;
       assert.ok(fit.shown <= count && drawn <= room, `${count} apps at ${bar}: ${drawn} in ${room}`);
       if (fit.shown < count) assert.ok(drawn + TAB_W > room, `${count} apps at ${bar}: another one fits`);
-      if (fit.wordmark) assert.ok(lead + drawn < (bar - wordmark) / 2 && bar - tray > (bar + wordmark) / 2, `${count} apps at ${bar}`);
-      else assert.ok(count > 0 || bar < 1000, `nothing in the way at ${bar}`);
+      if (fit.name) assert.ok(lead + drawn <= (bar - fit.name) / 2 - 16 && bar - tray >= (bar + fit.name) / 2 + 16, `${count} apps at ${bar}`);
+      else assert.ok(count > 0 || bar < 1020, `nothing in the way at ${bar}`);
+      assert.ok(fit.name === 0 || fit.name >= 120, `${count} apps at ${bar}: a few letters say nothing`);
     }
   }
+});
+
+test('THE BAR SAYS OPENMASJID ONCE, and nothing at all in the middle until the masjid has a name', () => {
+  const [bar, tabs] = [read('console', 'shell', 'TopBar.tsx'), read('console', 'shell', 'AppTabs.tsx')];
+  const header = bar.slice(bar.indexOf('<header'), bar.indexOf('</header>'));
+  assert.equal(header.match(/OpenMasjid/g)?.length, 1);
+  assert.match(header, /<Link to="\/" className="c-brand">\s*<MasjidMark size=\{22\} \/>\s*OpenMasjidOS\s*<\/Link>/);
+  assert.match(header, /<House [^>]*\/>\s*\{t\('console\.shell\.home'\)\}/);
+  assert.match(tabs, /const masjid = trpc\.settings\.get\.useQuery\(\)\.data\?\.masjid\.name\.trim\(\);/);
+  assert.match(tabs, /\{masjid && fit\.name > 0 && \(\s*<span className="c-masjid" style=\{\{ maxInlineSize: fit\.name \}\}>\s*<bdi>\{masjid\}<\/bdi>/);
+  assert.doesNotMatch(tabs, /'OpenMasjid|>\s*OpenMasjid/);
 });
 
 test('signing out forgets the dashboard key before anything else is told', () => {

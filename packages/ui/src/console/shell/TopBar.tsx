@@ -32,18 +32,18 @@ interface TopBarProps {
 export function TopBar({ onSignedOut, updateCount, updatesOpen, onUpdates, updatesButton }: TopBarProps) {
   const { t } = useTranslation();
   const { windows, restore } = useWindows();
-  const name = usePrefs().dashboardName.trim() || 'OpenMasjidOS';
+  usePrefs(); // The account menu below reads the theme off the page.
   const updatesLabel = t('console.shell.updatesReady', { count: updateCount });
 
   return (
     <header className="c-topbar console">
-      <Link to="/" className="c-masjid" title={name}>
+      <Link to="/" className="c-brand">
         <MasjidMark size={22} />
-        <bdi>{name}</bdi>
+        OpenMasjidOS
       </Link>
       <Link to="/" className="c-apptab c-apptab--on" aria-current="true">
         <House size={20} strokeWidth={1.5} aria-hidden />
-        OpenMasjidOS
+        {t('console.shell.home')}
       </Link>
       <AppTabs />
       <div className="c-tray">

@@ -15,7 +15,7 @@ import { cn } from '../lib/cn';
 import { errorText } from '../lib/errors';
 import { launchApp } from '../lib/apps';
 import type { CatalogApp, CommunityApp, InstalledApp } from '../lib/types';
-import { AppIcon } from '../components/AppIcon';
+import { AppLogo } from '../components/AppIcon';
 import { AppUpdate } from '../components/AppUpdate';
 import { ShareOnlineChoice } from '../components/ShareOnlineChoice';
 import { useWindows } from '../components/Windows';
@@ -334,11 +334,11 @@ export function keepFocus(e: MouseEvent<HTMLElement>) {
   e.currentTarget.closest<HTMLElement>('[tabindex="-1"]')?.focus({ preventScroll: true });
 }
 
-/** An app's picture, name and one line. */
+/** An app's own logo, name and one line. */
 export function AppHead({ app, as: Name = 'p' }: { app: CatalogApp | CommunityApp; as?: 'h2' | 'p' }) {
   return (
     <div className="store-card__head">
-      <AppIcon app={{ ...app, running: false }} size={56} />
+      <AppLogo app={{ ...app, running: false }} size={56} />
       <div className="store-card__words">
         <Name className="store-strong">
           <bdi>{app.name}</bdi>

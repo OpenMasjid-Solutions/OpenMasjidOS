@@ -105,6 +105,12 @@
 [data-theme="light"][data-accent="violet"] { --accent: #6d28d9; --accent-fill: #6d28d9; }
 [data-theme="light"][data-accent="gold"] { --accent: #855505; --accent-fill: #855505; }
 
+/* The symbol of each of our own apps (components/AppIcon.tsx), in the hue its slice has in a chart
+   (console/charts/math.ts). At least 3:1 on every surface; the drawing, not the colour, says which app it is. */
+:root,
+[data-theme="dark"] { --app-display: #5aa5f7; --app-donations: #2fc08d; --app-students: #e5ab2e; --app-kiosk: #b794f6; --app-companion: #f5824f; }
+[data-theme="light"] { --app-display: #1f66c0; --app-donations: #0d7a52; --app-students: #856404; --app-kiosk: #6b3fc4; --app-companion: #bd3f12; }
+
 /* Mixed from the accent, per theme so a pane with its own data-theme mixes its own. */
 :root,
 [data-theme="dark"],

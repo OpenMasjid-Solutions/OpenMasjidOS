@@ -5,12 +5,13 @@ import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { EllipsisVertical } from 'lucide-react';
+import { AppIcon } from '../../components/AppIcon';
 import { launchApp } from '../../lib/apps';
 import { cn } from '../../lib/cn';
+import { shortName } from '../../lib/device-rows';
 import { prefsStore, usePrefs } from '../../lib/prefs';
 import { trpc } from '../../lib/trpc';
 import type { InstalledApp } from '../../lib/types';
-import { appIcon } from '../appIcon';
 import { IconButton } from '../Button';
 import { pageDir } from '../dir';
 import { Menu, MenuItem } from '../Menu';
@@ -20,10 +21,7 @@ import { fitTabs, keepShown, laterHalf, moveTab, tabOrder } from './tabs';
 /** Set on the drag by an app's card on the dashboard. */
 const APP_MIME = 'application/omos-app';
 
-/** On a tab in this bar, "OpenMasjid" says nothing. */
-const shortName = (name: string) => name.replace(/^OpenMasjid\s+/, '');
-
-/** The masjid's apps in the top bar, and the wordmark that makes way for them. */
+/** The masjid's apps in the top bar, and its name in the middle, which makes way for them. */
 export function AppTabs() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -42,16 +40,17 @@ export function AppTabs() {
     if (pins !== pinnedApps) prefsStore.setPins(pins);
   });
 
+  const masjid = trpc.settings.get.useQuery().data?.masjid.name.trim();
+
   const box = useRef<HTMLDivElement>(null);
-  const mark = useRef<HTMLSpanElement>(null);
-  const [space, setSpace] = useState({ bar: 0, lead: 0, room: 0, wordmark: 0 });
+  const [space, setSpace] = useState({ bar: 0, lead: 0, room: 0 });
   useLayoutEffect(() => {
     const el = box.current!;
     const measure = () => {
       const bar = el.parentElement!.getBoundingClientRect();
       const room = el.getBoundingClientRect();
       const lead = pageDir() === 'rtl' ? bar.right - room.right : room.left - bar.left;
-      setSpace({ bar: bar.width, lead, room: room.width, wordmark: mark.current!.offsetWidth });
+      setSpace({ bar: bar.width, lead, room: room.width });
     };
     measure();
     const watch = new ResizeObserver(measure);
@@ -84,11 +83,7 @@ export function AppTabs() {
   };
 
   const label = (app: InstalledApp) =>
-    app.running ? shortName(app.name) : t('console.shell.appOff', { name: shortName(app.name) });
-  const symbol = (app: InstalledApp) => {
-    const Icon = appIcon(app.id);
-    return <Icon size={20} strokeWidth={1.5} aria-hidden />;
-  };
+    app.running ? shortName(app) : t('console.shell.appOff', { name: shortName(app) });
   const dot = (app: InstalledApp) => <i className={cn('c-dot', app.running && 'c-dot--ok')} aria-hidden />;
 
   return (
@@ -142,7 +137,7 @@ export function AppTabs() {
               }}
               onDragEnd={() => setDragId(null)}
             >
-              {symbol(app)}
+              <AppIcon app={app} size={20} plain />
               {dot(app)}
             </button>
           </Tip>
@@ -162,7 +157,7 @@ export function AppTabs() {
             <div className="c-menu__scroll">
               {rest.map((app) => (
                 <MenuItem key={app.id} onSelect={() => launchApp(app, navigate)}>
-                  {symbol(app)}
+                  <AppIcon app={app} size={20} plain />
                   <bdi>{label(app)}</bdi>
                   {dot(app)}
                 </MenuItem>
@@ -174,9 +169,11 @@ export function AppTabs() {
           {t('console.shell.moveHint')}
         </span>
       </div>
-      <span ref={mark} className={cn('c-wordmark', !fit.wordmark && 'c-wordmark--off')} aria-hidden>
-        OpenMasjid
-      </span>
+      {masjid && fit.name > 0 && (
+        <span className="c-masjid" style={{ maxInlineSize: fit.name }}>
+          <bdi>{masjid}</bdi>
+        </span>
+      )}
     </>
   );
 }

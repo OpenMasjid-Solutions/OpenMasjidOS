@@ -71,7 +71,7 @@ export const AppCard = memo(function AppCard({ app, webTerminal }: { app: Instal
         onClick={() => launchApp(app, navigate)}
       >
         <div className="app-card__top">
-          <AppIcon app={app} />
+          <AppIcon app={app} size={48} />
           <div className="app-card__body">
             <div className="app-name" title={app.name}>{app.name}</div>
             <div className="app-meta">

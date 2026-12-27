@@ -345,5 +345,5 @@ test('A LONG NAME IS CUT AT ITS END, whichever way it and the page read', () => 
   // What a device or an app says of itself is not a name: "Battery 1…" would be another number.
   for (const page of ['Apps', 'Devices']) assert.match(read(`routes/${page}.tsx`), /<span className="apps-attention">\s*<bdi>/);
   assert.match(read('console/DataTable.tsx'), /dir=\{typeof content === 'string' \? 'auto' : undefined\}/);
-  assert.match(read('console/shell/TopBar.tsx'), /className="c-masjid"[\s\S]{0,200}<bdi>\{name\}<\/bdi>/);
+  assert.match(read('console/shell/AppTabs.tsx'), /className="c-masjid"[\s\S]{0,200}<bdi>\{masjid\}<\/bdi>/);
 });

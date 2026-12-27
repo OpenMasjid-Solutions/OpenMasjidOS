@@ -5,6 +5,7 @@
  * (packages/ui has no test runner).
  */
 import type { RouterOutputs } from '../../lib/types';
+import { knownApp } from '../appIcon';
 import type { Status } from '../types';
 
 /** A measurement that failed is null. It is never drawn as 0, and never drawn across. */
@@ -179,10 +180,23 @@ export function uptime(slots: readonly { t: number; up: number | null }[]) {
 const CATEGORY = ['var(--cat-1)', 'var(--cat-2)', 'var(--cat-3)', 'var(--cat-4)', 'var(--cat-5)'] as const;
 export const OTHER = 'var(--cat-other)';
 
-/** Each app's colour goes with when it was installed, not with its size or with who is being shown. */
+/** Whose hue each of them is: the apps with a symbol of their own (--app-… in tokens.css). */
+const OWNERS = ['display', 'donations', 'students', 'kiosk', 'companion'];
+
+/**
+ * One of our own apps has the hue of its symbol. The rest take what is left by when they were
+ * installed: a colour never goes with an app's size or with who is being shown.
+ */
 export function appColours(apps: readonly { id: string; createdAt: string }[]): Map<string, string> {
   const order = [...apps].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
-  return new Map(order.map((a, i) => [a.id, CATEGORY[i] ?? OTHER]));
+  const left: string[] = [...CATEGORY];
+  const colours = new Map<string, string>();
+  for (const { id } of order) {
+    const own = left.indexOf(CATEGORY[OWNERS.indexOf(knownApp(id) ?? '')] ?? '');
+    if (own !== -1) colours.set(id, left.splice(own, 1)[0]!);
+  }
+  for (const { id } of order) if (!colours.has(id)) colours.set(id, left.shift() ?? OTHER);
+  return colours;
 }
 
 /** The donut's parts: the apps with a colour of their own, then the rest in one. An app nobody could measure is in none of them. */
