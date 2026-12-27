@@ -54,7 +54,7 @@ function useTabs({ node, devices, links, installed, words, onOpen }: NodePanelPr
 
   if (node.kind === 'server') return [overview(<ServerFacts head={head(t('console.map.thisServer'))} address={words.says(node)} />)];
   if (node.kind === 'remote')
-    return [overview(<RemoteFacts head={head(words.kind(node))} status={<KeyValue label={t('console.map.status')} value={words.tunnel?.says} tone={node.status} />} />)];
+    return [overview(<RemoteFacts head={head(words.kind(node))} node={node} tunnel={words.tunnel} />)];
   if (node.kind === 'app') return [overview(<AppFacts head={head(node.app.name)} node={node} app={installed?.find((a) => a.id === node.app.id)} words={words} />)];
   if (node.kind === 'more') return [];
 
@@ -317,7 +317,7 @@ function AppFacts({ head, node, app, words }: { head: ReactNode; node: Extract<M
   const { t } = useTranslation();
   const check = trpc.apps.checkUpdate.useQuery({ id: node.app.id }).data;
   const routes = trpc.cloudflare.routes.useQuery().data;
-  const address = routes?.apps.find((a) => a.id === node.app.id)?.publicUrl;
+  const address = whileUp(words.tunnel, routes?.apps.find((a) => a.id === node.app.id)?.publicUrl);
   const name = words.name(node);
   return (
     <>
@@ -338,6 +338,9 @@ function AppFacts({ head, node, app, words }: { head: ReactNode; node: Extract<M
     </>
   );
 }
+
+/** An address on the internet, unless the tunnel it needs is off or down: then it leads nowhere. */
+const whileUp = (tunnel: NodeWords['tunnel'], url?: string) => (tunnel?.status === 'idle' || tunnel?.status === 'offline' ? '' : url);
 
 function Address({ url }: { url: string }) {
   return (
@@ -370,7 +373,7 @@ function ServerFacts({ head, address }: { head: ReactNode; address: string }) {
   );
 }
 
-function RemoteFacts({ head, status }: { head: ReactNode; status: ReactNode }) {
+function RemoteFacts({ head, node, tunnel }: { head: ReactNode; node: MapNode; tunnel: NodeWords['tunnel'] }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const routes = trpc.cloudflare.routes.useQuery().data;
@@ -378,14 +381,15 @@ function RemoteFacts({ head, status }: { head: ReactNode; status: ReactNode }) {
     <>
       <Card panel>
         {head}
-        {status}
-        {routes?.host && <KeyValue label={t('console.map.address')} value={routes.host} />}
+        <KeyValue label={t('console.map.status')} value={tunnel?.says} tone={node.status} />
+        {tunnel?.domain && <KeyValue label={t('console.map.address')} value={tunnel.domain} />}
       </Card>
       {routes && routes.apps.length > 0 && (
         <Card panel title={t('console.map.shared')}>
-          {routes.apps.map((a) => (
-            <KeyValue key={a.id} label={<bdi>{shortName(a.name)}</bdi>} value={a.publicUrl ? <Address url={a.publicUrl} /> : t('console.map.lanOnly')} />
-          ))}
+          {routes.apps.map((a) => {
+            const url = whileUp(tunnel, a.publicUrl);
+            return <KeyValue key={a.id} label={<bdi>{shortName(a.name)}</bdi>} value={url ? <Address url={url} /> : t('console.map.lanOnly')} />;
+          })}
         </Card>
       )}
       <Button onClick={() => navigate('/settings/remote')}>{t('console.map.remoteSettings')}</Button>
