@@ -521,8 +521,16 @@ one way out on each channel, and apps are never told which one was used.
   somebody else when it is recycled). `commands/pairing.ts` fills the last two in from a one-time
   code the person sends themselves, so nobody has to find or copy an id.
 - **Discord is a hand-written client over `ws` and `fetch`** (`notify/discord-gateway.ts`), not a
-  library: one outbound connection, direct messages only, and one slash command. `discord.js`
-  brings about twenty packages for the parts we do not use.
+  library: one outbound connection, messages, and one slash command. `discord.js` brings about
+  twenty packages for the parts we do not use. In a server it reads only what starts with its name
+  or the prefix, and answers by direct message. It asks to read channel messages (Message Content)
+  only when the bot's own flags say the admin allowed it, because Discord hangs up otherwise.
+- **The prefix is one setting for all three** (`store/commands.ts` `getCommandPrefix`), read for
+  each message and each reply and never kept, so no transport can disagree about it.
+- **The masjid's Signal number is registered on this machine**, not linked to a phone. A linked
+  device lapses after about a month off, needs a phone that somebody keeps, and mixes a person's own
+  messages into the masjid's server. The cost is that the account's keys exist only in the gateway's
+  volume and in backups.
 - **Signal is reached through a separate gateway app** because `signal-cli` is a Java program with
   its own release cycle. The common REST wrapper has no authentication at all, so the platform
   asks the gateway a question WITHOUT the key first and refuses one that answers. The contract is

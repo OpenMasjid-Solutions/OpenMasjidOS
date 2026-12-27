@@ -204,7 +204,7 @@ Full details in [`docs/CHAT_CONTROL.md`](docs/CHAT_CONTROL.md).
   be allowed to check on one screen and nothing else.
 - **Someone who isn't on your list gets no reply at all** — not even a refusal, because
   answering would confirm to a stranger that this account runs your server. Ordinary WhatsApp and
-  Signal conversation is untouched: every command starts with `!` — the one exception being a
+  Signal conversation is untouched: every command starts with `!` (or another sign you choose) — the one exception being a
   reply to a question it has just asked you — and messages in group chats never do anything.
 - **Or just say it, if you turn on the AI assistant.** "Restart the notice board", typed or in a
   voice note (Discord and Signal; not yet WhatsApp). It runs entirely on your own machine (nothing is sent to an AI company), can only

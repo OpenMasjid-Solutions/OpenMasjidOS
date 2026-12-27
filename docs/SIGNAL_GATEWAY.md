@@ -4,13 +4,15 @@
 # The Signal gateway: what the platform expects
 
 OpenMasjidOS does not speak to Signal itself. It talks to a **gateway**: a small app that holds
-the masjid's Signal account. This page is the contract between the two. It is for whoever builds
+the masjid's Signal account. That account is its own, registered there with a phone number the
+masjid keeps for it. It is not a second device on somebody's phone, and there is no way to make it
+one. This page is the contract between the two. It is for whoever builds
 that app, and for anybody who runs a gateway of their own. How an admin uses Signal is in
 [CHAT_CONTROL.md](CHAT_CONTROL.md#signal).
 
-**Status: the platform's side is written. The app is not.** There is no OpenMasjidSignal
-repository, no image and no App Store entry yet. The platform's side has only been tested against
-a stand-in written from the upstream source, never against a real signal-cli or a real phone.
+**Status: the app is built in its own repository and is listed for the Development channel only.**
+The platform's side has only been tested against a stand-in written from the upstream source,
+never against a real signal-cli or a real phone number.
 
 ## Why there is a proxy in the middle
 
@@ -21,8 +23,8 @@ OpenMasjidOS ──key──▶ gateway (the proxy, one published port) ──�
 ```
 
 [signal-cli-rest-api](https://github.com/bbernhard/signal-cli-rest-api) has no sign-in of any
-kind. Whoever can reach it can read every message the account gets, send as the masjid, and link
-the account to a device of their own. An app's port on this platform is open to everything on the
+kind. Whoever can reach it can read every message the account gets, send as the masjid, and take
+the account for a device of their own. An app's port on this platform is open to everything on the
 masjid's network, so publishing it directly would give all of that to anybody on the Wi-Fi.
 
 The platform does not take this on trust. Before it uses a gateway, and at every new connection,
@@ -64,7 +66,7 @@ services:
     # No `ports:`. That is the point of the other service.
 
   gateway:
-    image: ghcr.io/openmasjid-solutions/openmasjidsignal:0.1.0
+    image: ghcr.io/openmasjid-solutions/signal-gateway:0.1.0-dev.1
     restart: unless-stopped
     depends_on:
       - signal-cli
@@ -97,8 +99,9 @@ to it must go on doing.
 - **Do not set `JSON_RPC_IGNORE_ATTACHMENTS`.** It would also stop voice notes: a file that was
   not downloaded when the message came in cannot be fetched later. The files are cleared away
   instead, as below.
-- **The volume** holds the account's own keys. The platform's backups include it, and removing
-  Signal in Settings deletes it.
+- **The volume** (`omos-signal-gateway_signal-data`) holds the account's own keys, and they exist
+  nowhere else. The platform's backups include it, so a restore brings the number back without
+  registering it again. Removing Signal in Settings deletes it.
 - **The digest** is there because `0.102` is a name somebody else can move. Change both together,
   after trying the new version.
 
@@ -110,15 +113,19 @@ to it must go on doing.
 2. **Refuse to start when `OPENMASJID_APP_SECRET` is empty.** An empty key must not match an
    empty header.
 3. **Pass on these requests and no others.** Everything else is `404`, even with the key. In
-   particular nothing under `/v1/configuration`, `/v1/register` or `/v1/groups`.
+   particular nothing under `/v1/qrcodelink`, `/v1/configuration`, `/v1/groups` or `/fabric`.
 
    | Request | Used for |
    | --- | --- |
    | `GET /v1/about` | Is it there, and is it a Signal gateway |
-   | `GET /v1/accounts` | Which accounts it holds |
-   | `GET /v1/devices/{number}` | Is the account still linked |
-   | `DELETE /v1/devices/{number}/local-data` | Unlinking; the body is `{"ignore_registered": true}` |
-   | `GET /v1/qrcodelink/raw?device_name=OpenMasjidOS` | The code to scan |
+   | `GET /v1/accounts` | Which accounts it holds, and whether ours is still one of them |
+   | `POST /v1/register/{number}` | Have Signal send a code; the body is `{"captcha": "…", "use_voice": false}` |
+   | `POST /v1/register/{number}/verify/{token}` | Prove the number with the code; `{"pin": "…"}` when it was locked before, otherwise `{}` |
+   | `POST /v1/accounts/{number}/pin` | Lock the number with a PIN: `{"pin": "…"}` |
+   | `DELETE /v1/accounts/{number}/pin` | Take the PIN off. Allowed, and not used yet |
+   | `PUT /v1/profiles/{number}` | The name people see: `{"name": "…"}` |
+   | `POST /v1/unregister/{number}` | Take the number off Signal. Sent with no body |
+   | `DELETE /v1/devices/{number}/local-data` | Delete the account's keys afterwards; the body is `{"ignore_registered": true}` |
    | `POST /v2/send` | One message to one person |
    | `GET /v1/receive/{number}` | The WebSocket the messages arrive on |
    | `GET /v1/attachments/{id}` | A voice note |
@@ -126,14 +133,18 @@ to it must go on doing.
 
    `{number}` is the account exactly as `/v1/accounts` lists it, percent-encoded (`%2B1555…`), or
    the account id when it has no number.
+
+   **Give registering time.** Signal can take most of a minute over the register, verify and
+   unregister requests. The platform waits 60 seconds, so the proxy must not give up sooner.
 4. **Leave the status, body and WebSocket frames alone**, and let the upstream's pings through.
    It pings every 54 seconds, and the platform opens the connection again after three minutes of
    silence. **When either side of a WebSocket closes, close the other at once.** The platform also
    closes and reopens it every fifteen minutes: if signal-cli has restarted, the upstream only asks
    it for messages again once the old connection is gone, and nothing else shows that it stopped.
 5. **Never redirect.** The platform does not follow one, because it would take the key with it.
-6. **Do not pass `Authorization` upstream**, and **log no body, key, number or address.** A link
-   code lets whoever has it link the account, and a number is somebody's phone.
+6. **Do not pass `Authorization` upstream**, and **log no body, key, number or address.** The
+   address of the verify request holds the code, a body can hold the captcha or the PIN, and a
+   number is somebody's phone.
 7. **Clear old files away every hour.** signal-cli keeps every file anybody has ever sent it. The
    platform deletes each one when it has finished with it, but it cannot delete what arrives while
    it is not listening, and it gives up on a long queue. Read `GET /v1/attachments` from the
@@ -149,17 +160,41 @@ moving to a newer version.
 
 - A sender is known by `envelope.sourceUuid` and nothing else. Signal hides phone numbers by
   default, and a number can change hands.
-- `GET /v1/devices/{number}` asks Signal itself, so `200` means the link works. A lost link is
-  `400` with `{"error":"Specified account does not exist"}` **and** the account missing from
-  `/v1/accounts`, seen twice, five minutes apart. Any other answer is "could not ask", and nothing
-  is recorded. A signal-cli that started without the internet gives the same `400`, and the two
-  cannot be told apart from here, so the alert says that Signal has stopped working and where to
-  look, not that the account was unlinked.
+- **Health is `/v1/accounts` and nothing more.** The account missing from that list, seen twice,
+  five minutes apart, is what raises the alert. Any other answer than a list is "could not ask",
+  and nothing is recorded. A signal-cli that started without the internet leaves an account out of
+  the list as well, until something asks for it. So the platform first opens `/v1/receive/{number}`
+  for a moment, which makes signal-cli load the account, and only then believes the list. The two
+  causes cannot be told apart from here, so the alert says that Signal has stopped working and
+  where to look, not that the number was taken.
 - Listening for an account the gateway does not have is accepted and then silent, so the account
   is looked up first.
-- A link code works for about ninety seconds.
-- The gateway cannot tell Signal to unlink a device. It only deletes its own copy, so the admin
-  has to remove OpenMasjidOS under Linked devices on the phone as well.
+- Registering a number the gateway registered before can succeed with no code at all. The platform
+  looks at the list of accounts again after asking, rather than waiting for a code that is not
+  coming.
+- `POST /v1/unregister/{number}` with no body turns off sending to that number and leaves the
+  account to lapse at Signal. Asking for the account itself to be deleted (`delete_account`) is
+  never done: it cannot be undone. The PIN stays, so registering the number somewhere else within
+  a week needs it.
+- Signal's own words for what went wrong are read for their meaning and never shown or logged,
+  because they can quote the request back.
+
+## How a number is registered
+
+1. The admin types the number, solves the puzzle on
+   <https://signalcaptchas.org/registration/generate.html>, copies the `signalcaptcha://` link it
+   ends on, and chooses a text message or a call.
+2. The admin types the code, makes up a registration PIN, gives the PIN the number was locked with
+   before if there was one, and checks the display name (the masjid's name, if it is set).
+
+Once the code is accepted the number **is** registered. If the PIN or the name then fails, Settings
+says so and asks for it again, and nothing is undone. The PIN is never stored, and the captcha, the
+code, the PIN and the number are never logged. The number waiting for its code is held in memory
+only: after a restart, ask for a new code.
+
+**Unregister & remove** takes the number off Signal, then deletes the gateway's copy of the account.
+If Signal does not confirm and the gateway still has the account, nothing is changed, because those
+keys are the only ones there are.
 
 ## Using a gateway of your own
 
@@ -169,18 +204,22 @@ the proxy's side; signal-cli-rest-api on its own is refused.
 - Over `http://` the key and the messages cross your network unencrypted. `https://` works with a
   certificate from a public authority, not with one you signed yourself.
 - Changing the address asks for the key again, so the old key is never sent somewhere new.
-- If it already holds exactly one account, that account is used. Unlinking then only forgets it
-  here: its keys stay at your gateway.
-- The platform never deletes an account it does not know at a gateway of yours. If unlinking
-  failed there, delete that account at the gateway before linking the same phone again.
+- If it already holds exactly one account, that account is used. With several, type the number of
+  the one to use. **Stop using this number** then only forgets it here: it stays registered at
+  your gateway, with its keys.
+- The platform never deletes an account at your gateway that it did not register itself.
 
 ## Known limits
 
-- Signal drops a linked device after roughly 30 to 45 days without a connection. A server that has
-  been off that long has to be linked again; the admin gets an email or webhook alert.
+- **A number registered again on a phone may not be noticed at once.** Signal takes it off this
+  machine, but the gateway can go on listing the account. Nothing arrives and nothing is sent
+  until somebody looks. The PIN is what stops this being done by anybody else.
 - Restoring a backup on a second machine while the first is still running puts one account in two
   places, and every command runs twice. Turn Signal off on one of them.
-- Use an account kept for the masjid. Every message it gets passes through the gateway, and any
+- Use a phone number kept for the masjid: registering it here takes it off any phone that uses it
+  for Signal. Every message it gets passes through the gateway, and any
   file somebody sends it is on this machine for a moment.
-- Somebody on the list who sets Signal up on a new phone is ignored until the masjid unlinks
-  Signal and links it again. Settings says so when it happens.
+- Somebody on the list who sets Signal up on a new phone is ignored until the masjid's number is
+  unregistered and registered again. Settings says so when it happens. (signal-cli can accept one
+  new key on its own, `PUT /v1/identities/{number}/trust/{recipient}`, but the proxy does not pass
+  that on.)

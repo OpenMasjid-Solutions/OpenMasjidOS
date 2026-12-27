@@ -18,11 +18,19 @@ sysadmin. One `## <version>` heading per release, then short bullets.
 - **Settings → WhatsApp is now Settings → Messaging**, with tabs for WhatsApp, Discord, Signal,
   People and the AI assistant. Old links to the WhatsApp page still work.
 - **Run things from Discord.** Connect your own Discord bot and send it the same commands you can
-  send over WhatsApp: in a direct message, or with `/omos` in a server, where only you see the
-  answer. The bot connects out, so nothing is opened on your network. Off until you turn it on.
-- **Run things from Signal.** The same commands from a Signal account kept for the masjid. It needs
-  a small Signal app that is not in the App Store yet; until then only your own gateway works. Off
+  send over WhatsApp: in a direct message, or in a server with `/omos`, by naming the bot first
+  (`@YourBot os stats`), or with the prefix (`!os stats`). The answer is always private: the bot
+  never writes in a channel, and people who are not on your list hear nothing at all. The prefix
+  in a server channel needs *Message Content Intent* switched on at Discord; Settings says how, and
+  everything else works without it. The bot connects out, so nothing is opened on your network. Off
   until you turn it on.
+- **Choose what commands start with.** `!` can be changed to `?`, `.` or any one to three signs, under
+  Settings → Messaging → People. It is the same on WhatsApp, Discord and Signal.
+- **Run things from Signal.** The same commands from a phone number kept for the masjid. The number is
+  registered with Signal on this machine: solve Signal's puzzle, type the code it sends, set a PIN and
+  a name. There is no code to scan and no phone to keep. Your backups hold the account, so a restore
+  brings it back. It needs a small Signal app, on the Development channel only for now. Off until you
+  turn it on.
 - **One list of people.** Each person has one set of permissions, whichever chat app they use. To
   link their Discord or Signal account, press Link and have them send the code. Everyone you had
   added for WhatsApp is still there with the same permissions.
@@ -41,6 +49,10 @@ sysadmin. One `## <version>` heading per release, then short bullets.
 - *Something was changed from a chat app* now says who did it and on which chat app.
 - Turning WhatsApp off with "delete everything" removes phone numbers from the list and keeps
   people who also have Discord or Signal linked.
+- For developers: `commands.json` gains `prefix`; `COMMAND_PREFIX` is gone, use `getCommandPrefix()`.
+  Discord intents are 37376, or 4608 without Message Content. The gateway contract in
+  `docs/SIGNAL_GATEWAY.md` lists the register, verify, PIN, profile and unregister routes, and no
+  linking ones.
 - For developers: `commands/channels.ts`, `commands/pairing.ts`, `commands/receive.ts`, `ai/*`,
   `notify/{discord,signal}-gateway.ts`, `system/{discord,signal}-monitor.ts`,
   `store/{discord,signal,assistant}.ts`. No new dependencies, and no change for apps. Going back

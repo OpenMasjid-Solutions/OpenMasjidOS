@@ -32,13 +32,23 @@ and an app's own commands ask when its author chose so.
 
 | | WhatsApp | Discord | Signal |
 |---|---|---|---|
-| Where to write | The masjid's number, one to one | A direct message to the bot, or `/omos` in a server | The masjid's Signal account, one to one |
-| Needs `!` | Yes | No: everything sent to the bot is for it. `!` works too | Yes |
-| Groups and channels | Never read | Never read. `/omos` is answered privately | Never read |
+| Where to write | The masjid's number, one to one | A direct message to the bot, or a server channel | The masjid's Signal number, one to one |
+| Needs the prefix (`!`) | Yes | In a server channel, unless you use `/omos` or start with the bot's name. Not in a direct message | Yes |
+| Groups and channels | Never read | Only what starts with the prefix or the bot's name. The answer is always private | Never read |
 | Who you are | Your phone number | Your Discord user ID | Your Signal account ID, never your number |
 
-While the AI assistant is on, `!` is not needed anywhere: a listed person's ordinary message is
-read as a request. One that is not a request gets no answer on WhatsApp and Signal, where people
+### Changing what commands start with
+
+`!` is only where it starts. **Settings → Messaging → People → How commands start** takes one to
+three signs, such as `?`, `.` or `::`. Letters, numbers, spaces, quotes and backticks are not
+allowed. There is one prefix for all three chat apps, and every example in a reply uses it. The
+rest of this page writes `!`. With `?`, that is `?os stats`, and `?`, `??` or `?help` for help.
+
+Choose another one if a different bot on your Discord server answers to the same sign, and tell
+your people: the old one stops working at once.
+
+While the AI assistant is on, the prefix is not needed one to one: a listed person's ordinary
+message is read as a request. One that is not a request gets no answer on WhatsApp and Signal, where people
 also just talk; the Discord bot says it can't do that.
 
 ## Adding people
@@ -48,8 +58,9 @@ it), then tick what they may do. A person has one set of permissions, whichever 
 from.
 
 To link a Discord or Signal account, press **Link** beside the person. You get an eight-letter
-code. They send it to the bot, or to the masjid's Signal account, from their own account, and
-that account is linked. The code works once, for ten minutes, on the one app it was made for. A
+code. They send it to the bot as a direct message, or to the masjid's Signal number, from their own
+account, and that account is linked. A code posted in a Discord server channel does nothing, because
+anybody there could have used it. The code works once, for ten minutes, on the one app it was made for. A
 wrong, late or already used code gets no answer at all, like any other message from a stranger.
 
 You can type a Discord user ID in by hand instead. It is a long number, not a name: names can be
@@ -69,14 +80,39 @@ who has not linked anything yet stays.
    somebody and a bot write to each other if they share one.
 4. Turn Discord on, then link people under People.
 
-The bot connects **out** to Discord. No port is opened, and it works without remote access. It
-asks Discord for direct messages only, never for the messages in your server's channels, so
-Discord's *Message Content* switch can stay off.
+The bot connects **out** to Discord. No port is opened, and it works without remote access.
 
-In a server, `/omos` followed by a command does the same thing, and only the person who typed it
-sees the answer. When it asks something, answer the same way: `/omos yes`. You can limit `/omos` to
-certain channels. Somebody not on your list gets nothing back; Discord itself shows them "The
-application did not respond".
+There are three ways to call it:
+
+| | Example | Where | The answer |
+|---|---|---|---|
+| Slash command | `/omos os stats` | A server channel, or a direct message | Only you see it, in the same place |
+| Its name first | `@YourBot os stats` | A server channel, or a direct message | A direct message |
+| The prefix | `!os stats` | A direct message, or a server channel with **Message Content Intent** on | A direct message |
+
+**The bot never writes in a channel.** Whatever is asked there is answered by direct message. If you
+do not accept direct messages from people in that server, you get no answer at all, rather than one
+everybody can read. After `/omos`, answer a question the same way: `/omos yes`.
+
+It pays no attention to anything else said in a channel, with the assistant on or off. You can limit
+all three to certain channels in Settings. Somebody not on your list gets nothing back, in the
+channel or by direct message. After `/omos`, Discord itself shows them "The application did not
+respond".
+
+### Message Content Intent
+
+Discord does not show a bot what people write in a channel, unless the message names the bot, until
+the bot's owner allows it. So the prefix works in a channel only with this on:
+
+1. Open <https://discord.com/developers/applications> and choose your app.
+2. Open **Bot**.
+3. Under **Privileged Gateway Intents**, turn on **Message Content Intent**.
+4. Press **Save**, then switch Discord off and on again in Settings.
+
+Without it, `/omos`, the bot's name and direct messages all work as before, and Settings says what is
+missing. With it on, the bot receives every message in the channels it can see. OpenMasjidOS lets go
+of each one that is not meant for it without keeping or logging it. If you would rather it did not
+receive them, leave it off.
 
 You can use a bot you already have. Its other commands are left alone.
 
@@ -89,25 +125,35 @@ Signal has no official way for a server to do this. OpenMasjidOS talks to
 [signal-cli](https://github.com/AsamK/signal-cli) through a small separate app, the **Signal
 app** (`signal-gateway`), which holds the account and asks for a key on every request.
 
-> **That app is not in the App Store yet.** Until it is, Signal can only be used with a gateway
-> you run yourself. [SIGNAL_GATEWAY.md](SIGNAL_GATEWAY.md) is the exact contract for both.
+> **That app is offered on the Development channel only for now.** On Stable, Signal can only be
+> used with a gateway you run yourself, and Settings says so.
+> [SIGNAL_GATEWAY.md](SIGNAL_GATEWAY.md) is the exact contract for both.
 
-Use a Signal account kept for the masjid. Everything that account receives passes through this
-server, so it should not be a volunteer's own.
+**Use a phone number kept for the masjid.** This server becomes that number's Signal, so registering
+it here takes it off any phone or Signal app that uses it now. It only has to be able to get one
+text message or call. No phone is needed afterwards.
 
-1. Turn Signal on, install the Signal app, and press **Show the code to scan**.
-2. On the phone with the masjid's Signal account: Signal → Settings → Linked devices → link a new
-   device, and scan the code.
-3. Link people under People.
+1. Turn Signal on, press **Install now**, then come back to this page.
+2. Type the number. Open Signal's captcha page, solve the puzzle, copy the link behind "Open Signal"
+   and paste it. Choose a text message or a voice call and press **Send verification code**.
+3. Type the code. Make up a **registration PIN** and write it down: it stops anybody else
+   registering the number, and it is never shown again. If the number was locked with a PIN before,
+   give that one too. Check the display name and press **Finish registration**.
+4. Link people under People.
+
+Afterwards the same page shows the number, lets you change its name and PIN, and sends a test
+message. **Unregister & remove** takes the number off Signal and deletes the account from this
+machine.
 
 If you type the address of a gateway of your own that already holds one Signal account, that
-account is used. With several, link a new one here.
+account is used. With several, type the number of the one to use.
 
 A gateway that answers **without** a key is refused, and is never sent one: anyone on the
 masjid's network could read its messages and write as the masjid.
 
-Signal unlinks a device that has not been used for about a month. You get an alert, by email or
-webhook, and link it again.
+Your backups hold the account, so restoring one brings the number back with nothing to register.
+
+If Signal stops working you get an alert by email or webhook.
 
 ## The AI assistant
 
@@ -226,7 +272,7 @@ only, because the chat app in question could not deliver them.
 ## Honest limits
 
 - **A backup restored on a second machine makes two bots.** Both sign in as the same Discord bot
-  or Signal device, and both run every command. Turn the chat apps off on one of them.
+  or Signal number, and both run every command. Turn the chat apps off on one of them.
 - **The assistant can misunderstand.** In our own test the smaller model read about three requests
   in four as they were meant. That is what the YES is for: read the line before you send it. It is
   best at one plain request at a time, in English, and it reads "delete" or "uninstall" an app as

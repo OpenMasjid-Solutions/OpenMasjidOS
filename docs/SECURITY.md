@@ -954,17 +954,25 @@ allowed.
   every file sent to the account before anybody is checked; OpenMasjidOS never fetches a stranger's
   and has it deleted, normally at once, though a backup made in that moment can contain it. A wrong,
   late or used pairing code is a stranger's message like any other. A code is eight characters, lasts
-  ten minutes, works once and only on the chat app it was made for.
+  ten minutes, works once and only on the chat app it was made for, and is ignored in a channel where
+  other people could read it.
 - **Nobody is known by a name.** Discord people are their numeric user id, Signal people their
   account id. "Anyone in this server" does not exist.
 - **Chat apps are kept apart.** Questions, menus and confirmations belong to one person on one
   chat app. A YES sent anywhere else, or by anyone else, answers nothing.
+- **The Discord bot never writes in a channel.** What is asked there with the prefix or the bot's name
+  is answered by direct message, or not at all; `/omos` answers only the person who typed it. If you
+  turn on Message Content Intent, Discord sends the bot every message in the channels it can see.
+  OpenMasjidOS keeps and logs none of them.
 - **No port is opened.** WhatsApp, Discord and Signal are all connections this server makes.
 - **Never possible from a chat app:** agreeing to run an app that is held for review, restarting
   the machine, reading logs, updating OpenMasjidOS, removing an app, or changing any setting.
 - **The Discord token and the Signal key** are in `config/discord.json` and `config/signal.json`,
   readable only by the server, never sent back to a browser and never logged. A backup contains
   them.
+- **The masjid's Signal account lives on this machine and in its backups.** Whoever has a backup can
+  write as the masjid. The registration PIN stops somebody else registering the number, and is not
+  stored anywhere here. The captcha, the code, the PIN and the number are never logged.
 - **A Signal gateway must ask for its key.** OpenMasjidOS first asks it a question without one; if
   it answers, it is refused, because anybody on the network could read the masjid's messages.
 

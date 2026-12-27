@@ -178,6 +178,7 @@ app’s responsibility now, not the platform’s.
 
 **Settings → Messaging → WhatsApp → Commands**, off by default. Turn it on, then add the people you
 trust under **People** and tick what each of them may do. Then they can message the masjid's number.
+Commands start with `!` unless you choose another sign there; this page writes `!`.
 The same commands work from Discord and Signal, and the optional AI assistant understands plain
 English: [CHAT_CONTROL.md](CHAT_CONTROL.md).
 
