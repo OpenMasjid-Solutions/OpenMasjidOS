@@ -2,7 +2,6 @@
   "common": {
     "loading": "Loading…",
     "save": "Save changes",
-    "saving": "Saving…",
     "saved": "Changes saved",
     "cancel": "Cancel",
     "close": "Close",
@@ -10,7 +9,6 @@
     "starting": "Starting…",
     "sessionClosed": "Session closed",
     "clock": "Clock",
-    "dialog": "Dialog",
     "continue": "Continue",
     "tryAgain": "Try again",
     "copy": "Copy",
@@ -29,7 +27,6 @@
   },
   "files": {
     "title": "Files",
-    "subtitle": "Browse the files and data for OpenMasjidOS and your apps.",
     "home": "Home",
     "newFolder": "New folder",
     "newFolderPrompt": "Folder name",
@@ -50,17 +47,12 @@
     "replaceConfirm": "Replace it",
     "replaceKeep": "Keep the old one",
     "genericError": "Something went wrong. Please try again.",
-    "save": "Save",
     "saved": "File saved",
     "protectedTag": "Private",
     "protectedHint": "These files are kept private. You can change your settings in Settings, and manage each app from its own page.",
-    "breadcrumbs": "Folders",
-    "renameConfirm": "Save name",
-    "renameCancel": "Cancel renaming"
+    "breadcrumbs": "Folders"
   },
   "windows": {
-    "open": "Open window",
-    "minimized": "Minimized — click to reopen",
     "controls": "Window controls",
     "minimize": "Minimize",
     "fullscreen": "Fullscreen"
@@ -144,7 +136,6 @@
   "actions": {
     "open": "Open",
     "start": "Start",
-    "stop": "Turn off",
     "shutdown": "Shut down",
     "restart": "Restart",
     "uninstall": "Uninstall",
@@ -152,7 +143,6 @@
     "unpin": "Remove from top bar",
     "viewLogs": "View logs",
     "shell": "Open shell",
-    "options": "App options",
     "install": "Install",
     "remove": "Remove"
   },
@@ -175,15 +165,13 @@
     "provenance": "If you know where this backup came from and you trust it, you can start the app. If you're not sure, leave it off and ask whoever gave you the backup.",
     "ack": "I understand the risk and want to start it anyway.",
     "startAnyway": "Start anyway",
-    "whyBlocked": "Why it can't start",
-    "starting": "Starting the app…"
+    "whyBlocked": "Why it can't start"
   },
   "appCard": {
     "removeTitle": "Remove {{name}}?",
     "removeBody": "This turns the app off and removes it from your dashboard. Its data is kept unless you tick the box.",
     "removeData": "Also delete this app's data (cannot be undone)",
     "removeConfirm": "Remove app",
-    "removing": "Removing the app…",
     "checkUpdate": "Check for update",
     "checking": "Checking for updates…",
     "upToDate": "This app already has the newest version in the App Store.",
@@ -202,7 +190,6 @@
   },
   "store": {
     "title": "App Store",
-    "subtitle": "Find and install apps for your masjid",
     "search": "Search apps",
     "empty": "No apps available yet",
     "emptyHint": "The app list is on its way. Check back soon.",
@@ -236,7 +223,6 @@
     "envPlaceholder": "KEY=value\nANOTHER=value",
     "check": "Check file",
     "checking": "Checking…",
-    "servicesFound": "Found {{count}} service(s): {{names}}",
     "dangersTitle": "This app asks for powerful permissions:",
     "refusalsTitle": "This app can't be installed:",
     "refusalsBody": "It tries to open another app's data, which is never allowed, even if you agree to the risk. Ask whoever gave you this file to remove that part.",
@@ -244,7 +230,6 @@
     "shareOnlineHint": "Let people outside your masjid open {{name}} over the internet. Leave this off and it stays on your network only. You can change it later in Settings.",
     "thisApp": "this app",
     "install": "Install custom app",
-    "installing": "Installing…",
     "nameRequired": "Please give the app a name.",
     "composeRequired": "Please paste a Compose file.",
     "error": "Something went wrong. Please try again.",
@@ -253,14 +238,12 @@
   },
   "community": {
     "title": "Custom apps",
-    "subtitle": "Install community apps from app stores, or paste your own Docker Compose file.",
     "tabCommunity": "Community",
     "tabCompose": "Compose file",
     "search": "Search community apps",
     "repos": "App stores",
     "addRepoPlaceholder": "https://github.com/.../archive/refs/heads/main.zip",
     "addRepoCta": "Add",
-    "adding": "Adding…",
     "removeRepo": "Remove",
     "noRepos": "No app stores yet. Add a CasaOS-compatible app store to browse community apps.",
     "loadingApps": "Loading community apps…",
@@ -273,17 +256,9 @@
     "installing": "Installing… downloading the app, this can take a minute."
   },
   "appDetail": {
-    "back": "Back to dashboard",
-    "running": "This app is running",
-    "stopped": "This app is turned off",
-    "controls": "Controls",
     "logs": "Logs",
-    "refreshLogs": "Refresh logs",
     "noLogs": "No logs yet.",
-    "openIn": "Open app",
     "notFound": "We couldn't find that app.",
-    "internet": "Internet access",
-    "internetShare": "Share this app over the internet",
     "internetAt": "Anyone with the link can reach it at {{url}}",
     "internetPending": "Shared. It will get an internet address once Remote access is set up.",
     "internetOff": "Not shared online, so the public can’t reach it. If you manage OpenMasjidOS from outside the masjid, you can still open it from this dashboard.",
