@@ -449,7 +449,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   .c-fsec summary { min-block-size: 44px; }
   .c-table th button::after { content: ''; position: absolute; inset: -13px calc(var(--pad) * -0.5); }
   .c-filters__links { gap: 0; }
-  .c-filters__links .c-link { min-block-size: 44px; }
+  .c-filters__links .c-link { display: grid; align-items: center; min-block-size: 44px; }
   .c-panel__head { grid-template-columns: 44px minmax(0, 1fr) 44px; }
   .c-panel__tabs { block-size: 44px; }
 }

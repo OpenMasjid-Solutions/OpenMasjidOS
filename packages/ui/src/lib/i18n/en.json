@@ -1273,10 +1273,6 @@
         "fromTo": "{{days}}, {{start}} to {{end}}"
       }
     },
-    "soon": {
-      "title": "This page isn't ready yet",
-      "body": "It's coming in a later update. Everything you can do today is still where it was."
-    },
     "store": {
       "show": "Which apps to show",
       "all": "All",
@@ -1434,7 +1430,122 @@
       "noPhone": "No WhatsApp number on your account"
     },
     "dashboard": {},
-    "activity": {},
+    "activity": {
+      "search": "Search activity",
+      "range": "How far back",
+      "ranges": {
+        "day": "1D",
+        "days": "3D",
+        "week": "1W",
+        "month": "1M"
+      },
+      "category": "Category",
+      "event": "Event",
+      "description": "Description",
+      "importance": "Importance",
+      "when": "Date / Time",
+      "categories": {
+        "apps": "Apps",
+        "alerts": "Alerts",
+        "system": "System",
+        "remote": "Remote access",
+        "account": "Account",
+        "backups": "Backups"
+      },
+      "other": "Other",
+      "appLogs": "App logs",
+      "alertSettings": "Alert settings",
+      "download": "Download",
+      "seeIn": "See {{what}} in {{page}}",
+      "emptyTitle": "Nothing has happened yet",
+      "emptyBody": "When an app is turned on or off, someone signs in or a backup is made, you'll see it here.",
+      "quietTitle": "Nothing has happened in this time",
+      "showMonth": "Show the last month",
+      "failedTitle": "Couldn't load the activity",
+      "failedBody": "Nothing is lost, and what happens is still written down. Try again in a moment.",
+      "appInstalled": {
+        "name": "App installed",
+        "says": "{{app}} was installed.",
+        "version": "{{app}} was installed, version {{version}}."
+      },
+      "appUpdated": {
+        "name": "App updated",
+        "says": "{{app}} was updated.",
+        "to": "{{app}} was updated to {{to}}.",
+        "fromTo": "{{app}} was updated to {{to}}, from {{from}}."
+      },
+      "appRemoved": {
+        "name": "App removed",
+        "says": "{{app}} was removed."
+      },
+      "appStarted": {
+        "name": "App turned on",
+        "says": "{{app}} was turned on."
+      },
+      "appStopped": {
+        "name": "App turned off",
+        "says": "{{app}} was turned off."
+      },
+      "appRestarted": {
+        "name": "App restarted",
+        "says": "{{app}} was restarted."
+      },
+      "appCrashed": {
+        "name": "App went offline",
+        "says": "{{app}} stopped unexpectedly.",
+        "says_other": "{{app}} stopped unexpectedly, {{count, number}} times."
+      },
+      "appAlert": {
+        "name": "Alert from an app",
+        "says": "{{app}}: {{alert}}",
+        "says_other": "{{app}}: {{alert}}, {{count, number}} times"
+      },
+      "systemStarted": {
+        "name": "System started",
+        "says": "OpenMasjidOS started.",
+        "says_other": "OpenMasjidOS started {{count, number}} times."
+      },
+      "systemUpdated": {
+        "name": "System updated",
+        "says": "OpenMasjidOS was updated to {{to}}, from {{from}}."
+      },
+      "remoteUp": {
+        "name": "Remote access on",
+        "says": "Remote access started working."
+      },
+      "remoteDown": {
+        "name": "Remote access off",
+        "says": "It stopped working, or it was turned off."
+      },
+      "signedIn": {
+        "name": "Signed in",
+        "here": "Someone signed in on the masjid's network.",
+        "outside": "Someone signed in from outside the masjid."
+      },
+      "signInFailed": {
+        "name": "Sign-in refused",
+        "here": "Someone couldn't sign in on the masjid's network.",
+        "here_other": "Someone couldn't sign in on the masjid's network, {{count, number}} times.",
+        "outside": "Someone couldn't sign in from outside the masjid.",
+        "outside_other": "Someone couldn't sign in from outside the masjid, {{count, number}} times."
+      },
+      "password": {
+        "name": "Password changed",
+        "says": "The dashboard password was changed."
+      },
+      "backupDone": {
+        "name": "Backup finished",
+        "says": "A backup was made."
+      },
+      "backupFailed": {
+        "name": "Backup failed",
+        "says": "A backup couldn't be finished."
+      },
+      "newer": {
+        "name": "Something new",
+        "says": "Reload this page to see what this was."
+      }
+    },
     "kit": {
       "title": "Component sheet",
       "theme": "Theme",

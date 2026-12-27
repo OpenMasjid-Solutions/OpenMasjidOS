@@ -127,9 +127,9 @@ test('the app list is polled by the shell, which every page relies on', () => {
   assert.match(read('console', 'shell', 'AppTabs.tsx'), /apps\.list\.useQuery\(undefined, \{ refetchInterval: 8000 \}\)/);
 });
 
-test('every page in the rail has a route, and Activity stays out until there is any', () => {
+test('every page in the rail has a route', () => {
   const root = read('Root.tsx');
   const pages = [...read('console', 'shell', 'pages.ts').matchAll(/\{ to: '([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(pages, ['/', '/topology', '/devices', '/apps', '/store', '/files', '/settings', '/alerts']);
+  assert.deepEqual(pages, ['/', '/topology', '/devices', '/apps', '/store', '/files', '/settings', '/activity', '/alerts']);
   for (const to of pages) assert.ok(root.includes(`<Route path="${to}" `), to);
 });

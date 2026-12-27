@@ -31,9 +31,8 @@ const Topology = lazy(() => import('./routes/Topology').then((m) => ({ default: 
 const Devices = lazy(() => import('./routes/Devices').then((m) => ({ default: m.Devices })));
 const Apps = lazy(() => import('./routes/Apps').then((m) => ({ default: m.Apps })));
 const ToAppPanel = lazy(() => import('./routes/Apps').then((m) => ({ default: m.ToAppPanel })));
+const Activity = lazy(() => import('./routes/Activity').then((m) => ({ default: m.Activity })));
 const Alerts = lazy(() => import('./routes/Alerts').then((m) => ({ default: m.Alerts })));
-// The console page that is not built yet (console/Placeholders.tsx).
-const Soon = lazy(() => import('./console/Placeholders').then((m) => ({ default: m.Soon })));
 // The primitive gallery. Lazy like every other non-Dashboard route, so it costs
 // nothing on the path a masjid actually uses.
 const DesignSystem = lazy(() => import('./routes/DesignSystem').then((m) => ({ default: m.DesignSystem })));
@@ -117,7 +116,7 @@ export function Root() {
             <Route path="/devices" element={<Devices />} />
             <Route path="/apps" element={<Apps />} />
             <Route path="/apps/:id" element={<ToAppPanel />} />
-            <Route path="/activity" element={<Soon page="activity" />} />
+            <Route path="/activity" element={<Activity />} />
             <Route path="/alerts" element={<Alerts />} />
             <Route path="/files" element={<Files />} />
             <Route path="/settings" element={<Settings />} />
