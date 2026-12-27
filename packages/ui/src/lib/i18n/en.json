@@ -81,8 +81,6 @@
   "auth": {
     "setupTitle": "Welcome to OpenMasjidOS",
     "setupSubtitle": "Let's create your admin account to get started.",
-    "loginTitle": "Welcome back",
-    "loginSubtitle": "Sign in to manage your masjid's apps.",
     "unreachableTitle": "Can't reach OpenMasjidOS right now",
     "unreachableBody": "It may be restarting. This page keeps trying, and carries on by itself as soon as it answers.",
     "retryNow": "Try again now",
@@ -96,7 +94,6 @@
     "passwordHint": "Use at least 12 characters. This account controls the whole server.",
     "createAccount": "Create account",
     "signIn": "Sign in",
-    "working": "Just a moment…",
     "or": "or",
     "restore": "Restore from a backup",
     "restoreUploading": "Uploading backup…",
@@ -884,7 +881,8 @@
     "notFoundHint": "The page you're looking for doesn't exist.",
     "goHome": "Go to Dashboard",
     "boundary": "Something went wrong here. Try closing and reopening this window.",
-    "pageLoad": "This page couldn't be opened. OpenMasjidOS may have been updated since you opened the dashboard — reloading the page fixes that.",
+    "pageLoadTitle": "This page couldn't be opened",
+    "pageLoad": "OpenMasjidOS may have been updated since you opened the dashboard. Reloading the page fixes that.",
     "reload": "Reload the page"
   },
   "updateAll": {

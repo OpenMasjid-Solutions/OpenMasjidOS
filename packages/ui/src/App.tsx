@@ -45,7 +45,7 @@ const router = createBrowserRouter([
     ),
     // Without one the router shows its own, with the error's stack in it.
     errorElement: (
-      <div className="auth-wrap">
+      <div className="signin">
         <PageLoadFailed />
       </div>
     ),

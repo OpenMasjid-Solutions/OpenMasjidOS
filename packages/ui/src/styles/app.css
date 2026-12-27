@@ -985,16 +985,6 @@ button {
   pointer-events: none;
 }
 
-/* ── Auth screen ────────────────────────────────────────────────────────── */
-.auth-wrap {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 1.5rem;
-}
-.auth-card { width: min(26rem, 100%); padding: 2rem; }
-.auth-logo { display: flex; justify-content: center; color: var(--color-primary); margin-block-end: 1rem; }
-
 /* ── "What's new" (Settings → Advanced) ─────────────────────────────────────
    All colours/spacing come from theme tokens so both themes work, and every
    inline-start property is logical so the list reads correctly in RTL. */

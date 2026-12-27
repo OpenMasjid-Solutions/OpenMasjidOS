@@ -7,6 +7,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { CircleAlert } from 'lucide-react';
 import { trpc } from './lib/trpc';
 import { getCsrf } from './lib/session';
 import { errorText } from './lib/errors';
@@ -14,6 +15,8 @@ import { setRemoteOpener, setRemoteSession } from './lib/apps';
 import { useToast } from './components/ToastProvider';
 import { AuthScreen } from './components/AuthScreen';
 import { ConsoleShell } from './console/shell/ConsoleShell';
+import { Button } from './console/Button';
+import { EmptyState } from './console/EmptyState';
 import { Skeleton } from './console/Skeleton';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MasjidMark } from './components/Glyphs';
@@ -150,13 +153,14 @@ function Loading() {
 export function PageLoadFailed() {
   const { t } = useTranslation();
   return (
-    <div className="glass panel">
-      <div className="empty-state">
-        <p>{t('errors.pageLoad')}</p>
-        <button className="btn btn--primary" style={{ marginBlockStart: '1rem' }} onClick={() => window.location.reload()}>
-          {t('errors.reload')}
-        </button>
-      </div>
+    <div className="console">
+      <EmptyState
+        icon={CircleAlert}
+        title={t('errors.pageLoadTitle')}
+        action={<Button onClick={() => window.location.reload()}>{t('errors.reload')}</Button>}
+      >
+        {t('errors.pageLoad')}
+      </EmptyState>
     </div>
   );
 }
@@ -175,21 +179,20 @@ function Unreachable({ retrying, onRetry }: { retrying: boolean; onRetry: () => 
     return () => clearInterval(id);
   }, [onRetry]);
   return (
-    <div className="auth-wrap">
-      <div className="auth-card glass-raised" role="status">
-        <div className="auth-logo">
-          <MasjidMark size={48} />
+    <main className="signin">
+      <div className="signin__box console">
+        <div className="signin__brand">
+          <MasjidMark size={32} className="signin__mark" />
+          <span>OpenMasjidOS</span>
         </div>
-        <h1 className="page-title" style={{ textAlign: 'center', fontSize: '1.5rem' }}>
-          {t('auth.unreachableTitle')}
-        </h1>
-        <p className="page-sub" style={{ textAlign: 'center', marginBlockEnd: '1.25rem' }}>
-          {t('auth.unreachableBody')}
-        </p>
-        <button className="btn btn--primary btn--block" disabled={retrying} onClick={onRetry}>
-          {retrying ? t('auth.working') : t('auth.retryNow')}
-        </button>
+        <div className="signin__form" role="status">
+          <h1>{t('auth.unreachableTitle')}</h1>
+          <p>{t('auth.unreachableBody')}</p>
+        </div>
+        <Button kind="solid" busy={retrying} onClick={onRetry}>
+          {t('auth.retryNow')}
+        </Button>
       </div>
-    </div>
+    </main>
   );
 }

@@ -293,7 +293,7 @@ test('THE ROUTER NEVER SHOWS ITS OWN ERROR PAGE, which has the stack in it', () 
   assert.match(app, /createBrowserRouter\(\[/, 'only this kind of router can ask before Back');
   assert.doesNotMatch(app, /\bBrowserRouter\b/);
   assert.equal(app.match(/<LeaveGuard \/>/g)?.length, 1);
-  assert.match(app, /errorElement: \(\s*<div className="auth-wrap">\s*<PageLoadFailed \/>\s*<\/div>\s*\)/);
+  assert.match(app, /errorElement: \(\s*<div className="signin">\s*<PageLoadFailed \/>\s*<\/div>\s*\)/);
   assert.ok(app.indexOf('createBrowserRouter([') < app.indexOf('export function App'), 'made once: StrictMode renders App twice');
 });
 
