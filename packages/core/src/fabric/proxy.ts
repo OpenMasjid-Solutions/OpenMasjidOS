@@ -3,10 +3,10 @@
 /**
  * The ONE HTTP client the platform uses to call an installed app.
  *
- * Two callers today: the app-to-app broker (fabric/appLink.ts, relaying one app's
- * call to another) and admin commands (fabric/appCommands.ts, the platform calling
- * an app on its own behalf). They differ only in who the call is FROM; everything
- * that makes the call safe is here, once:
+ * Its callers: the app-to-app broker (fabric/appLink.ts, relaying one app's call to
+ * another), and the platform on its own behalf, for admin commands (fabric/appCommands.ts)
+ * and for the dashboard (fabric/ask.ts). They differ only in who the call is FROM;
+ * everything that makes the call safe is here, once:
  *
  *   - Raw http.request, so redirects are NEVER followed. An app that answers 302
  *     must not be able to point the platform at another host.
