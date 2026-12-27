@@ -313,7 +313,7 @@ same address into five apps:
 
 The dashboard opens your app at an exact place: this screen, that kiosk. Such a link **opens and
 highlights, and never does anything**: showing something else, flashing, pairing, saving and sending
-wait for a person to press the button. The rules are in `APP_MANIFEST_SPEC.md` → *Links into your app*.
+wait for a person to press the button. The rules are in `APP_MANIFEST_SPEC.md` → *Links into an app*.
 
 ---
 

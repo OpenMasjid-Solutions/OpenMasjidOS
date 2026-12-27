@@ -446,7 +446,7 @@ POST /fabric/topology/snapshot     ← on your app's own web port
 - **Work `next` out with your own scheduler**, time zone and rules included: the dashboard only shows
   it (*On screens now*). Somebody's change with no end time has no `next`, so send `null`.
 
-## Links into your app (`/open/<app>?to=…`)
+## Links into an app (`/open/<app>?to=…`)
 
 The dashboard sends people to an exact place in your app: this screen, that kiosk, the form for adding
 a camera. The place is a **path and query on your own address**, for example `/?screen=hall-1` or
@@ -604,7 +604,7 @@ those routes are LAN-only (platform-enforced, and you should enforce it too).
 
 **Opened from outside — even if you never ask for `tunnel: true`** (platform 0.51.2-dev.16+). When the
 admin manages OpenMasjidOS from outside the masjid, the dashboard can open EVERY app with a web page at
-`https://<domain>/<path>/`, shared or not, or at an exact place under it (*Links into your app*, above). *Single sign-on from outside the masjid*, above, says how the admin arrives, what your
+`https://<domain>/<path>/`, shared or not, or at an exact place under it (*Links into an app*, above). *Single sign-on from outside the masjid*, above, says how the admin arrives, what your
 `Cookie` header then carries (your own cookies, and your access token as `omos_session` — never the
 dashboard's session) and what happens to a `Set-Cookie` for a platform cookie name.
 
