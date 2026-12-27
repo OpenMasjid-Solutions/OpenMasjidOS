@@ -194,7 +194,7 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
         <span className="c-skel__bar dash__soon" aria-hidden />
       ) : (
         <p className="dash__calm">
-          <CircleCheck className="c-icon" aria-hidden />
+          {!unsure && <CircleCheck className="c-icon" aria-hidden />}
           {unsure ? t('console.attention.clearSoFar') : t('console.attention.clear')}
         </p>
       )}

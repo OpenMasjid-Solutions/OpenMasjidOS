@@ -301,6 +301,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   .c-btn--sm { block-size: var(--control-h); }
   .c-btn::after, .c-seg button::after { content: ''; position: absolute; inset: -3px 0; }
   .c-seg button { flex: 1 0 44px; } /* not a min-inline-size: that would let a long word out of its part */
+  .c-seg--line button { flex: none; min-inline-size: 44px; } /* as wide as its words here, so the box has to count the 44px */
   .c-link, .c-details summary { position: relative; }
   .c-link::after, .c-details summary::after { content: ''; position: absolute; inset: calc(50% - 22px) min(0px, 50% - 22px); }
   .c-toggle::before { content: ''; position: absolute; inset: -13px -4px; }

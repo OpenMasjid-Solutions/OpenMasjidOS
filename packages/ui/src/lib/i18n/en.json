@@ -955,7 +955,7 @@
     "attention": {
       "title": "Needs attention",
       "clear": "Nothing needs attention.",
-      "clearSoFar": "Nothing needs attention, as far as we could check.",
+      "clearSoFar": "We couldn't check everything just now. Nothing we could check needs attention.",
       "more_one": "{{count}} more device needs a look",
       "more_other": "{{count}} more devices need a look",
       "noAlerts": "Nobody is told when something goes wrong",

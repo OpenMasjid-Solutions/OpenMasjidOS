@@ -65,7 +65,7 @@
 .dash__figures dt { color: var(--text-3); font-size: var(--fs-small); }
 .dash__figures dd { margin: 0; color: var(--text-1); font-size: var(--fs-page); font-weight: 600; }
 /* Not real money: said in the colour of a warning. */
-.dash__bar .c-tag { color: var(--warn); }
+.dash__bar .c-tag { border: 1px solid; background: none; color: var(--warn); }
 .dash__currency { margin-block-end: calc(var(--gap) / 2); color: var(--text-1); font-weight: 600; }
 
 /* ── Tiles and health ──────────────────────────────────── */
