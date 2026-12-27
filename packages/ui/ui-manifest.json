@@ -22,7 +22,6 @@
   },
   "stylesheetOrder": [
     "@fontsource-variable/inter",
-    "@fontsource-variable/space-grotesk",
     "../index.css",
     "./tokens.css",
     "./app.css"
