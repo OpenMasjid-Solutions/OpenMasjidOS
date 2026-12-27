@@ -302,11 +302,79 @@ test('what the machine recorded about itself is private', async () => {
   assert.ok(isProtectedError(() => m.removeEntry('/.records')));
 });
 
-test('the apps folder itself cannot be renamed or deleted', async () => {
+test('THE APPS FOLDER CANNOT BE RENAMED OR DELETED, however it is written', async () => {
+  const { m, dir } = freshManager();
+  // `apps/` walked past the check: a trailing slash made it another string for the same folder.
+  for (const p of ['/apps', 'apps', 'apps/', '/apps/', '/apps//', './apps', '/./apps/.', '//apps', '\\apps\\', '/notes/../apps/', '/apps/donations/..']) {
+    assert.ok(isProtectedError(() => m.removeEntry(p)), `removeEntry must refuse ${p}`);
+    assert.ok(isProtectedError(() => m.renameEntry(p, 'apps-old')), `renameEntry must refuse ${p}`);
+    await assert.doesNotReject(m.listDir(p), `but browsing ${p} still works`);
+  }
+  assert.ok(fs.existsSync(path.join(dir, 'apps', 'donations', 'compose.yml')), 'and it is all still there');
+  // Disks that ignore capitals: `APPS` is the same folder there, and one of the masjid's own anywhere else.
+  if (fs.existsSync(path.join(dir, 'APPS'))) {
+    assert.ok(isProtectedError(() => m.removeEntry('/APPS')));
+    assert.ok(isProtectedError(() => m.renameEntry('/APPS', 'x')));
+    assert.ok(isProtectedError(() => m.removeEntry('/APPS/donations')));
+    assert.ok(isProtectedError(() => m.readTextFile('/APPS/donations/meta.json')));
+    assert.ok(isProtectedError(() => m.readTextFile('/Config/auth.json')));
+  } else {
+    m.makeDir('/', 'APPS');
+    m.renameEntry('/APPS', 'Apps from the old server');
+    m.removeEntry('/Apps from the old server');
+  }
+  assert.ok(fs.existsSync(path.join(dir, 'apps', 'donations', 'compose.yml')));
+});
+
+test('NOTHING CAN BE PUT WHERE THE APPS FOLDER IS', () => {
+  const { m, dir } = freshManager();
+  m.makeDir('/', 'mine');
+  for (const name of ['apps', 'apps/', './apps', ' apps ']) {
+    assert.throws(() => m.makeDir('/', name), { code: 'EXISTS' }, `a new folder over it: ${name}`);
+    assert.throws(() => m.renameEntry('/mine', name), { code: 'EXISTS' }, `a folder renamed onto it: ${name}`);
+    assert.throws(() => m.renameEntry('/notes.txt', name), { code: 'EXISTS' }, `a file renamed onto it: ${name}`);
+    assert.throws(() => m.uploadPath('/', name), { code: 'IS_DIR' }, `an upload over it: ${name}`);
+  }
+  assert.throws(() => m.writeTextFile('/apps', 'x'), { code: 'IS_DIR' });
+  assert.throws(() => m.writeTextFile('/apps/', 'x'), { code: 'IS_DIR' });
+  const temp = path.join(dir, '.upload-x.tmp');
+  fs.writeFileSync(temp, 'x');
+  assert.throws(() => m.placeUpload(temp, path.join(dir, 'apps'), true), 'even once the admin agreed to replace');
+  assert.ok(fs.existsSync(path.join(dir, 'apps', 'donations', 'compose.yml')));
+  // Not even when it is gone: what is put there is run.
+  fs.rmSync(path.join(dir, 'apps'), { recursive: true });
+  assert.ok(isProtectedError(() => m.renameEntry('/mine', 'apps')));
+});
+
+test('A LINK IS NO WAY ROUND TO THE APPS FOLDER, and is itself only a link', async (t) => {
+  const { m, dir } = freshManager();
+  const inApp = path.join(dir, 'apps', 'donations', 'data');
+  try {
+    fs.symlinkSync(dir, path.join(inApp, 'top')); // an app can make these in its own folder
+    fs.symlinkSync(path.join(dir, 'apps'), path.join(dir, 'shortcut'));
+  } catch {
+    t.skip('cannot create symlinks on this platform (needs Linux or Developer Mode)');
+    return;
+  }
+  const top = '/apps/donations/data/top';
+  for (const p of [`${top}/apps`, `${top}/apps/`, `${top}/apps/donations`, '/shortcut/donations']) {
+    assert.ok(isProtectedError(() => m.removeEntry(p)), `removeEntry must refuse ${p}`);
+    assert.ok(isProtectedError(() => m.renameEntry(p, 'gone')), `renameEntry must refuse ${p}`);
+    await assert.doesNotReject(m.listDir(p), `but browsing ${p} still works`);
+  }
+  // The link itself may go: nothing it points at does. `shortcut/` used to mean the target.
+  m.renameEntry('/shortcut/', 'link');
+  m.removeEntry('/link/');
+  assert.equal(fs.lstatSync(path.join(dir, 'link'), { throwIfNoEntry: false }), undefined);
+  assert.ok(fs.existsSync(path.join(dir, 'apps', 'donations', 'compose.yml')));
+});
+
+test('the listing says which folders open but keep their name', async () => {
   const { m } = freshManager();
-  assert.ok(isProtectedError(() => m.removeEntry('/apps')));
-  assert.ok(isProtectedError(() => m.renameEntry('/apps', 'apps-old')));
-  await assert.doesNotReject(m.listDir('/apps'), 'but browsing it still works');
+  const kept = async (p: string) => (await m.listDir(p)).entries.filter((e) => e.keep).map((e) => e.name);
+  assert.deepEqual(await kept('/'), ['apps']);
+  assert.deepEqual(await kept('/apps'), ['donations'], "an app's own folder, whose buttons only ever failed");
+  assert.deepEqual(await kept('/apps/donations'), []);
 });
 
 test('backup and restore do not depend on this module', () => {
