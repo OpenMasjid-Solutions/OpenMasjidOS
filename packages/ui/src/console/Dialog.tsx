@@ -35,7 +35,7 @@ const landing = () =>
 
 export function Dialog({ open, onClose, title, children, actions, initialFocus, locked }: DialogProps) {
   // Read while rendering, not in an effect: by the time an effect here runs, Radix has
-  // already moved the focus into the dialog (components/Modal.tsx says the same).
+  // already moved the focus into the dialog.
   const cameFrom = useRef<HTMLElement[]>([]);
   const wasOpen = useRef(false);
   if (open && !wasOpen.current) cameFrom.current = trailOf(focusedNow());

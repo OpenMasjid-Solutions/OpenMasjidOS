@@ -12,12 +12,12 @@ import { trpc } from './lib/trpc';
 import { getCsrf } from './lib/session';
 import { errorText } from './lib/errors';
 import { setRemoteOpener, setRemoteSession } from './lib/apps';
-import { useToast } from './components/ToastProvider';
 import { AuthScreen } from './components/AuthScreen';
 import { ConsoleShell } from './console/shell/ConsoleShell';
 import { Button } from './console/Button';
 import { EmptyState } from './console/EmptyState';
 import { Skeleton } from './console/Skeleton';
+import { showToast } from './console/Toast';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MasjidMark } from './components/Glyphs';
 import { Dashboard } from './routes/Dashboard';
@@ -67,7 +67,6 @@ export function Root() {
   });
   const utils = trpc.useUtils();
   const reload = () => utils.auth.me.invalidate();
-  const { toast } = useToast();
   const { t } = useTranslation();
   const location = useLocation();
 
@@ -94,7 +93,7 @@ export function Root() {
     // else is the transport's — "Unable to transform response from server" for a
     // closed door, a JSON parse error for Cloudflare's 502 page while the core
     // restarts — and is no use to an admin.
-    (err) => toast(errorText(err, t('errors.openApp')), 'error'),
+    (err) => showToast(errorText(err, t('errors.openApp')), { tone: 'bad' }),
   );
 
   return (

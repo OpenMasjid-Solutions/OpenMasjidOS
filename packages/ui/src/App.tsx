@@ -8,7 +8,6 @@ import { trpc } from './lib/trpc';
 import { makeTrpcClient } from './lib/trpcClient';
 import { isSignedOut } from './lib/errors';
 import { clearCsrf } from './lib/session';
-import { ToastProvider } from './components/ToastProvider';
 import { LeaveGuard } from './console/LeaveGuard';
 import { Toaster } from './console/Toast';
 import { PageLoadFailed, Root } from './Root';
@@ -88,9 +87,8 @@ export function App() {
           deliver it. That stylesheet's `@media (prefers-reduced-motion: reduce)` block
           collapses CSS animation and transition durations — but Motion animates by writing
           inline styles from JavaScript, which no CSS duration override can reach. So every
-          spring in the app (modal scale + blur, the staggered card
-          entrances in lib/motion.ts) kept running at full amplitude for someone who had
-          explicitly asked the OS for less.
+          slide in the app (the detail panel) kept running at full amplitude for someone who
+          had explicitly asked the OS for less.
 
           Motion's own default is `reducedMotion: "never"` — it ignores the preference
           unless told, and the omission is invisible to anyone who has not set it.
@@ -99,9 +97,7 @@ export function App() {
           asks for. One wrapper, at the top, so no component has to remember.
         */}
         <MotionConfig reducedMotion="user">
-          <ToastProvider>
-            <RouterProvider router={router} />
-          </ToastProvider>
+          <RouterProvider router={router} />
           <Toaster />
         </MotionConfig>
       </QueryClientProvider>

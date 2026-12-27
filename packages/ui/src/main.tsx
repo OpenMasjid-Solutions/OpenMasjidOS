@@ -9,14 +9,11 @@ import ReactDOM from 'react-dom/client';
 import './styles/design-system.css';
 import './lib/i18n';
 import { prefsStore } from './lib/prefs';
-import { installCursorFx } from './lib/cursorFx';
 import { App } from './App';
 
 // Apply saved theme/accent/language before React renders. The theme alone is
 // set even earlier, before first paint, by the small script in index.html.
 prefsStore.hydrate();
-// Pointer-reactive light on glass surfaces.
-installCursorFx();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

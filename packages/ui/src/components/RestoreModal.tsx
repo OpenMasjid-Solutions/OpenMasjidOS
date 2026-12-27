@@ -159,12 +159,10 @@ export function RestoreModal({ open, onClose }: { open: boolean; onClose: () => 
         </>
       }
     >
-      <div className="st-stack st-stream">
-        <LogStream wsPath="/api/restore/run" onClosed={onClosed} />
-        <p role="status">
-          {phase === 'running' ? t('update.dontClose') : phase === 'restarting' ? t('restore.restarting') : ended}
-        </p>
-      </div>
+      <LogStream wsPath="/api/restore/run" onClosed={onClosed} />
+      <p role="status">
+        {phase === 'running' ? t('update.dontClose') : phase === 'restarting' ? t('restore.restarting') : ended}
+      </p>
     </Dialog>
   );
 }

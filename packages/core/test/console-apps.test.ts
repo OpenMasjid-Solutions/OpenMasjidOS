@@ -161,15 +161,11 @@ test('updating every app is locked in its window until it ends, as it is from th
 
 const actions = read('lib', 'appActions.tsx');
 
-test('ONE LIST OF ACTIONS: the menu, the panel and the old dashboard’s card all show it', () => {
-  for (const [file, what] of [
-    [read('routes', 'Apps.tsx'), 'the Apps page'],
-    [read('components', 'AppCard.tsx'), 'the card'],
-  ]) {
-    assert.match(file, /useAppActions\(/, what);
-    assert.match(file, /<AppMenu\b/, what);
-    assert.doesNotMatch(file, /trpc\.apps\.(start|stop|restart|remove)\b/, `${what} has no second way to do it`);
-  }
+test('ONE LIST OF ACTIONS: the menu and the panel both show it', () => {
+  const page = read('routes', 'Apps.tsx');
+  assert.match(page, /useAppActions\(/);
+  assert.match(page, /<AppMenu\b/);
+  assert.doesNotMatch(page, /trpc\.apps\.(start|stop|restart|remove)\b/, 'there is no second way to do it');
   for (const id of ['open', 'restart', 'stop', 'start', 'shell', 'logs', 'checkUpdate', 'pin', 'uninstall']) {
     assert.ok(actions.includes(`id: '${id}', label:`) || actions.includes(`id: '${id}',\n`), id);
   }

@@ -10,7 +10,6 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 import { useTranslation } from 'react-i18next';
 import { X, Minus, Maximize2 } from 'lucide-react';
 import { useWindows, WindowVisibleProvider, type WindowState } from './Windows';
-import { anyModalOpen } from './Modal';
 import { ErrorBoundary } from './ErrorBoundary';
 
 export function WindowManager() {
@@ -24,15 +23,12 @@ export function WindowManager() {
     const onKey = (e: KeyboardEvent) => {
       // Already handled by whatever it was meant for — a menu closing (Radix marks the
       // event handled but lets it travel on). Closing the window too took a live
-      // terminal with it.
+      // terminal with it. A dialog's Escape never gets here at all (console/Dialog.tsx).
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       // Escape typed into a box belongs to the box: in the file editor it threw away
       // unsaved text with the window, and in a rename box it closed the file manager.
       const target = e.target as HTMLElement | null;
       if (target && (target.isContentEditable || target.closest('input, textarea, select'))) return;
-      // A dialog on top owns the keypress. Without this, one Escape closed the
-      // dialog and the window behind it at the same time.
-      if (anyModalOpen()) return;
       const visible = windows.filter((w) => !w.minimized);
       if (visible.length === 0) return;
       const front = visible.reduce((a, b) => (b.z > a.z ? b : a));

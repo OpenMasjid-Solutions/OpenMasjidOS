@@ -7,7 +7,7 @@
  * every connection to `/api/update` ran a full pull + recreate unconditionally. The
  * recreate restarted the core, which then dropped every session (auth/sessions.ts kept
  * them in a Map; they are persisted now), so the dashboard fell back to the sign-in
- * screen. That unmounted AppShell — where the windows render — so the migration
+ * screen. That unmounted the shell, where the windows render, so the migration
  * window's subtree unmounted while the window itself survived in WindowsProvider, which
  * then sat above the router. Signing back in remounted it from scratch, which re-ran
  * every app and then the OS again, which signed you out again. Endless, and escapable
@@ -113,7 +113,7 @@ test('the guard is wired into runUpdate BEFORE anything is pulled', () => {
 
 test('the migration window reads what is pending instead of trusting a stale prop', () => {
   // The other half. The window used to survive the sign-out its own OS update caused,
-  // because WindowsProvider sat above the router while the windows render in AppShell —
+  // because WindowsProvider sat above the router while the windows render in the shell —
   // so the subtree unmounted and remounted with fresh state. Given a captured prop it
   // replayed the whole migration; reading live state, a remount sees nothing pending.
   const src = fs.readFileSync(

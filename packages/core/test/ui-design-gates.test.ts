@@ -201,7 +201,7 @@ test('keyframes stay where they are and do not multiply', () => {
     '@keyframes definitions',
     found,
     budget.keyframes,
-    'Prefer a shared preset from lib/motion.ts. If a keyframe is genuinely needed, ' +
+    'Prefer a transition. If a keyframe is genuinely needed, ' +
       'it must also be disabled under prefers-reduced-motion in the same file.',
   );
 });
@@ -233,8 +233,8 @@ test('cn() merges Tailwind classes rather than only concatenating them', () => {
   assert.equal(cn('p-2', 'px-4').split(' ').length, 2, 'non-conflicting utilities both survive');
   // Our hand-written BEM names are not Tailwind and must pass through untouched
   // — the two systems coexist for the whole migration.
-  assert.match(cn('glass-raised', 'app-card'), /glass-raised/);
-  assert.match(cn('glass-raised', 'app-card'), /app-card/);
+  assert.match(cn('c-btn', 'c-btn--sm'), /c-btn( |$)/);
+  assert.match(cn('c-btn', 'c-btn--sm'), /c-btn--sm/);
   // Conditionals, the clsx half of the contract.
   assert.equal(cn('a', false && 'b', undefined, 'c'), 'a c');
 });

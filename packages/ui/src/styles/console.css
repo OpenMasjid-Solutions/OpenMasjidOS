@@ -230,6 +230,11 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-details summary { cursor: pointer; }
 .c-details pre { margin: 0; color: var(--text-2); font: var(--fs-small)/1.6 var(--mono); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* What a long job prints, in a dialog or a window. A dialog needs more room for it than for a question. */
+.c-log { min-block-size: 224px; max-block-size: 60vh; margin: 0; padding: var(--pad); overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-1); color: var(--text-2); font: var(--fs-small)/1.6 var(--mono); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
+.c-log + p { margin-block-start: var(--pad); }
+.c-dialog:has(.c-log) { inline-size: min(760px, 100%); }
+
 /* ── Menu, tooltip, dialog, toast ──────────────────────── */
 /* Stacking follows app.css: dialogs 250, toasts 260, menus 300. What floats has the stronger
    edge: in dark mode a shadow alone does not part it from what is under it. */

@@ -38,7 +38,7 @@ test('EVERY PLACE THAT SHOWS AN INSTALLED APP USES THE ONE SYMBOL, and only the 
   assert.deepEqual(using(/<AppLogo\b/), ['components/AppIcon.tsx', 'routes/Store.tsx']);
   assert.ok(!shown.some((f) => /routes\/Store/.test(f)), 'the App Store keeps the real logos');
   // A picture of an app drawn any other way would be one more look for it.
-  assert.deepEqual(using(/\bapp\.icon\b/).filter((f) => f !== 'components/Dock.tsx'), ['components/AppIcon.tsx']);
+  assert.deepEqual(using(/\bapp\.icon\b/), ['components/AppIcon.tsx']);
 });
 
 test('each symbol is 3:1 or better on every surface, in both themes', () => {

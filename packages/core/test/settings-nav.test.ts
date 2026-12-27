@@ -177,8 +177,8 @@ test('IN-PRODUCT LINKS point at the section they name, not at bare /settings', (
   // text says "Settings → Payments" landing on a summary of everything is the page telling the
   // admin where it is taking them and then not doing it.
   //
-  // The Dock is the deliberate exception — it is the generic way in, not a link to any
-  // particular setting, so bare /settings is correct there and it lives in components/.
+  // The rail is the deliberate exception: it is the generic way in, not a link to any
+  // particular setting, so bare /settings is correct there and it lives in console/.
   const routes = path.join(UI, 'routes');
   const offenders: string[] = [];
   // Subdirectories included: the Settings panels live in routes/settings/.
