@@ -20,6 +20,8 @@ import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from '@trpc/server/a
 
 import { HOST, PORT, TLS_PORT, UI_DIR, CONFIG_DIR, APPS_DIR } from './config';
 import { VERSION } from './version';
+import { recordStart } from './activity/store';
+import { startRemoteWatch } from './activity/remote-watch';
 import { ensureCert, loadCert, setLiveServer } from './system/tls';
 import { adoptStripeAccounts, restoreAppProxies } from './apps/manager';
 import { log } from './logger';
@@ -548,6 +550,9 @@ async function main() {
     log.info(`OpenMasjidOS core v${VERSION} listening on http://${HOST}:${PORT}`);
   }
 
+  // The activity log: that the server started, and on which version.
+  recordStart();
+
   // Scheduled off-site backups (Google Drive / NAS) — a lightweight tick that
   // runs a backup when one is due. No-op until the admin configures a destination.
   startBackupScheduler();
@@ -605,6 +610,7 @@ async function main() {
       'Remote access (Cloudflare tunnel) not started: TLS is unavailable, so the tunnel would expose the dashboard. Restore TLS to enable remote access.',
     );
   }
+  startRemoteWatch();
 }
 
 main().catch((err) => {

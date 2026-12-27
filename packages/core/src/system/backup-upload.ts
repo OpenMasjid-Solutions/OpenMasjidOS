@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { CONFIG_DIR } from '../config';
+import { recordActivity } from '../activity/store';
 import { BackupBusyError, backupStream } from './backup';
 import { getSettings, updateBackups } from '../settings/store';
 import { log } from '../logger';
@@ -214,6 +215,7 @@ export async function runBackup(): Promise<{ ok: boolean; name: string; message:
     // Logged first, so a status that cannot be saved does not hide the failure as well.
     if (!ok) log.warn(`Scheduled backup failed: ${message}`);
     lastAttemptAt = Date.now();
+    recordActivity(ok ? 'backup.done' : 'backup.failed', {}); // never the message: it can name a host or a user
     try {
       updateBackups({
         lastRunAt: new Date().toISOString(),
