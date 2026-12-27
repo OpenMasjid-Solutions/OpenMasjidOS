@@ -30,8 +30,8 @@ import '@openmasjid/ui/styles.css';
 import { cn } from '@openmasjid/ui';
 ```
 
-That single stylesheet pulls in, in the one order that works: the two self-hosted font
-families, Tailwind + the `@theme` bridge, the tokens, then the glass and component layers.
+That single stylesheet pulls in, in the one order that works: the self-hosted font
+family, Tailwind + the `@theme` bridge, the tokens, then the component layers.
 **Order is load-bearing and silent when wrong** — `tokens.css` must load after Tailwind or
 Tailwind's own `:root` output wins and your app renders the wrong theme with no error
 anywhere. That is exactly why it is one file and not a list you copy.
@@ -110,22 +110,13 @@ Plan around these — they are outside the shared system by construction:
 
 ## The theme
 
-Identical across all seven repos already, so no app needs to choose:
+One theme for the whole suite, so no app needs to choose. The values are in `styles/tokens.css`,
+and written out in [`APP_UI_DESIGN_SPEC.md`](../APP_UI_DESIGN_SPEC.md) §§2–3, where a test keeps the
+copy true. The font is Inter, self-hosted (`@fontsource-variable/inter`).
 
-| Token | Dark (default) | Light |
-|---|---|---|
-| `--color-primary` | `#22D3EE` | `#0284C7` |
-| primary hover | `#67E8F9` | `#0369A1` |
-| button | `#22D3EE` | `#0369A1` |
-| on-primary ink | `#00131c` | `#FFFFFF` |
-| accent / gold | `#F59E0B` | `#D97706` |
-| surface | `#030D1A` | `#F0F9FF` |
-| ink | `#F4F7FB` | `#0C4A6E` |
-
-Radius `10px`. Fonts are self-hosted via `@fontsource-variable/inter` and `space-grotesk`.
-The accent is **user-chosen at runtime** — `applyAccent` writes `--color-primary`,
-`--color-btn` and `--color-on-primary` inline on the root element, which beats the stylesheet.
-Never assume the stylesheet value is the live one.
+The accent is **the admin's choice and moves at runtime**: `applyAccent` sets `data-accent` on the
+root element and the stylesheet does the rest. Use `var(--accent)` with `var(--on-accent)` for the ink
+on it, never a colour of your own.
 
 ## i18n, honestly
 

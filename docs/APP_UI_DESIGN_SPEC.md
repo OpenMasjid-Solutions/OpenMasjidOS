@@ -234,7 +234,7 @@ Set `dir` on the root from `appearance.lang`. Test by forcing `dir="rtl"` and lo
 - **WCAG AA in both themes.** Check ink on *filled* elements specifically — that is where it
   fails, and a delete button is the worst place for it to.
 - Everything reachable and operable by keyboard. Visible focus:
-  `outline: 2px solid var(--color-primary); outline-offset: 2px`.
+  `outline: 2px solid var(--accent); outline-offset: 2px`.
 - Dialogs trap focus, close on Escape, and **return focus to whatever opened them**. Prefer a
   real primitive (Radix, or your framework's) over hand-rolling this — every hand-rolled one we
   have audited was missing at least two of the three.

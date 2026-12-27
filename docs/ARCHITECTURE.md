@@ -892,7 +892,7 @@ when the page loaded, undoing a change made on another device — every shared a
 links with it), refills it from what the server stored after a successful save, and after a
 refused one re-reads the status while leaving what was typed in the field. Three of the actions that shut
 the door from outside — remote access off, managing from outside off, removing the tunnel — ask
-first there (`ConfirmDialog`), because only someone at the masjid can undo them; at the masjid
+first there (`Confirm`), because only someone at the masjid can undo them; at the masjid
 they stay one click, since the control that undoes each is beside it. Two of them — remote
 access off and removing the tunnel — usually never get their answer when confirmed from
 outside: they take down the tunnel the answer would travel on, and Cloudflare sends its own

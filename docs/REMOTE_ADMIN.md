@@ -1676,7 +1676,7 @@ channel switch said *"Now updating OpenMasjidOS itself"* over an OS step that ch
   text boxes keep what was typed, to be corrected.
 - **From outside** the panel locks the tunnel's own controls: its switch, the apps' address, the
   token, Save and Remove (`disabled={remote}`, `isRemoteSession()` from `auth.me` → `remote`).
-  Turning remote administration off stays available there, behind a `ConfirmDialog`; on the LAN it
+  Turning remote administration off stays available there, behind a `Confirm`; on the LAN it
   is one click, because there it does not cut off the connection in use. These locks are the
   screen's: the server still accepts an address, the switch and Remove from outside, and refuses
   only a different token. Turning remote administration on is always the explanatory dialog.

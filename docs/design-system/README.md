@@ -47,7 +47,7 @@ primitive needs different behaviour, wrap it in `components/`. This is what keep
 `npx shadcn@latest add <name>` re-runnable when upstream fixes an accessibility bug.
 
 **4. Motion honours `prefers-reduced-motion`, always.** Non-negotiable per `CLAUDE.md` §14.
-New `@keyframes` are budgeted; prefer a shared preset from `lib/motion.ts`.
+New `@keyframes` are budgeted; prefer a transition on `--t-fast` or `--t-panel`.
 
 **5. Pi-friendly.** The dashboard runs on a Raspberry Pi and on wall-mounted kiosk hardware.
 Ask before adding a dependency, and never blur what is behind something.

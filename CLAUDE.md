@@ -283,7 +283,6 @@ OpenMasjidOS/
 │       │   │   ├── trpc.ts             # typed client (imports AppRouter TYPE from core)
 │       │   │   ├── trpcClient.ts       # links: batched HTTP + a LAZY WebSocket (§15 says why lazy)
 │       │   │   ├── prefs.ts            # theme/accent applied pre-paint
-│       │   │   ├── motion.ts           # shared Motion presets
 │       │   │   ├── version.ts          # deliberate copy of core's util/version.ts (§13.4)
 │       │   │   ├── phone.ts            # country table + display formatting + `nationalPart`
 │       │   │   │                       #   (a trunk 0 after the country code is dropped);
@@ -746,7 +745,7 @@ Settings is about the **platform, the dashboard and the masjid's own contact fac
   translations that do not exist. `applyLanguage` and `RTL_LANGS` remain wired for the day a
   second locale lands.
 - **Display preferences:** time format (12/24h) and timezone used for showing timestamps/log times in the dashboard. (Purely a display setting for the platform — not used for prayer calculations.)
-- **Animations: there is NO on/reduced control, and the OS setting is the whole mechanism.** `prefers-reduced-motion` is honoured unconditionally in `tokens.css` and in the Motion presets, which is the part that matters for accessibility and is non-negotiable (§14). A dashboard toggle was described here for a long time and has never existed in `routes/Settings.tsx`; if one is wanted it is a `reduceMotion` pref feeding `MotionConfig` plus a `data-motion` attribute the CSS blocks key off — a deliberate change, not something to describe as already shipped.
+- **Animations: there is NO on/reduced control, and the OS setting is the whole mechanism.** `prefers-reduced-motion` is honoured unconditionally in `tokens.css` and by the `MotionConfig` in `App.tsx`, which is the part that matters for accessibility and is non-negotiable (§14). A dashboard toggle was described here for a long time and has never existed in `routes/Settings.tsx`; if one is wanted it is a `reduceMotion` pref feeding `MotionConfig` plus a `data-motion` attribute the CSS blocks key off — a deliberate change, not something to describe as already shipped.
 
 ### 13.1b Masjid profile (`/settings/profile`)
 - **One place for the facts every app asks for:** name, address, time zone (IANA), currency, email,
@@ -886,8 +885,8 @@ Settings is about the **platform, the dashboard and the masjid's own contact fac
   masjid*: a mistake with one can end the very connection the admin is using, or every shared app's, and only someone
   at the masjid could put it right. **The locks are the screen's**: the server refuses only a different token (below).
   Switching managing-from-outside off stays available, as the way to shut the door in a hurry, behind a
-  `ConfirmDialog` that says what it ends (`settings.cfCutOffAdmin*`). On the masjid's network it is one click, by
-  `ConfirmDialog`'s own rule: a control that is reversible right beside it gets no dialog, because a dialog on every
+  `Confirm` that says what it ends (`settings.cfCutOffAdmin*`). On the masjid's network it is one click, by
+  `Confirm`'s own rule (`console/Dialog.tsx`): a control that is reversible right beside it gets no dialog, because a dialog on every
   toggle trains people to click through the ones that matter. Removing the tunnel (`cloudflare.clear`) also switches
   remote administration off, rather than leaving it dormant to switch itself back on with the next tunnel the masjid
   configures.
@@ -1141,7 +1140,7 @@ at from running their polling queries.
   a used component, the build is clean, the tests pass, and a masjid simply cannot find
   their Stripe keys any more. `test/settings-nav.test.ts` reads the source and fails if any
   section id has no `show()`, if a nav label is missing (the nav would render the raw key),
-  or if any of the thirteen panels stops being rendered anywhere. It is mutation-checked —
+  or if any of the panels it names stops being rendered anywhere. It is mutation-checked —
   orphaning a section really does fail it.
 - **Alerts are a page of their own** (`/alerts`, in the rail), so they are not in this list.
   `/settings/alerts` goes there, because emails and apps already point at it.
@@ -1234,12 +1233,12 @@ Every label and message uses plain, warm, non-technical language. The user is a 
 **Backend (core)**
 - All Docker interaction goes through the `docker/` module (dockerode + the one wrapped `docker compose` invocation). No ad-hoc shelling elsewhere.
 - tRPC routers stay thin; business logic lives in the `apps/`, `store/`, `stats/`, `auth/` modules.
-- Errors surfaced to the UI are typed tRPC errors with friendly messages; full detail is logged server-side only.
+- Errors surfaced to the UI are typed tRPC errors with friendly messages; full detail is logged server-side only. A form answer that is refused names its box in `data.field` (`trpc.ts` `errorFormatter`), so the page can say it there.
 - Hash passwords with argon2id. Sessions in HTTP-only, SameSite cookies, `Secure` where §9 says (the remote dashboard's always; the LAN one deliberately not by default). Never log secrets.
 - The platform never injects masjid data into apps. They may read the profile (§13.1b); the rest is theirs.
 
 **Frontend (ui)**
-- Components small and composable; build on shadcn/ui primitives; shared Motion presets live in `lib/motion`, not redefined ad hoc.
+- Components small and composable; build on `packages/ui/src/console/` (buttons, tables, panels, dialogs, fields) before writing a new one.
 - All user-facing strings go through i18next — no hardcoded English in components.
 - All colors/spacing via theme tokens; no magic hex or px where a token exists.
 - Layout must work LTR and RTL (use logical CSS properties: `margin-inline-start`, etc.).
