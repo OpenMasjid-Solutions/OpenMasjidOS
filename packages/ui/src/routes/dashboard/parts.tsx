@@ -92,7 +92,8 @@ export function useRoom(name: string, asking: boolean, first = 0) {
   const block = useRef<HTMLElement | null>(null);
   const [height] = useState(() => {
     try {
-      return Number(localStorage.getItem(key) ?? first);
+      // From outside, an app's page can write here too: no number, or a huge one, must not hang this page.
+      return Math.min(Number(localStorage.getItem(key) ?? first) || 0, 1000);
     } catch {
       return first;
     }
