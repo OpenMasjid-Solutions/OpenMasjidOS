@@ -183,7 +183,7 @@ function Fact({ label, about, value, tone }: { label: ReactNode; about?: string;
   const soon = <span className="c-skel__bar dash__soon" aria-hidden />;
   const said = about ? (
     <span className="dash__with">
-      {label} <small className="dash__about">{about}</small>
+      {label} <bdi className="dash__about">{about}</bdi>
     </span>
   ) : (
     label
