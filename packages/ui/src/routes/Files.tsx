@@ -247,17 +247,21 @@ export function Files() {
                 </a>
               </Tip>
             )}
-            <IconButton
-              icon={Pencil}
-              label={t('console.files.renameNamed', { name: e.name })}
-              onClick={() => letGo(full) && askName(e.name)}
-            />
-            <IconButton
-              icon={Trash2}
-              className="files-delete"
-              label={t('console.files.deleteNamed', { name: e.name })}
-              onClick={() => letGo(full) && setConfirmDelete(e.name)}
-            />
+            {!e.keep && (
+              <>
+                <IconButton
+                  icon={Pencil}
+                  label={t('console.files.renameNamed', { name: e.name })}
+                  onClick={() => letGo(full) && askName(e.name)}
+                />
+                <IconButton
+                  icon={Trash2}
+                  className="files-delete"
+                  label={t('console.files.deleteNamed', { name: e.name })}
+                  onClick={() => letGo(full) && setConfirmDelete(e.name)}
+                />
+              </>
+            )}
           </span>
         );
       },
@@ -370,6 +374,7 @@ export function Files() {
         />
       )}
       {entries.some((e) => e.protected) && <p className="store-hint files-under">{t('console.files.privateNote')}</p>}
+      {entries.some((e) => e.keep) && <p className="store-hint files-under">{t('console.files.keepNote')}</p>}
 
       {dragActive && (
         <div className="files-drop">

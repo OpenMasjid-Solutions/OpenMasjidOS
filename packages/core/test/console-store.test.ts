@@ -124,6 +124,17 @@ test('PRIVATE FILES HAVE NO ACTIONS AND CANNOT BE OPENED', () => {
   assert.match(files, /console\.files\.privateNote/, 'and the page says why');
 });
 
+test('THE APPS FOLDER OPENS, and has no rename or delete button', () => {
+  inOrder(files, ['filesDownloadUrl(full)', '{!e.keep && (', 'askName(e.name)', 'setConfirmDelete(e.name)', '</>'], 'the actions of a row');
+  assert.match(files, /entries\.some\(\(e\) => e\.keep\) && [^\n]*console\.files\.keepNote/, 'and the page says why');
+});
+
+test('A PASTED FILE IS ASKED ABOUT before it is lost', () => {
+  assert.match(custom, /const typed = \(compose \+ env\)\.trim\(\) !== '' && !install\.isPending && !install\.isSuccess;/, 'not while it installs, and not once it has');
+  assert.match(custom, /useEffect\(\(\) => \(typed \? markUnsaved\(\) : undefined\), \[typed\]\);/);
+  assert.match(custom, /<div hidden=\{tab !== 'compose'\}>\s*<ComposeTab/, 'and a look at the other tab does not lose it');
+});
+
 test('TEXT THAT IS NOT SAVED IS ASKED ABOUT however it is left', () => {
   assert.match(files, /const leaving = dirty && url\.panel !== openFile;/, 'another file, the close button, Escape, Back');
   assert.match(files, /if \(!dirty && url\.panel !== openFile\) setOpenFile\(url\.panel\);/, 'the text stays on screen until it is answered');
