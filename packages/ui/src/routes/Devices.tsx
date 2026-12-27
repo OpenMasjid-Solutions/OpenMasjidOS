@@ -149,7 +149,7 @@ export function Devices() {
     { id: 'seen', header: t('console.devices.lastSeen'), spare: true, sort: (r) => r.device.lastSeen && Date.parse(r.device.lastSeen), cell: seen },
     {
       id: 'open',
-      header: t('common.open'),
+      header: t('console.devices.open'),
       headerHidden: true,
       phone: true,
       cell: ({ device }) => {

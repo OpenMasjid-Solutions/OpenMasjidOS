@@ -913,7 +913,23 @@
     "checkAbove": "If an app had trouble starting again, the reason is in the messages above."
   },
   "console": {
-    "open": {},
+    "open": {
+      "title": "Opening an app",
+      "opening": "Opening {{app}}…",
+      "missingTitle": "That app isn't installed here",
+      "missingBody": "The link you followed is for an app this masjid doesn't have. If you need it, look for it in the App Store.",
+      "offTitle": "{{app}} is turned off",
+      "offBody": "Turn it on, then follow the link again.",
+      "goTo": "Go to {{app}}",
+      "noPageTitle": "{{app}} has no page to open",
+      "noPageBody": "It does its work in the background. You can see how it is doing on the Apps page.",
+      "badPlaceTitle": "That link doesn't work",
+      "badPlaceBody": "It doesn't lead to a place in {{app}}. You can still open the app and find your way from there.",
+      "listFailedTitle": "Couldn't check your apps",
+      "listFailedBody": "The app you want may be fine. Try again in a moment.",
+      "refusedTitle": "Couldn't open {{app}}",
+      "seeApps": "See your apps"
+    },
     "internet": {},
     "giving": {},
     "attention": {},
@@ -946,9 +962,6 @@
       "urgent": "Urgent"
     },
     "map": {
-      "view": "View",
-      "map": "Map",
-      "mappings": "Mappings",
       "showNow": "Show what is on each screen",
       "showNext": "Show upcoming schedules",
       "spotlight": "Selection spotlight",
@@ -977,6 +990,7 @@
       "app": "App",
       "connected": "Connected",
       "notConnecting": "Not connecting",
+      "notSetUp": "Not set up",
       "onScreens_one": "On {{count}} screen",
       "onScreens_other": "On {{count}} screens",
       "screenCount_one": "{{count}} screen",
@@ -1002,17 +1016,11 @@
       "emptyTitle": "No screens or kiosks yet",
       "emptyBody": "Install Display or Kiosk, and your screens, cameras and tablets will show up here.",
       "openStore": "Open the App Store",
-      "noScreens": "No screens yet",
-      "noScreensBody": "Add a screen in Display and it will show up here, with what is on it.",
-      "screensLater": "Your screens will show up here when that app is working again.",
       "overview": "Overview",
       "schedule": "Schedule",
-      "room": "Room",
-      "type": "Type",
       "showing": "Showing",
       "nothing": "Nothing",
       "why": "Why",
-      "nextChange": "Next change",
       "quality": "Picture quality",
       "change": "Change what is showing",
       "schedules": "Schedules for this screen",
@@ -1167,7 +1175,8 @@
       "onScreens": "On screens",
       "battery": "Battery",
       "showOnMap": "Show on map",
-      "manageIn": "Manage in {{app}}",
+      "open": "Open",
+      "openNamed": "Open {{name}} in {{app}}",
       "appOff": "{{app}} is turned off, so we can't tell how its devices are doing.",
       "turnOn": "Turn on {{app}}",
       "appSilent": "{{app}} isn't answering just now. We'll keep trying, so there is nothing you need to do.",
@@ -1188,6 +1197,8 @@
       "alerts": "Alerts"
     },
     "device": {
+      "openIn": "Open in {{app}}",
+      "opensOnly": "These buttons only open the right place in {{app}}. Nothing changes until you choose it there.",
       "kind": {
         "timetable": "Timetable",
         "camera": "Camera",
@@ -1231,6 +1242,7 @@
         "byHandUntil": "Changed by hand until {{time}}"
       },
       "next": {
+        "label": "Next change",
         "none": "Nothing planned this week",
         "shows": "{{time}}: {{what}}",
         "off": "{{time}}: turns off",
