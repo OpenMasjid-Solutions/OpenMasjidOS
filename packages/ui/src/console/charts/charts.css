@@ -36,7 +36,8 @@
 .c-steps { display: block; inline-size: 100%; block-size: 40px; color: var(--cat-1); }
 
 /* ── Uptime ────────────────────────────────────────────── */
-.c-strip { display: flex; block-size: 6px; }
+/* As wide as the chart's plot (PLOT in LineChart.tsx), so each moment is under the same one there. */
+.c-strip { display: flex; block-size: 6px; margin-inline: 34px 8px; }
 .c-strip > i { flex: 0 1 0; }
 .c-strip__up { background: var(--ok-fill); }
 .c-strip__partial { min-inline-size: 2px; background: var(--caution); }

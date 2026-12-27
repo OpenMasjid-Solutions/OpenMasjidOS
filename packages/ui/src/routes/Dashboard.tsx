@@ -44,6 +44,8 @@ import { StatusDot } from '../console/StatusDot';
 import { Tag } from '../console/Tag';
 import { Tip } from '../console/Tip';
 import type { Status } from '../console/types';
+import { sharesOnline } from '../lib/app-url';
+import { useAppUsage } from '../lib/app-usage';
 import { deviceRows, needsALook, shortName } from '../lib/device-rows';
 import { errorText } from '../lib/errors';
 import { formatBytes, formatUptime, percent } from '../lib/format';
@@ -76,11 +78,12 @@ const share = (used: number, total: number): Value => (total > 0 ? (used / total
  * what this page has seen of them, for the chart when the server keeps no history.
  */
 function useLiveStats() {
-  const [live, setLive] = useState<StatsSnapshot | null>(null);
+  const [newest, setNewest] = useState<StatsSnapshot | null>(null);
   const [samples, setSamples] = useState<Sample[]>([]);
-  // The first paint, and a slow fallback for when the stream can't connect.
-  const first = trpc.stats.get.useQuery(undefined, { refetchInterval: live ? false : 30_000 });
+  // The first paint, and a slow second way for when the stream can't connect or has died.
+  const first = trpc.stats.get.useQuery(undefined, { refetchInterval: 30_000 });
   const add = (s: StatsSnapshot) => {
+    setNewest(s);
     const t = Date.now();
     const sample = { t, cpu: s.cpuUnread ? null : s.cpuPercent, mem: share(s.memUsed, s.memTotal), disk: share(s.diskUsed, s.diskTotal) };
     setSamples((was) => [...was.filter((o) => o.t > t - LIVE.slots * LIVE.stepMs), sample]);
@@ -93,12 +96,9 @@ function useLiveStats() {
   const visible = usePageVisible();
   trpc.stats.stream.useSubscription(undefined, {
     enabled: visible,
-    onData: (s: StatsSnapshot) => {
-      setLive(s);
-      add(s);
-    },
+    onData: add,
   });
-  return { stats: live ?? first.data ?? (first.isError ? null : undefined), samples, first };
+  return { stats: newest ?? first.data ?? (first.isError ? null : undefined), samples, first };
 }
 
 export function Dashboard() {
@@ -110,7 +110,7 @@ export function Dashboard() {
   // They still count as apps running, which is a fact about the machine.
   const apps = useMemo(() => installed.data?.filter((a) => !a.managed), [installed.data]);
   const topology = useTopology(30_000);
-  const usage = trpc.apps.usage.useQuery(undefined, { refetchInterval: 10_000 });
+  const usage = useAppUsage(installed.isFetched);
 
   // The last hour is also how we know whether this server keeps a history at all.
   const hour = trpc.stats.history.useQuery({ range: '1h' }, { refetchInterval: 60_000 });
@@ -190,6 +190,13 @@ function Fact({ label, about, value, tone }: { label: ReactNode; about?: string;
   );
   return <KeyValue label={said} tone={tone} value={value === undefined ? soon : value === null ? t('console.dashboard.notReported') : value} />;
 }
+
+/** Cut at its end when there is no room for all of it. */
+const Name = ({ children }: { children: string }) => (
+  <bdi className="dash__name" title={children}>
+    {children}
+  </bdi>
+);
 
 interface Asked {
   error: unknown;
@@ -372,7 +379,7 @@ function ServerCard({ stats, cpu, apps, running, devices = [], diskLow }: Server
     </button>
   );
   const coreSays = core.data?.updateAvailable
-    ? toUpdates(t('console.dashboard.updateReady'))
+    ? toUpdates(t(core.data.reason === 'channel' ? 'console.dashboard.switchReady' : 'console.dashboard.updateReady'))
     : core.isError || core.data?.latest === null
       ? t('console.settings.unknown')
       : core.data && t('console.map.upToDate');
@@ -456,7 +463,14 @@ function ServerCard({ stats, cpu, apps, running, devices = [], diskLow }: Server
       />
       <Fact
         label={t('console.map.shared')}
-        value={apps && t('console.dashboard.shared', { shared: apps.filter((a) => a.exposed).length, count: apps.length })}
+        value={
+          apps &&
+          (cf
+            ? t('console.dashboard.shared', { shared: sharesOnline(cf) ? apps.filter((a) => a.exposed).length : 0, count: apps.length })
+            : tunnel.isError
+              ? null
+              : undefined)
+        }
       />
       <Fact
         label={t('console.map.processor')}
@@ -516,10 +530,10 @@ const OnScreens = memo(function OnScreens({ topology }: { topology: Topology['da
             label={
               <span className="dash__with">
                 <StatusDot status={s.state} label={words.status(s)} />
-                <bdi>{place(s)}</bdi>
+                <Name>{place(s)}</Name>
               </span>
             }
-            value={lit ? (devices.find((d) => d.key === from)?.name ?? t('console.map.nothing')) : words.status(s)}
+            value={lit ? <Name>{devices.find((d) => d.key === from)?.name ?? t('console.map.nothing')}</Name> : words.status(s)}
           />
         );
       })}
@@ -772,7 +786,8 @@ const Health = memo(function Health({ topology, apps }: { topology: Topology; ap
       stages: [
         {
           label: theirs.length === 1 ? t('console.dashboard.appRunning', { app: shortName(theirs[0]!) }) : t('console.map.running'),
-          good: theirs.filter((a) => a.status === 'ok').length,
+          // Whether it is on. One that is slow to answer is what the line under this says.
+          good: theirs.filter((a) => a.running).length,
           total: theirs.length,
         },
         ...some(t('console.dashboard.picturesReady'), of('timetable', 'camera', 'encoder')),
@@ -824,7 +839,7 @@ const Health = memo(function Health({ topology, apps }: { topology: Topology; ap
               ? t('console.dashboard.deviceSays', { name, status })
               : t('console.dashboard.partSays', { name, part: words.name(about), status })}
           </bdi>{' '}
-          <bdi>{words.help(about)}</bdi>
+          {words.help(about)}
         </span>
         <Tip text={see}>
           <Link className="c-iconbtn" to={`/topology?panel=${encodeURIComponent(device.key)}`} aria-label={see}>

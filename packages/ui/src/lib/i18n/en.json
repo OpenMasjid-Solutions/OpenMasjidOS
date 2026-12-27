@@ -1381,6 +1381,7 @@
       "sources_other": "{{count}} cameras and encoders",
       "needsLook": "{{what}}. Something there needs a look.",
       "updateReady": "Update ready",
+      "switchReady": "Switch ready",
       "updates_one": "{{count}} update",
       "updates_other": "{{count}} updates",
       "temperature": "Temperature",
@@ -1469,7 +1470,8 @@
       "quietTitle": "Nothing has happened in this time",
       "showMonth": "Show the last month",
       "failedTitle": "Couldn't load the activity",
-      "failedBody": "Nothing is lost, and what happens is still written down. Try again in a moment.",
+      "failedBody": "Try again in a moment.",
+      "notFound": "We couldn't find that entry. It may be older than what is shown.",
       "appInstalled": {
         "name": "App installed",
         "says": "{{app}} was installed.",
@@ -1518,24 +1520,24 @@
       },
       "remoteUp": {
         "name": "Remote access on",
-        "says": "Remote access started working."
+        "says": "Remote access is running."
       },
       "remoteDown": {
         "name": "Remote access off",
         "off": "It was turned off in Settings.",
-        "lost": "It stopped working. It is turned on, but not connected."
+        "lost": "It stopped running, although it is turned on."
       },
       "signedIn": {
         "name": "Signed in",
-        "here": "Someone signed in on the masjid's network.",
-        "outside": "Someone signed in from outside the masjid."
+        "here": "Someone signed in at this server's own address.",
+        "outside": "Someone signed in through remote access."
       },
       "signInFailed": {
         "name": "Sign-in refused",
-        "here": "Someone couldn't sign in on the masjid's network.",
-        "here_other": "Someone couldn't sign in on the masjid's network, {{count, number}} times.",
-        "outside": "Someone couldn't sign in from outside the masjid.",
-        "outside_other": "Someone couldn't sign in from outside the masjid, {{count, number}} times."
+        "here": "Someone couldn't sign in at this server's own address.",
+        "here_other": "Someone couldn't sign in at this server's own address, {{count, number}} times.",
+        "outside": "Someone couldn't sign in through remote access.",
+        "outside_other": "Someone couldn't sign in through remote access, {{count, number}} times."
       },
       "password": {
         "name": "Password changed",

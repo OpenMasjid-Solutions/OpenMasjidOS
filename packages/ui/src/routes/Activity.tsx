@@ -17,7 +17,7 @@ import { FilterPanel } from '../console/FilterPanel';
 import { FilterSection } from '../console/FilterSection';
 import { KeyValue } from '../console/KeyValue';
 import { matchesTicked } from '../console/list';
-import { TechnicalDetails } from '../console/Notice';
+import { Notice, TechnicalDetails } from '../console/Notice';
 import { Page } from '../console/Page';
 import { Segmented } from '../console/Segmented';
 import { SeverityBars } from '../console/SeverityBars';
@@ -78,7 +78,7 @@ export function Activity() {
   const log = useQuery({
     queryKey: ['activity', range],
     queryFn: ({ signal }) => everyPage((cursor) => client.activity.list.query({ range, cursor }, { signal })),
-    refetchInterval: 60_000,
+    refetchInterval: (q) => (q.state.status === 'error' ? 8_000 : 60_000),
     refetchOnWindowFocus: true,
   });
 
@@ -199,7 +199,12 @@ export function Activity() {
                 const pressed = ticked.importance?.includes(String(level)) ?? false;
                 return (
                   <Tip key={level} text={t(IMPORTANCE[level])}>
-                    <Button kind="quiet" aria-pressed={pressed} onClick={() => list.tick('importance', String(level), !pressed)}>
+                    <Button
+                      kind="quiet"
+                      aria-pressed={pressed}
+                      disabled={!pressed && !!log.data && !rows.some((r) => r.item.importance === level)}
+                      onClick={() => list.tick('importance', String(level), !pressed)}
+                    >
                       <SeverityBars level={level} />
                     </Button>
                   </Tip>
@@ -248,6 +253,18 @@ export function Activity() {
         )
       }
     >
+      {list.panel && log.data && !open && (
+        <Notice
+          tone="warn"
+          action={
+            <Button size="sm" kind="quiet" onClick={() => (range === '1M' ? list.closePanel() : setRange('1M'))}>
+              {range === '1M' ? t('common.close') : t('console.activity.showMonth')}
+            </Button>
+          }
+        >
+          {t('console.activity.notFound')}
+        </Notice>
+      )}
       <DataTable
         dense
         rows={shown}

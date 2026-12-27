@@ -38,6 +38,8 @@ import { Toggle } from '../console/Toggle';
 import type { Status } from '../console/types';
 import { useListUrl } from '../console/useListUrl';
 import { AppMenu, tagOf, useAppActions, useAppUpdates, type AppActions, type UpdateCheck } from '../lib/appActions';
+import { sharesOnline } from '../lib/app-url';
+import { useAppUsage } from '../lib/app-usage';
 import { isRemoteSession } from '../lib/apps';
 import { formatBytes, formatUptime } from '../lib/format';
 import { trpc } from '../lib/trpc';
@@ -54,14 +56,13 @@ const facts = (app: InstalledApp, onlineAt: string | null, check?: UpdateCheck) 
 });
 
 /** What each app is using. Not known is not nothing: a dash, and never 0. */
-function useUsage() {
+function useUsage(ready: boolean) {
   const { t, i18n } = useTranslation();
-  // Asked again only while the page is visible: each answer asks Docker about every app.
-  const { data, isLoading } = trpc.apps.usage.useQuery(undefined, { refetchInterval: 10_000 });
+  const { data, isPending } = useAppUsage(ready);
   const of = (app: InstalledApp) => (app.running ? data?.find((u) => u.id === app.id) : undefined);
   const percent = new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 1 });
   function say<T>(value: T | null | undefined, words: (value: T) => string) {
-    if (isLoading) return '';
+    if (isPending) return '';
     if (value != null) return <bdi>{words(value)}</bdi>;
     return (
       <>
@@ -80,11 +81,7 @@ function useUsage() {
   };
 }
 
-/** Whether a shared app has an internet address. Until Remote access is set up, being shared is only a choice. */
-function useSharesOnline() {
-  const cf = trpc.cloudflare.status.useQuery().data;
-  return !cf || (cf.enabled && !!cf.domain);
-}
+const useSharesOnline = () => sharesOnline(trpc.cloudflare.status.useQuery().data);
 
 /** `/apps/<id>`, from a bookmark or an alert's email, is that app's panel now. */
 export function ToAppPanel() {
@@ -106,10 +103,10 @@ export function Apps() {
   // Read them from there once the server adds them.
   const checks = trpc.useQueries((q) => apps.map((a) => q.apps.checkUpdate({ id: a.id })));
   const checkOf = (app: InstalledApp) => checks[apps.indexOf(app)]?.data;
-  const sharesOnline = useSharesOnline();
-  const onlineAt = (app: InstalledApp) => (app.exposed && sharesOnline ? `/${app.path}` : null);
+  const online = useSharesOnline();
+  const onlineAt = (app: InstalledApp) => (app.exposed && online ? `/${app.path}` : null);
 
-  const usage = useUsage();
+  const usage = useUsage(installed.isFetched);
 
   // `tab=logs` in a link to an app's panel opens it on its logs.
   const list = useListUrl({ ...FILTERS, tab: ['logs'] });
@@ -527,12 +524,12 @@ function AppSettings({ app, actions }: { app: InstalledApp; actions: AppActions 
   const routes = trpc.cloudflare.routes.useQuery(undefined, { refetchInterval: (q) => !q.state.data && 8_000 }).data;
   const route = routes?.apps.find((r) => r.id === app.id);
   const setExposed = trpc.cloudflare.setExposed.useMutation();
-  const sharesOnline = useSharesOnline();
+  const online = useSharesOnline();
   const doing = actions.workingOn(app.id);
 
   async function share(exposed: boolean) {
     await setExposed.mutateAsync({ id: app.id, exposed });
-    showToast(t(!exposed ? 'settings.cfExposedOff' : sharesOnline ? 'settings.cfExposedOn' : 'appDetail.internetPending'));
+    showToast(t(!exposed ? 'settings.cfExposedOff' : online ? 'settings.cfExposedOn' : 'appDetail.internetPending'));
     await Promise.all([utils.cloudflare.routes.invalidate(), utils.apps.list.invalidate()]);
   }
 

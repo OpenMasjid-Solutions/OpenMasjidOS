@@ -16,6 +16,7 @@ const req = createRequire(__filename);
 const UI = path.join(__dirname, '..', '..', 'ui', 'src');
 const read = (...p: string[]) => fs.readFileSync(path.join(UI, ...p), 'utf8');
 const { flatten } = req(path.join(UI, 'topology', 'devices.ts')) as typeof import('../../ui/src/topology/devices');
+const { sharesOnline } = req(path.join(UI, 'lib', 'app-url.ts')) as typeof import('../../ui/src/lib/app-url');
 const { deviceRows, needsALook, shortName } = req(path.join(UI, 'lib', 'device-rows.ts')) as typeof import('../../ui/src/lib/device-rows');
 
 const rowsOf = (from: typeof topologyFixture) => {
@@ -196,11 +197,15 @@ test('ONE APP WITH A RECORD NOBODY UNDERSTANDS DOES NOT TAKE THE PAGE DOWN', () 
 
 test('NO APP IS CALLED SHARED ONLINE BEFORE THERE IS AN INTERNET ADDRESS TO SHARE IT AT', () => {
   const page = read('routes', 'Apps.tsx');
-  assert.match(page, /return !cf \|\| \(cf\.enabled && !!cf\.domain\);/);
-  assert.match(page, /const onlineAt = \(app: InstalledApp\) => \(app\.exposed && sharesOnline \? /);
+  assert.equal(sharesOnline({ enabled: true, domain: '' }), false);
+  assert.equal(sharesOnline({ enabled: false, domain: 'apps.example.org' }), false);
+  assert.equal(sharesOnline({ enabled: true, domain: 'apps.example.org' }), true);
+  assert.equal(sharesOnline(undefined), true, 'not known yet is not "no"');
+  assert.match(page, /const onlineAt = \(app: InstalledApp\) => \(app\.exposed && online \? /);
+  for (const file of [['Apps.tsx'], ['Dashboard.tsx'], ['settings', 'OverviewPane.tsx']]) assert.match(read('routes', ...file), /sharesOnline\(/, file.join('/'));
   assert.match(page, /cell: \(app\) => onlineAt\(app\) \?\? '-'/, 'the column');
   assert.equal(page.match(/facts\(\w+, onlineAt\(/g)?.length, 2, 'the filter and its counts');
-  assert.match(page, /sharesOnline \? 'settings\.cfExposedOn' : 'appDetail\.internetPending'/, 'and the toast');
+  assert.match(page, /online \? 'settings\.cfExposedOn' : 'appDetail\.internetPending'/, 'and the toast');
 });
 
 test('sharing is asked about again until the server answers', () => {
@@ -340,7 +345,11 @@ test('a time is in the reader’s clock and zone, with its day unless that is to
 
 test('WHAT AN APP IS USING IS NEVER 0 FOR WANT OF AN ANSWER, and Docker is not asked for a page nobody sees', () => {
   const page = read('routes', 'Apps.tsx');
-  assert.match(page, /apps\.usage\.useQuery\(undefined, \{ refetchInterval: 10_000 \}\)/);
+  assert.match(page, /useAppUsage\(/);
+  const usage = read('lib', 'app-usage.ts');
+  assert.match(usage, /refetchInterval: 10_000/);
+  assert.doesNotMatch(usage, /refetchIntervalInBackground/);
+  assert.match(usage, /enabled: alone/, 'in a request of its own: it takes a second, and the page would wait for it');
   assert.match(page, /if \(value != null\) return[\s\S]{0,200}console\.apps\.notReported/);
 });
 

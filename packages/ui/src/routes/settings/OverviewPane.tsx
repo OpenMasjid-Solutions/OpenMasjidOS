@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BellRing, CreditCard, Globe, Server } from 'lucide-react';
 import { trpc } from '../../lib/trpc';
+import { sharesOnline } from '../../lib/app-url';
 import { formatUptime } from '../../lib/format';
 import { Card } from '../../console/Card';
 import { StatusDot } from '../../console/StatusDot';
@@ -80,7 +81,7 @@ export function OverviewPane() {
                       t('console.settings.tunnel'),
                       state,
                       cf.domain || '-',
-                      apps ? t('console.settings.xOfY', { x: apps.filter((a) => a.exposed).length, y: apps.length }) : '-',
+                      apps ? t('console.settings.xOfY', { x: sharesOnline(cf) ? apps.filter((a) => a.exposed).length : 0, y: apps.length }) : '-',
                     ],
                   },
                 ]}

@@ -12,6 +12,9 @@
 .dash__rule--wide { margin-block: var(--pad); }
 .dash__hint { margin-block: 2px var(--gap); color: var(--text-4); font-size: var(--fs-small); text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }
 .dash__about { color: var(--text-4); font-size: var(--fs-small); }
+.dash__name { display: block; overflow: hidden; min-inline-size: 0; text-overflow: ellipsis; white-space: nowrap; }
+.dash button.c-link { white-space: nowrap; }
+.dash .c-kv__value:has(> .c-link) { flex: none; }
 
 /* ── This server ───────────────────────────────────────── */
 .dash__head { display: flex; align-items: center; gap: var(--gap); }
@@ -43,7 +46,7 @@
 .dash__tiles { display: flex; flex-wrap: wrap; gap: calc(var(--gap) / 2); }
 .dash__health { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--gap) calc(var(--gap) * 2.5); }
 .dash__warning { display: flex; align-items: center; gap: var(--gap); color: var(--warn); }
-.dash__warning > span { flex: 1; min-inline-size: 0; }
+.dash__warning > span { flex: 1; min-inline-size: 0; text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }
 /* As tall as the line it is on. */
 .dash__warning > :is(.c-iconbtn, .c-btn) { margin-block: calc(var(--gap) * -.75); }
 .dash__warning > .c-iconbtn { margin-inline-end: calc(var(--gap) * -.75); color: inherit; }
@@ -57,6 +60,13 @@
 .dash__disk { overflow: hidden; block-size: 6px; margin-block: var(--gap); border-radius: 3px; background: var(--surface-2); }
 .dash__disk > i { display: block; block-size: 100%; background: var(--cat-1); }
 
+@media (pointer: coarse) {
+  .dash :is(a.c-kv, .c-kv:has(.c-link)) { min-block-size: 44px; }
+  .dash .c-link { position: relative; }
+  .dash .c-link::after, .dash__counts > a::after { content: ''; position: absolute; inset: calc(50% - 22px) -4px; }
+  .dash__counts { margin-block: calc(var(--gap) * 1.75); }
+  .dash__counts > a::after { inset-inline: -8px; }
+}
 @media (max-width: 899.98px) {
   .dash { grid-template: none / minmax(0, 1fr); }
   .dash__notices, .dash__side, .dash__main { grid-area: auto; }
