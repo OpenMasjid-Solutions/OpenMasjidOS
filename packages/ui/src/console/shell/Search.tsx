@@ -10,7 +10,7 @@ import { Network, Search as Glass, X } from 'lucide-react';
 import { AppIcon } from '../../components/AppIcon';
 import { launchApp } from '../../lib/apps';
 import { offWords, shortName } from '../../lib/device-rows';
-import { asksForSomething, mentions, opensSearch, search, type Findable } from '../../lib/search';
+import { aim, asksForSomething, mentions, opensSearch, search, type Findable } from '../../lib/search';
 import { trpc } from '../../lib/trpc';
 import { useSettingsSections } from '../../routes/settings/sections';
 import { deviceTarget } from '../../topology/links';
@@ -30,9 +30,10 @@ const COMBO = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl+K';
 export function Search() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
   const cameFrom = useRef<HTMLElement[]>([]);
-  const goBack = () => giveFocus([...cameFrom.current, button.current!]);
+  // Opened with a key while nothing had the focus: to the page then, not to the search button,
+  // where Enter held a moment too long would open the search again.
+  const goBack = () => giveFocus([...cameFrom.current, document.querySelector<HTMLElement>('.c-main')!]);
 
   const show = () => {
     cameFrom.current = trailOf(document.activeElement);
@@ -60,7 +61,6 @@ export function Search() {
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Tip text={t('console.find.tip', { keys: COMBO })}>
         <button
-          ref={button}
           type="button"
           className="c-iconbtn c-roundbtn c-find__open"
           aria-label={t('console.find.label')}
@@ -196,7 +196,7 @@ function Finder({ choose }: { choose: (go: () => void) => void }) {
           names: [label, ...inside],
           also: [t('nav.settings'), server],
           about: [server, ...mentions(query, inside)],
-          go: () => navigate(to),
+          go: () => navigate(to, aim(query, { label, inside })),
         };
       }),
     },

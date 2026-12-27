@@ -136,7 +136,7 @@ export function StoreCustom() {
             icon={Lock}
             title={t('custom.disabledTitle')}
             action={
-              <Link to="/settings/advanced" className="c-btn">
+              <Link to="/settings/advanced" state={{ find: t('settings.customApps') }} className="c-btn">
                 {t('nav.settings')}
               </Link>
             }

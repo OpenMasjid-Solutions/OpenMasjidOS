@@ -7,13 +7,14 @@
  * survive leaving a section. Each section is a file of its own in routes/settings/.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { trpc } from '../lib/trpc';
 import { getCsrf } from '../lib/session';
 import { isRemoteSession } from '../lib/apps';
 import { REMOTE_UPLOAD_LIMIT } from '../lib/files';
 import { errorText, ShownError } from '../lib/errors';
+import { aim } from '../lib/search';
 import { Page } from '../console/Page';
 import { Button } from '../console/Button';
 import { Dialog } from '../console/Dialog';
@@ -30,6 +31,7 @@ import { WhatsAppPanel } from './settings/WhatsAppPanel';
 import { StripePanel } from './settings/StripePanel';
 import { CloudflarePanel } from './settings/CloudflarePanel';
 import { AdvancedPane } from './settings/AdvancedPane';
+import { pointAt } from './settings/pointAt';
 import { SECTIONS, useSettingsSections, type SectionId } from './settings/sections';
 import './settings/settings.css';
 
@@ -65,7 +67,7 @@ function SettingsNav({ active }: { active: SectionId }) {
         const first = item.group !== found[i - 1]?.group;
         return (
           <NavEntry key={item.id} line={first && i > 0} heading={first && item.group === 4 ? t('console.settings.thisServer') : null}>
-            <Link to={item.to} aria-current={item.id === active ? 'page' : undefined}>
+            <Link to={item.to} {...aim(search, item)} aria-current={item.id === active ? 'page' : undefined}>
               <Icon className="c-icon" aria-hidden />
               {item.label}
             </Link>
@@ -119,6 +121,14 @@ export function Settings() {
   useEffect(() => {
     pane.current?.parentElement?.scrollTo(0, 0);
   }, [section]);
+
+  // A link to one thing in the section says which. By `key`: the section may be open already.
+  const { key, state } = useLocation();
+  useEffect(() => {
+    const find = (state as { find?: string } | null)?.find;
+    if (find) return pointAt(pane.current!, find);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
   const reboot = trpc.system.reboot.useMutation({
     onError: (e) => showToast(errorText(e, t('errors.generic')), { tone: 'bad' }),

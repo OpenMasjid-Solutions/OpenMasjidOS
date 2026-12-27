@@ -39,7 +39,8 @@ export interface SettingsSection {
   icon: LucideIcon;
   group: number;
   label: string;
-  /** What is inside, so a search for "certificate" finds This server's Advanced, here and in the search in the top bar. */
+  /** What is inside, in the words on the page: a search for "certificate" opens This server's Advanced
+   *  and goes to them, here and from the search in the top bar. */
   inside: string[];
 }
 
@@ -124,11 +125,11 @@ export function useSettingsSections(): SettingsSection[] {
     remote: {
       label: t('settings.nav.remote'),
       inside: [
-        t('settings.remoteAccess'),
+        t('console.settings.tunnel'),
         t('settings.cfToken'),
         t('settings.cfDomain'),
         t('settings.cfRemoteAdmin'),
-        t('settings.cfColShared'),
+        t('console.settings.shared'),
         t('console.settings.blocked'),
       ],
     },
@@ -144,7 +145,8 @@ export function useSettingsSections(): SettingsSection[] {
         t('settings.customApps'),
         t('settings.webTerminal'),
         t('settings.rootTerminal'),
-        t('settings.backup'),
+        t('console.settings.backups'),
+        t('settings.restore'),
         t('settings.offsiteBackups'),
         t('settings.storage'),
         t('settings.freeSpace'),

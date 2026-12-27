@@ -174,7 +174,7 @@ function Logo() {
   return (
     <Row label={t('settings.logo')}>
       {logo ? <img className="st-logo" src={logo} alt={t('settings.logo')} /> : <span className="st-value">{t('settings.logoNone')}</span>}
-      <Link className="c-link" to="/settings/appearance">
+      <Link className="c-link" to="/settings/appearance" state={{ find: t('settings.logo') }}>
         {t('console.profile.chooseLogo')}
       </Link>
     </Row>

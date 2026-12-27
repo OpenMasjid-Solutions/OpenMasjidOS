@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 
 const req = createRequire(__filename);
 const UI = path.join(__dirname, '..', '..', 'ui', 'src');
-const { asksForSomething, fold, mentions, opensSearch, search } = req(path.join(UI, 'lib', 'search.ts')) as typeof import('../../ui/src/lib/search');
+const { aim, asksForSomething, fold, mentions, opensSearch, search } = req(path.join(UI, 'lib', 'search.ts')) as typeof import('../../ui/src/lib/search');
 const read = (...p: string[]) => fs.readFileSync(path.join(UI, ...p), 'utf8');
 
 const thing = (name: string, ...also: string[]) => ({ names: [name], also });
@@ -74,6 +74,37 @@ test('the best match comes first, and its section before the others', () => {
 test('a section says which of the things inside it was meant', () => {
   assert.deepEqual(mentions('certif', ['Updates', 'Certificate', 'Backup']), ['Certificate']);
   assert.deepEqual(mentions('advanced', ['Updates', 'Certificate']), []);
+});
+
+const ACCOUNT = { label: 'Account', inside: ['Your name', 'Change password', 'Backup codes'] };
+const SERVER = { label: 'Advanced', inside: ['Updates', 'Address', 'Backups', 'Restore', 'Off-site backups'] };
+
+test('A SETTING FOUND BY NAME IS GONE TO, not only the top of the page it is on', () => {
+  const find = (query: string) => aim(query, SERVER).state?.find;
+  assert.equal(find('backup'), 'Backups', 'the best match, not the first or the last');
+  assert.equal(find('OFF-SITE'), 'Off-site backups');
+  assert.equal(find('advanced'), undefined, 'the section itself opens at its top');
+  assert.equal(find('advanced backups'), undefined, 'no one thing in it was meant');
+  for (const query of ['', ' ']) assert.equal(find(query), undefined, 'the list in Settings, with nothing typed');
+
+  assert.match(read('console', 'shell', 'Search.tsx'), /navigate\(to, aim\(query, /);
+  assert.match(read('routes', 'Settings.tsx'), /<Link to=\{item\.to\} \{\.\.\.aim\(search, item\)\}/);
+  assert.match(read('routes', 'Settings.tsx'), /return pointAt\(pane\.current!, find\)/);
+  assert.doesNotMatch(read('routes', 'settings', 'pointAt.ts'), /\.click\(|dispatchEvent|\.value\b/, 'it points, and presses nothing');
+});
+
+test('what the search names inside a section is written on the page, or it could not be gone to', () => {
+  const sections = read('routes', 'settings', 'sections.ts');
+  const keys = [...sections.matchAll(/^ {8}t\('([^']+)'\),$/gm)].map((m) => m[1]!);
+  assert.ok(keys.length > 50);
+  const files = fs.readdirSync(UI, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx$/.test(f));
+  const pages = files.map((f) => read(f)).join('\n');
+  assert.deepEqual(keys.filter((key) => !pages.includes(`t('${key}')`)), []);
+});
+
+test('of two that match as well, the one with more of it comes first: "backup" is backups, then backup codes', () => {
+  const items = [ACCOUNT, SERVER].map(({ label, inside }) => ({ names: [label, ...inside], also: [] }));
+  assert.deepEqual(search('backup', [{ title: '', items }])[0]!.items.map((i) => i.names[0]), ['Advanced', 'Account']);
 });
 
 test('"/" OPENS IT, BUT IS ONLY A LETTER WHILE SOMEBODY IS TYPING', () => {

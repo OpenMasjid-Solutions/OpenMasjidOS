@@ -63,6 +63,19 @@ function rank(words: string[], { names, also }: Findable): number {
   return words.every((w) => all.some((text) => text.includes(w))) ? 4 : Infinity;
 }
 
+/**
+ * For a section of Settings: which of the things inside it was meant, as the history state that
+ * takes the reader to it (routes/settings/pointAt.ts). Nothing when it was the section itself.
+ */
+export function aim(query: string, { label, inside }: { label: string; inside: string[] }): { state?: { find: string } } {
+  const words = wordsOf(query);
+  const [best] = [label, ...inside]
+    .map((text) => ({ text, rank: rank(words, { names: [text], also: [] }) }))
+    .filter((t) => t.rank < Infinity)
+    .sort((a, b) => a.rank - b.rank);
+  return best && best.text !== label ? { state: { find: best.text } } : {};
+}
+
 /** What matches, the best first: in each section, and the section it is in before the others. */
 export function search<T extends Findable>(query: string, sections: FindSection<T>[]): FindSection<T>[] {
   const words = wordsOf(query);
@@ -71,9 +84,10 @@ export function search<T extends Findable>(query: string, sections: FindSection<
     .map(({ title, items }) => ({
       title,
       found: items
-        .map((item) => ({ item, rank: rank(words, item) }))
+        .map((item) => ({ item, rank: rank(words, item), times: mentions(query, item.names).length }))
         .filter((f) => f.rank < Infinity)
-        .sort((a, b) => a.rank - b.rank),
+        // Of two that match as well, the one with more of it: "backup" is Backups before "Backup codes".
+        .sort((a, b) => a.rank - b.rank || b.times - a.times),
     }))
     .filter((s) => s.found.length)
     .sort((a, b) => a.found[0]!.rank - b.found[0]!.rank)
