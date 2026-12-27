@@ -26,7 +26,7 @@ import { noteAnswers, noteError } from './activity/sign-ins';
 import { ensureCert, loadCert, setLiveServer } from './system/tls';
 import { adoptStripeAccounts, restoreAppProxies } from './apps/manager';
 import { log } from './logger';
-import { ensureDir } from './util/json-store';
+import { ensureDir, saveOnStop } from './util/json-store';
 import { appRouter, type AppRouter } from './trpc/router';
 import { createContext } from './trpc/context';
 import { dockerReachable } from './docker/client';
@@ -118,6 +118,8 @@ async function main() {
   // a stray async error (e.g. a hijacked terminal stream) must never crash it.
   process.on('uncaughtException', (err) => log.error('Uncaught exception (continuing).', err));
   process.on('unhandledRejection', (err) => log.error('Unhandled rejection (continuing).', err));
+
+  saveOnStop();
 
   // Emailed sign-in codes switched on before they were bound to an address get bound
   // to where they go now (auth/twofactor.ts says why the binding exists).

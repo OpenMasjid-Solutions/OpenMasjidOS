@@ -3,9 +3,8 @@
 /**
  * The activity log: in memory, oldest first, and in RECORDS_DIR/activity.json.
  *
- * shortcut: what happened in the last few minutes before the process is killed (a core
- * update, a power cut) is not on disk yet and is lost, save on shutdown once the core
- * handles SIGTERM.
+ * shortcut: a power cut loses the last few minutes, which are not on disk yet (a clean stop
+ * writes them, `saveOnStop`), save more often if that ever matters more than the SD card.
  */
 import fs from 'node:fs';
 import path from 'node:path';

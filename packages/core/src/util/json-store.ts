@@ -54,10 +54,35 @@ export function writeFileAtomic(file: string, data: string, mode = 0o600): void 
   }
 }
 
+const waiting: Array<() => void> = [];
+
+/** Write now whatever `throttledSave` is still holding back. Never throws. */
+export function saveWaiting(): void {
+  for (const write of waiting) write();
+}
+
+/**
+ * When the core is told to stop (a core update, a reboot, Ctrl+C in development), write what
+ * is waiting and stop. As Node is PID 1 in its container, a signal nobody handles is ignored
+ * and only Docker's kill, ten seconds later, ended it.
+ */
+export function saveOnStop(): void {
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.once(signal, () =>
+      // After any save `recordActivity` has just put off to the end of this turn.
+      setImmediate(() => {
+        saveWaiting();
+        process.exit(0);
+      }),
+    );
+  }
+}
+
 /**
  * `save`, but at most once every `everyMs`, for a file that changes all day on an SD card:
  * at once when the last save is older than that, otherwise when it falls due. A save the
- * disk refuses is logged, and tried again at the next change.
+ * disk refuses is logged, and tried again at the next change. `saveWaiting` writes one that
+ * has not fallen due yet, for a shutdown.
  */
 export function throttledSave(save: () => void, everyMs = 5 * 60_000): () => void {
   let due = -Infinity;
@@ -71,6 +96,11 @@ export function throttledSave(save: () => void, everyMs = 5 * 60_000): () => voi
       log.warn(`Could not save a record: ${(err as Error).message}`);
     }
   };
+  waiting.push(() => {
+    if (!timer) return;
+    clearTimeout(timer);
+    run();
+  });
   return () => {
     if (timer) return;
     const wait = due - performance.now();
