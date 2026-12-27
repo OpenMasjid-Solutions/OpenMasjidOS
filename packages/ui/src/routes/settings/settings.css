@@ -91,8 +91,12 @@
 /* Places of their own within a section, each with its own address. */
 .st-places { max-inline-size: 640px; margin: calc(var(--gap) / 2) calc(var(--gap) * 2) 0; }
 /* A choice that takes more than a word to explain. */
-.st-choices { display: grid; gap: var(--gap); }
-.st-progress { display: block; inline-size: min(320px, 100%); margin-block: var(--gap); accent-color: var(--accent-fill); }
+.st-choices { flex: 1 1 0; display: grid; gap: var(--gap); }
+.st-choices .c-check { align-items: start; padding-block: calc(var(--gap) / 2); }
+.st-progress { appearance: none; display: block; inline-size: min(320px, 100%); block-size: var(--gap); margin-block: var(--gap); overflow: hidden; border-radius: var(--r-xs); background: var(--line-strong); }
+.st-progress::-webkit-progress-bar { background: none; }
+.st-progress::-webkit-progress-value { background: var(--accent-fill); }
+.st-progress::-moz-progress-bar { background: var(--accent-fill); }
 
 /* A list of things in a form: what each is, and what can be done with it. */
 .st-list { max-inline-size: 736px; margin-block: var(--gap); }

@@ -161,12 +161,17 @@ function Discord({ cfg }: { cfg: DiscordConfig }) {
             onTest={(personId) => test.mutate({ personId })}
             testing={test.isPending}
           />
+        </Group>
+      )}
+
+      {tokenSet && (
+        <div className="st-group">
           <Row label="">
             <Button kind="danger" onClick={() => setAskRemove(true)}>
               {t('messaging.discord.remove')}
             </Button>
           </Row>
-        </Group>
+        </div>
       )}
 
       <SaveBar

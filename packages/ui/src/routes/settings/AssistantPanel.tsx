@@ -59,6 +59,7 @@ function Assistant({ s }: { s: Status }) {
   const total = (of: 'downloadBytes' | 'diskBytes' | 'ramBytes', id: LlmId, withVoice: boolean) =>
     s.models.reduce((n, m) => n + (m.id === id || (withVoice && m.id === whisper?.id) ? m[of] : 0), 0);
   const needed = total('downloadBytes', choice, voice);
+  const changed = choice !== config.model || voice !== config.voice;
   // The warning is about what is chosen above when setting up, and about what is in use when switching on.
   const cost = asking === 'enable' ? ([config.model, config.voice] as const) : ([choice, voice] as const);
   const size = (m: Status['models'][number]) =>
@@ -131,7 +132,8 @@ function Assistant({ s }: { s: Status }) {
               ))}
             </div>
           </Row>
-          {whisper && (
+          {/* Once it is on this machine and the assistant is on, voice notes have a switch of their own below. */}
+          {whisper && !(config.enabled && whisper.ready) && (
             <Row label={t('messaging.assistant.voiceName')} hint={t('messaging.assistant.voiceWhere')}>
               <Checkbox
                 checked={voice}
@@ -174,37 +176,47 @@ function Assistant({ s }: { s: Status }) {
               </Button>
             </Row>
           ) : (
-            <Row label="">
-              {s.setUp.state === 'failed' && <Notice tone="bad">{s.setUp.message}</Notice>}
-              {needed > 0 ? (
-                <Button icon={Download} onClick={() => setAsking('setUp')}>
-                  {t('messaging.assistant.setUp', { size: formatBytes(needed) })}
-                </Button>
-              ) : (
-                (choice !== config.model || voice !== config.voice) && (
+            (needed > 0 || changed) && (
+              <Row label="">
+                {s.setUp.state === 'failed' && <Notice tone="bad">{s.setUp.message}</Notice>}
+                {needed > 0 ? (
+                  <Button icon={Download} onClick={() => setAsking('setUp')}>
+                    {t('messaging.assistant.setUp', { size: formatBytes(needed) })}
+                  </Button>
+                ) : (
                   <Button busy={save.isPending} onClick={() => save.mutate({ model: choice, voice }, { onError })}>
                     {t('messaging.assistant.use')}
                   </Button>
-                )
-              )}
-            </Row>
+                )}
+              </Row>
+            )
           )}
         </Group>
       )}
 
       {!s.unavailable && config.enabled && (
         <Group title={t('messaging.assistant.options')}>
-          <Row label={t('messaging.assistant.voice')} hint={t('messaging.assistant.voiceHint')}>
-            <Toggle
-              checked={config.voice}
-              disabled={running || !whisper?.ready}
-              onChange={async (v) => {
-                await save.mutateAsync({ voice: v });
-                setVoice(v);
-              }}
+          {whisper?.ready && (
+            <Row
               label={t('messaging.assistant.voice')}
-            />
-          </Row>
+              hint={
+                <>
+                  <p>{t('messaging.assistant.voiceHint')}</p>
+                  <p>{t('messaging.assistant.voiceWhere')}</p>
+                </>
+              }
+            >
+              <Toggle
+                checked={config.voice}
+                disabled={running}
+                onChange={async (v) => {
+                  await save.mutateAsync({ voice: v });
+                  setVoice(v);
+                }}
+                label={t('messaging.assistant.voice')}
+              />
+            </Row>
+          )}
           <Row label={t('messaging.assistant.confirmReadOnly')} hint={t('messaging.assistant.confirmReadOnlyHint')}>
             <Toggle
               checked={config.confirmReadOnly}
