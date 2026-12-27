@@ -316,6 +316,125 @@ test("A STRIPE KEY JUST SAVED SHOWS ITS OWN STATUS, NOT THE OLD KEY'S", async ()
   );
 });
 
+// ── the masjid's own details (Settings → Masjid profile) ─────────────────────────
+
+const EMPTY = { name: '', address: '', timezone: '', currency: '', email: '', phone: '', website: '', latitude: null, longitude: null };
+const settingsStore = req('../src/settings/store') as typeof import('../src/settings/store');
+const { settingsRouter } = req('../src/trpc/routers/settings') as typeof import('../src/trpc/routers/settings');
+const saveMasjid = (p: Partial<Record<keyof typeof EMPTY, unknown>>) =>
+  settingsRouter.createCaller(dashboardContext()).saveMasjid({ ...EMPTY, ...p } as never);
+
+test("AN APP READS THE MASJID'S DETAILS WITH ITS OWN SECRET, AND NOTHING ELSE DOES", async (t) => {
+  fabric.__resetFabricRateForTests();
+  const PLAIN = `plain-secret-${'q'.repeat(40)}`;
+  installApp('plain', PLAIN, {}); // it asked for nothing in its manifest
+  const app = await fabricServer();
+  const ask = (headers: Record<string, string>) => app.inject({ method: 'GET', url: '/api/fabric/masjid', remoteAddress: BUS, headers });
+  const said: string[] = [];
+  for (const way of ['log', 'warn', 'error', 'info'] as const) t.mock.method(console, way, (...a: unknown[]) => void said.push(a.join(' ')));
+  try {
+    for (const headers of [{}, { 'x-openmasjid-app-secret': '' }, { 'x-openmasjid-app-secret': `${PLAIN}x` }]) {
+      assert.equal((await ask(headers as Record<string, string>)).statusCode, 403);
+    }
+    const mine = { 'x-openmasjid-app-secret': PLAIN };
+    assert.deepEqual((await ask(mine)).json(), { v: 1, ...EMPTY, hasLogo: false }, 'a new install says nothing is filled in');
+
+    const env = path.join(DATA, 'apps', 'plain', '.env');
+    fs.writeFileSync(env, 'CURRENCY=usd\n');
+    const before = fs.readFileSync(path.join(DATA, 'apps', 'plain', 'meta.json'), 'utf8');
+    await saveMasjid({ name: 'Masjid An-Noor', timezone: 'Europe/London', currency: 'GBP', phone: '+44 20 7946 0958', latitude: 51.5, longitude: -0.12 });
+    const r = await ask({ ...mine, origin: 'http://192.168.1.50:8080' });
+    assert.deepEqual(r.json(), {
+      v: 1,
+      ...EMPTY,
+      name: 'Masjid An-Noor',
+      timezone: 'Europe/London',
+      currency: 'gbp',
+      phone: '+442079460958',
+      latitude: 51.5,
+      longitude: -0.12,
+      hasLogo: false,
+    });
+    assert.equal(r.headers['access-control-allow-origin'], undefined, 'contact details are not for a page');
+    assert.equal(fs.readFileSync(env, 'utf8'), 'CURRENCY=usd\n', "saving it wrote into an app's settings");
+    assert.equal(fs.readFileSync(path.join(DATA, 'apps', 'plain', 'meta.json'), 'utf8'), before);
+    assert.doesNotMatch(said.join('\n'), /Noor|7946|London/, 'and none of it is in the log');
+
+    // Read by the next start, and a file from before there was one has none.
+    settingsStore.reloadSettings();
+    assert.equal(settingsStore.getSettings().masjid.name, 'Masjid An-Noor');
+    fs.writeFileSync(path.join(DATA, 'config', 'settings.json'), '{"allowCustomApps":true}');
+    settingsStore.reloadSettings();
+    assert.deepEqual(settingsStore.getSettings().masjid, EMPTY);
+    assert.deepEqual((await ask(mine)).json(), { v: 1, ...EMPTY, hasLogo: false });
+  } finally {
+    settingsStore.updateSettings({ masjid: EMPTY });
+    await app.close();
+  }
+});
+
+test("THE MASJID'S DETAILS ARE CHECKED, and every one may be left empty", async () => {
+  assert.deepEqual(await saveMasjid({}), EMPTY);
+  assert.deepEqual(
+    await saveMasjid({
+      name: '  مسجد النور  ',
+      address: '12 High Street, Leeds',
+      timezone: 'Asia/Karachi',
+      currency: ' PKR ',
+      email: ' office@example.org ',
+      phone: '+1 (555) 010-1234',
+      website: 'www.example.org/visit',
+      latitude: -90,
+      longitude: 180,
+    }),
+    {
+      name: 'مسجد النور',
+      address: '12 High Street, Leeds',
+      timezone: 'Asia/Karachi',
+      currency: 'pkr',
+      email: 'office@example.org',
+      phone: '15550101234',
+      website: 'https://www.example.org/visit',
+      latitude: -90,
+      longitude: 180,
+    },
+  );
+  assert.equal((await saveMasjid({ phone: '+44' })).phone, '', 'the country picked and no number is no number');
+
+  const kept = settingsStore.getSettings().masjid;
+  const bad: Array<[Partial<Record<keyof typeof EMPTY, unknown>>, RegExp]> = [
+    [{ name: 'x'.repeat(121) }, /^The name is too long/],
+    [{ name: 'Masjid\u0000An-Noor' }, /^The name has a character/],
+    [{ address: '12 High Street\nLeeds' }, /^The address has a character/],
+    [{ timezone: 'Mars/Olympus' }, /time zone/],
+    [{ timezone: '+05:30' }, /time zone/],
+    [{ currency: 'pounds' }, /^The currency is three letters/],
+    [{ currency: '£' }, /^The currency is three letters/],
+    [{ email: 'office@' }, /valid email/],
+    [{ phone: '0113 496 0000' }, /country code/],
+    [{ website: 'ftp://example.org' }, /website/],
+    [{ website: 'javascript:alert(1)' }, /website/],
+    [{ website: 'https://someone:secret@example.org' }, /website/],
+    [{ website: 'example' }, /website/],
+    [{ website: 'https://example.org/"><b>' }, /website/],
+    [{ latitude: 90.1, longitude: 0 }, /^The latitude is a number between -90 and 90/],
+    [{ latitude: 0, longitude: -181 }, /^The longitude is a number between -180 and 180/],
+    [{ latitude: '51.5', longitude: 0 }, /^The latitude is a number/],
+    [{ latitude: 51.5 }, /both the latitude and the longitude/],
+    [{ longitude: 0 }, /both the latitude and the longitude/],
+  ];
+  for (const [patch, says] of bad) {
+    await assert.rejects(saveMasjid(patch), (e: { cause?: { issues?: Array<{ message: string }> } }) => {
+      const message = e.cause?.issues?.[0]?.message ?? '';
+      assert.match(message, says, JSON.stringify(patch));
+      assert.doesNotMatch(message, /[—–]/);
+      return true;
+    });
+  }
+  assert.deepEqual(settingsStore.getSettings().masjid, kept, 'a refused save changes nothing');
+  await saveMasjid({});
+});
+
 // ── the address monitor ─────────────────────────────────────────────────────────
 
 const POSIX_ONLY = { skip: process.platform === 'win32' ? 'needs a POSIX shell for the fake docker — run the suite in WSL' : false } as const;

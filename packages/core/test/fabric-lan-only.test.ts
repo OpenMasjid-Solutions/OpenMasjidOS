@@ -19,6 +19,7 @@ async function guarded() {
   const app = Fastify();
   registerFabricTunnelGuard(app);
   app.get('/api/fabric/site', async () => ({ ok: true }));
+  app.get('/api/fabric/masjid', async () => ({ ok: true }));
   app.get('/api/fabric/app/students/billing/lookup', async () => ({ ok: true }));
   app.get('/api/auth/session', async () => ({ ok: true }));
   app.get('/api/public/appearance', async () => ({ ok: true }));
@@ -28,7 +29,7 @@ async function guarded() {
 
 test('LAN requests reach the secret Fabric routes', async () => {
   const app = await guarded();
-  for (const url of ['/api/fabric/site', '/api/fabric/app/students/billing/lookup', '/api/auth/session']) {
+  for (const url of ['/api/fabric/site', '/api/fabric/masjid', '/api/fabric/app/students/billing/lookup', '/api/auth/session']) {
     assert.equal((await app.inject({ method: 'GET', url })).statusCode, 200, url);
   }
   await app.close();
@@ -40,6 +41,7 @@ test('tunnel-origin requests get 404 on every secret Fabric route', async () => 
   for (const headers of tunnelHeaders) {
     for (const url of [
       '/api/fabric/site',
+      '/api/fabric/masjid', // the masjid's contact details
       '/api/fabric/app/students/billing/lookup', // the app-to-app broker
       '/api/auth/session',
     ]) {
@@ -71,6 +73,7 @@ test('a percent-encoded path cannot smuggle a secret route past the guard', asyn
   const app = await guarded();
   for (const url of [
     '/api/%66abric/site',
+    '/api/fabric/%6dasjid',
     '/api/%66abric/app/students/billing/lookup',
     '/api/%61uth/session',
     '/api/fabric/%73ite',

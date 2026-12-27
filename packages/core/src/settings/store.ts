@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * Platform settings — NEVER masjid/prayer config (that belongs to apps,
- * CLAUDE.md §13). The server owns the security-relevant switches (custom apps,
+ * Platform settings, and the masjid's own details — NEVER prayer config (that belongs to
+ * apps, CLAUDE.md §13). The server owns the security-relevant switches (custom apps,
  * terminals), the community repo list, and a small mirror of the dashboard's
  * PRESENTATION prefs (`appearance`) so apps can inherit the masjid's look via
  * GET /api/public/appearance. Appearance is still authored in the browser
@@ -175,6 +175,8 @@ function withDefaults(s: Partial<PlatformSettings>): PlatformSettings {
     // would be interpolated into a catalog URL that 404s. coerceChannel maps the
     // legacy values and sends anything unrecognisable back to Stable.
     updateChannel: coerceChannel(s.updateChannel),
+    webTerminal: s.webTerminal === true, // "false" in a damaged file is not a yes
+    rootTerminal: s.rootTerminal === true,
     appearance: { ...DEFAULTS.appearance, ...(s.appearance ?? {}) },
     notifications: { ...DEFAULTS.notifications, ...(s.notifications ?? {}) },
     backups: { ...DEFAULTS.backups, ...(s.backups ?? {}) },
