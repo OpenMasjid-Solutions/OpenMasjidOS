@@ -661,8 +661,8 @@ These are known and accepted, not overlooked.
   there, open in the same browser, none of which gets it into the dashboard:
   - sign the dashboard out, or make wrong sign-in attempts that lock your connection out for
     fifteen minutes — a nuisance, not a way in;
-  - change how the dashboard looks in that browser — theme, wallpaper, the apps pinned to the dock
-    — which are kept in the browser, not on the box;
+  - change how the dashboard looks in that browser — its theme and colour — which is kept in the
+    browser, not on the box;
   - show a fake sign-in page that sits at the same address as the real one. The real one is only
     ever at the address itself, `https://omos.example.org/`, with nothing after the name; never
     type your password and code into a page under an app's path.
@@ -846,7 +846,7 @@ Each of these is accepted, and none reaches anything that needs the key:
   lockout (`auth/ip-lockout.ts`), which can lock the admin out of signing in from outside for
   fifteen minutes. A nuisance, not access.
 - **Write this origin's `localStorage`**, which on the remote dashboard holds only display
-  preferences (`lib/prefs.ts`: theme, accent, wallpaper, pinned apps, each looked up in a fixed
+  preferences (`lib/prefs.ts`: theme, accent, clock, each looked up in a fixed
   table or rendered through React) — the look of the dashboard in that browser.
 - **Show a convincing fake sign-in page** at the same address as the real one. On a separate
   hostname a phishing page would have had to sit at a different name; here it sits at a different
@@ -1206,8 +1206,7 @@ loading its page from the dashboard would only be refused.
 
 ## What a stranger can make the box read
 
-The dashboard listener accepts 25 MB of JSON, because a signed-in admin uploads wallpapers and
-pastes compose files. Handing it the internet's requests unread made that available to anyone who
+The dashboard listener accepts 25 MB of JSON, because a signed-in admin pastes compose files. Handing it the internet's requests unread made that available to anyone who
 could reach the sign-in page — a handful of concurrent 25 MB posts is a memory-exhaustion attack on
 a Raspberry Pi running as root, and when that process dies so does every public page the masjid
 serves. A stranger needs to send a sign-in and a code: a few hundred bytes. So:

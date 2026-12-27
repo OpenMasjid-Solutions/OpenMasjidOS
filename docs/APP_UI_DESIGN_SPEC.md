@@ -17,8 +17,8 @@ feel like leaving. Same colours, same corners, same type, same warmth of languag
 
 ## 1. Get the masjid's look at runtime — do not hardcode it
 
-The admin chooses a theme, an accent colour and a wallpaper. **There are five accents and two
-themes, so there are ten looks.** Hardcoding one means nine masjids in ten see the wrong app.
+The admin chooses a theme and an accent colour. **There are five accents and two themes, so there
+are ten looks.** Hardcoding one means nine masjids in ten see the wrong app.
 
 There are two ways in, and you should support both.
 
@@ -40,7 +40,7 @@ function omosAppearance() {
   const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
   try { return JSON.parse(decodeURIComponent(escape(atob(b64)))); } catch { return null; }
 }
-// { v: 1, theme: 'dark'|'light'|'system', wallpaper, wallpaperImage?, accent, lang }
+// { v: 1, theme: 'dark'|'light'|'system', wallpaper: 'none', wallpaperImage: '', accent, lang }
 ```
 
 Apps that ignore the hash simply look like themselves — it is additive, never required.
@@ -52,9 +52,14 @@ GET {OPENMASJID_BASE_URL}/api/public/appearance
 ```
 
 ```json
-{ "v": 1, "theme": "dark", "wallpaper": "aurora", "wallpaperImage": "",
+{ "v": 1, "theme": "dark", "wallpaper": "none", "wallpaperImage": "",
   "accent": "cyan", "lang": "en", "logo": "/api/public/logo" }
 ```
+
+**The dashboard has no wallpapers any more: its background is plain.** Both always say `"none"` and
+`""`, so an app that matches the dashboard shows one flat colour per theme, with no gradient, glow or
+pattern, and clears an image it saved from an older version. If you could not read the answer at all,
+keep the look you have.
 
 `access-control-allow-origin: *` and `cache-control: no-store`, so your app's browser can poll
 it and follow a theme change while open. `logo` is a **path** — resolve it against the same
@@ -288,12 +293,27 @@ on a Sunday. Write for them.
 
 ## 12. Your app owns its own settings
 
-The platform holds **no masjid profile** and never will. Location, calculation method, Asr
-madhab, timezone, masjid name — all of it is **yours**, collected by your own `settings:` block
-at install and stored by you.
+What your app does is **yours**: calculation method, Asr madhab, schedules, amounts, wording. Collect
+it in your own `settings:` block or your own screens, and store it yourself. Nothing is ever injected.
 
-Do not ask the platform for it, and do not expect it to be injected. Two apps needing the same
-fact both ask for it; that is the design, not an oversight.
+The masjid's own facts are different. Its name, address, time zone, currency, contacts, logo and
+(optionally) coordinates can be filled in once, in the dashboard's **Settings → Masjid profile**, and
+your backend can read them (`GET /api/fabric/masjid`,
+[`APP_MANIFEST_SPEC.md`](APP_MANIFEST_SPEC.md) → *The masjid's profile*). Use them so nobody types the
+same address into five apps:
+
+- **As a starting value, never as an order.** Fill an empty field and mark it "From OpenMasjidOS". What
+  the admin typed in your app always wins, and when the two differ offer a "Use OpenMasjidOS's" button.
+- **Don't freeze it.** Saving some other field must not turn an inherited value into your own copy.
+- **Currency, time zone and coordinates never change by themselves** on an app that is already in use.
+  Old donations are in the old currency, and prayer times follow the coordinates: ask first.
+- **Every field may be empty**, and an older OpenMasjidOS answers 404. Your app works without it.
+
+### Links from the dashboard
+
+The dashboard opens your app at an exact place: this screen, that kiosk. Such a link **opens and
+highlights, and never does anything**: showing something else, flashing, pairing, saving and sending
+wait for a person to press the button. The rules are in `APP_MANIFEST_SPEC.md` → *Links into your app*.
 
 ---
 
@@ -302,6 +322,8 @@ fact both ask for it; that is the design, not an oversight.
 Before you call an app done:
 
 - [ ] Reads the launch fragment, and applies the theme **before first paint**
+- [ ] A plain background when it says `wallpaper: "none"`, and any saved image cleared
+- [ ] Links into it survive sign-in, and only ever open or highlight
 - [ ] Polls `/api/public/appearance`, or at minimum re-reads on focus
 - [ ] All five accents look right, in **both** themes — including the ink on filled buttons
 - [ ] `dir="rtl"` renders correctly; no physical properties; `translateX` signs flipped

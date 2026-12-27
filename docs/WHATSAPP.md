@@ -60,7 +60,7 @@ app is not in the App Store and WhatsApp does not exist anywhere in OpenMasjidOS
 
 ### Why OpenWA is hidden, and when to open it
 
-OpenWA does not appear on your dashboard or in the dock, and the only button that opens
+OpenWA has no tab at the top and is not on the Apps page, and the only button that opens
 it is in Settings → WhatsApp. That is deliberate. OpenMasjidOS **owns the connection**: it
 creates the session, starts it, requests the pairing code, and sends every message through
 one paced queue — which is the entire defence against the number being banned.
@@ -535,7 +535,7 @@ docker logs --tail 200 openmasjid-core | grep -i whatsapp
 | What you see | What it means |
 |---|---|
 | *Cannot reach OpenWA — OpenWA is not installed* | Install it from the App Store |
-| *Cannot reach OpenWA — OpenWA is installed but not running* | Press **Start it** in Settings → WhatsApp. The gateway is deliberately kept off your dashboard and out of the dock, so that is the only Start button for it |
+| *Cannot reach OpenWA — OpenWA is installed but not running* | Press **Start it** in Settings → WhatsApp. The gateway is deliberately kept off the Apps page and out of the tabs, so that is the only Start button for it |
 | *Cannot reach OpenWA — nothing is listening at the gateway address* | OpenWA is up but not answering on the port it publishes; check its own log |
 | *Cannot reach OpenWA — the gateway address could not be found* | Only possible with a typed-in *OpenWA address*; check the hostname |
 | *The gateway rejected the API key* | Re-paste the key you set when installing OpenWA. Remember it is only read on OpenWA's **first** boot — if you changed it in Settings, reinstall OpenWA instead |

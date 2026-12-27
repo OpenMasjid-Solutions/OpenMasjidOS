@@ -34,7 +34,7 @@ app repos ──listed in──▶ OpenMasjidAPPS/registry.yaml ──build─�
 is assembled (separate repos via a registry) is OpenMasjidAPPS's concern; the platform contract is
 just the `catalog.json` shape + install mechanics in §10.
 
-**Scope rule:** In *this* repo we do **not** build the individual end-user apps (prayer clock, donation app, etc.). We build the *platform that runs them* and we define the *contract* (manifest spec) that apps in `OpenMasjidAPPS` must follow. Any masjid-specific configuration (prayer times, location, calculation method) is owned by the individual apps, **never** by the platform.
+**Scope rule:** In *this* repo we do **not** build the individual end-user apps (prayer clock, donation app, etc.). We build the *platform that runs them* and we define the *contract* (manifest spec) that apps in `OpenMasjidAPPS` must follow. Any masjid-specific configuration (prayer times, calculation method, schedules) is owned by the individual apps, **never** by the platform. The one shared thing is a small profile of the masjid's own facts that apps may read (§13.1b).
 
 ---
 
@@ -91,20 +91,20 @@ AGPL is strong copyleft with a **network clause (Section 13)**: anyone who runs 
   - **Sets a hostname and mDNS** so the dashboard is reachable at **`openmasjidos.local`** (plus the raw IP as a fallback). **⚠️ NOT YET IMPLEMENTED** — still wanted, not shipped. Today the dashboard is reached at `https://<server-ip>`, and the `.local` name only appears as a certificate SAN so it will work if mDNS is ever added.
 - **Web UI authentication.** The dashboard is always behind a login. The **first time** the dashboard is opened, the user creates the **admin account**. Sessions use HTTP-only cookies — always `Secure` on the remote dashboard, deliberately not by default on the LAN, so plain-HTTP apps keep single sign-on (§9). No part of the UI is reachable unauthenticated except the login/first-run screen.
 - **Core backend (daemon):** a type-safe **tRPC** API (over HTTP, with WebSocket subscriptions for live data). Manages container lifecycle via the Docker Engine API.
-- **Dashboard home with live system stats:** CPU %, RAM used/total, disk used/total, CPU temperature (where available), uptime, and count of running apps — updated live — alongside the grid of installed apps.
+- **Dashboard home with live system stats:** the server's health at a glance — CPU, memory, storage and temperature, live and over time — beside its internet connection, what is on the screens, what needs attention and what the giving apps took in (§12).
 - **App management:** install / start / stop / restart / remove / update apps; view status and logs.
-- **File explorer:** a dock app to browse, upload, download, rename, and delete files under the data dir (sandboxed server-side — no path-traversal or symlink escape).
+- **File explorer:** a page to browse, upload, download, rename, and delete files under the data dir (sandboxed server-side — no path-traversal or symlink escape).
 - **App Store client:** fetches the catalog from `OpenMasjidAPPS`, renders listings, handles one-click install.
-- **Settings (platform-only):** dashboard customization (theme, accent, wallpaper, dashboard name, masjid logo, display preferences) and an **Advanced** section (see §13). **Settings contains NO masjid/prayer details** — those belong to apps.
+- **Settings (platform-only):** dashboard customization (theme, accent, dashboard name, masjid logo, display preferences), the **masjid profile** (§13.1b) and an **Advanced** section (see §13). **Settings contains NO prayer details** — those belong to apps.
 - **Advanced → custom apps:** an opt-in toggle (off by default) that, when enabled, adds a **"3rd Party App"** button to the App Store. That button opens a UI where an advanced user can install any container by **pasting a `docker-compose.yml`**. Clearly gated behind warnings.
-- **Theming:** light + dark mode, **dark is default**, with high-quality animations and full `prefers-reduced-motion` support.
+- **Theming:** light + dark mode, **dark is default**, on a plain background, with full `prefers-reduced-motion` support.
 - **i18n + RTL:** English first, but the UI must be translation-ready and must render correctly right-to-left (Arabic/Urdu).
 - Automatic update check for the OpenMasjidOS core itself.
 - Backup/restore of platform config + per-app volumes (basic, tar-based).
 
 ### ❌ Out of scope (v1.0) — do not build these
 - The actual end-user apps (they live in `OpenMasjidAPPS`).
-- A central "masjid profile" on the platform. Masjid-specific config is per-app only.
+- Prayer times, calculation methods, schedules, amounts: anything an app *does* with the masjid's facts. The facts themselves are in one small profile apps may read (§13.1b); everything else masjid-specific is per-app only.
 - Kubernetes, multi-node clustering, or any orchestration beyond a single host running Docker Compose.
 - Native mobile apps.
 - Built-in payment processing (donation *apps* integrate their own providers; the platform stays payment-agnostic).
@@ -222,7 +222,11 @@ OpenMasjidOS/
 │   │   │   │   └── routers/             # one file per area: auth, twofactor, apps, store,
 │   │   │   │                            #   community, custom, settings, stats, system, files,
 │   │   │   │                            #   backups, alerts, notifications, email, whatsapp,
-│   │   │   │                            #   commands, stripe, cloudflare
+│   │   │   │                            #   commands, stripe, cloudflare, topology, activity,
+│   │   │   │                            #   giving
+│   │   │   ├── activity/                # what happened on this server: a fixed list of events
+│   │   │   ├── topology/                # asks the apps for their devices, checks the answer
+│   │   │   ├── giving/                  # asks the giving apps for their totals, adds them up
 │   │   │   ├── api/                     # plain HTTP/WS routes: fabric, files, terminals,
 │   │   │   │                            #   update, app-update, restore, branding,
 │   │   │   │                            #   backup-download (sending a backup, LAN + remote),
@@ -240,8 +244,9 @@ OpenMasjidOS/
 │   │   │   ├── files/                   # File Explorer sandbox (protectedReason)
 │   │   │   ├── notify/                  # email, webhook, alerts, whatsapp (the queue),
 │   │   │   │                            #   whatsapp-gateway (the OpenWA client), whatsapp-inbound
-│   │   │   ├── settings/                # platform settings store (NO masjid data)
-│   │   │   ├── stats/                   # systeminformation host metrics
+│   │   │   ├── settings/                # platform settings store, the masjid profile included
+│   │   │   ├── stats/                   # systeminformation host metrics, their history, and
+│   │   │   │                            #   internet (is the line up, how quick is it)
 │   │   │   ├── store/                   # catalog/casaos/changelog + config stores
 │   │   │   │                            #   (email, whatsapp, stripe, commands, branding)
 │   │   │   ├── stripe/                  # dispute (chargeback) polling
@@ -260,17 +265,22 @@ OpenMasjidOS/
 │   └── ui/                    # React + Vite + Tailwind v4
 │       ├── src/
 │       │   ├── main.tsx  App.tsx  Root.tsx
-│       │   ├── routes/                 # Dashboard, Store, StoreCustom, AppDetail, Files,
-│       │   │                           #   Settings (the shell: sections, nav, Advanced,
-│       │   │                           #   dialogs), NotFound (login/first-run is
-│       │   │                           #   components/AuthScreen.tsx)
-│       │   │   └── settings/           # one file per Settings panel (§13.5)
-│       │   ├── components/             # AppCard, Dock, Modal, PhoneField, Terminal,
-│       │   │                           #   SceneBackground, Windows, Glyphs, …
+│       │   ├── console/                # the console's own parts: DataTable, FilterPanel,
+│       │   │   │                       #   DetailPanel, Dialog, FormRow, SaveBar, Notice…
+│       │   │   ├── shell/              # top bar, app tabs, rail, updates, search
+│       │   │   └── charts/             # LineChart, UptimeStrip, HealthStages, Donut (own SVG)
+│       │   ├── topology/               # the map: graph (what is drawn), words, links, panels
+│       │   ├── routes/                 # one file per page: Dashboard, Topology, Devices, Apps,
+│       │   │   │                       #   Store, StoreCustom, Files, Activity, Alerts, Settings,
+│       │   │   │                       #   OpenApp (/open/<app>), NotFound (sign-in is
+│       │   │   │                       #   components/AuthScreen.tsx)
+│       │   │   └── settings/           # one file per Settings pane, sections.ts the list (§13.5)
+│       │   ├── components/             # what pages share: AppIcon, AppLogs, Terminal, Windows,
+│       │   │                           #   PhoneField, UpdateModal, RestoreModal, …
 │       │   ├── lib/
 │       │   │   ├── trpc.ts             # typed client (imports AppRouter TYPE from core)
 │       │   │   ├── trpcClient.ts       # links: batched HTTP + a LAZY WebSocket (§15 says why lazy)
-│       │   │   ├── prefs.ts            # theme/accent/wallpaper applied pre-paint
+│       │   │   ├── prefs.ts            # theme/accent applied pre-paint
 │       │   │   ├── motion.ts           # shared Motion presets
 │       │   │   ├── version.ts          # deliberate copy of core's util/version.ts (§13.4)
 │       │   │   ├── phone.ts            # country table + display formatting + `nationalPart`
@@ -287,7 +297,7 @@ OpenMasjidOS/
 │       │   │   ├── session.ts          # the dashboard key: this origin's storage on the LAN, memory only from outside (§15)
 │       │   │   ├── files.ts            # File Explorer transfers + the 100 MB limit from outside
 │       │   │   └── i18n/               # en.json + helpers (RTL aware)
-│       │   ├── styles/                 # tokens.css (theme tokens), app.css, glass.css
+│       │   ├── styles/                 # tokens.css (theme tokens), console.css, app.css
 │       │   └── index.css               # Tailwind v4 @import
 │       └── package.json
 │
@@ -550,7 +560,9 @@ So the contract the platform owns is the **`catalog.json` shape + install mechan
 the source of truth both repos must agree on. If it changes here, `OpenMasjidAPPS` must change to
 match (and vice-versa).
 
-**Important:** the platform holds **no** masjid profile. Anything masjid-specific (location, calc
+**Important:** the platform **injects** nothing about the masjid. An app may *read* the masjid
+profile (name, address, time zone, currency, contacts: `GET /api/fabric/masjid`, §13.1b) to save an
+admin retyping it, and works without it. Anything else masjid-specific (location, calc
 method, Asr madhab, timezone, masjid name) is collected **by the app itself** via its own `settings`
 block and used inside the app — never injected by the platform.
 
@@ -660,29 +672,57 @@ This is **off by default**. It is enabled in **Settings → Advanced → "Allow 
 
 ---
 
-## 12. Dashboard (home screen)
+## 12. The console: shell, pages and Dashboard
 
-The dashboard is the landing page after login. It has two regions:
+The dashboard is a **console**, not a home screen (the redesign on `ui/console`): a fixed top bar, a
+narrow rail of pages down the side, and one page at a time. It replaced the greeting, the row of stat
+cards, the grid of app cards and the dock, and **Hasan asked for none of those to come back**. What each
+one did still exists, in its new place: before removing anything, check that its action has one.
 
-1. **System stats strip** (top): live cards for **CPU %**, **RAM used / total**, **Disk used / total**, **CPU temperature** ("—" where the machine has no sensor), **Uptime**, and **Apps running (N)**, always open: folding them into one status line was tried and Hasan asked for the cards back. Six across, 3 + 3 on a tablet, pairs on a phone. Values stream via a **tRPC subscription** (~2s cadence) from the `stats` router (host metrics through systeminformation).
-2. **Your apps**: each app as a card showing icon, name, running/stopped state, and quick actions (Open, Stop/Start, ⋯ for logs/remove/update). Empty state invites the user to "Visit the App Store." Custom apps carry a small "Custom" tag. Between the two go only the one-line Development notice and what cannot wait: a restore's leftovers, WhatsApp signed out, a nearly full disk. Update banners go below the apps.
+- **Top bar:** the home tab, a tab per app that has a web page (its symbol comes from ONE map of
+  minimal icons; the real logos stay in the App Store and everywhere else), the search, waiting updates
+  as a badge, and the account menu.
+- **Rail:** Dashboard, Topology, Devices, Apps, App Store, Files, Settings, Activity, Alerts
+  (`console/shell/pages.ts`). Under 900px it is a bar along the bottom. Every page is one route, a filter is in its
+  URL, and a panel is `?panel=<id>`, so a link can point at exactly what it means.
+- **Search** (`/`, or Ctrl/Cmd+K) goes to any device, app or setting. It **only ever navigates**.
 
-The dock shows a visible label on every item, and `--dock-clearance` (tokens.css) is the room every page leaves under its content for it.
+**Dashboard, block by block.** The rail at its side says what this server is: name, address, uptime,
+version, apps, and who provides its internet. Beside it:
 
-A primary call-to-action links to the **App Store**. Everything animates in with a gentle staggered entrance (respecting reduced-motion).
+1. **CPU, memory and storage** over an hour to a month (`stats.history`), health bars and donuts.
+2. **Internet** (`stats/internet.ts`): how quickly an answer comes back, how much is lost, and a bar of
+   when the line was up. The core opens a connection to two well-known addresses, as an ordinary
+   program does, because a real ping needs a privilege the container does not have.
+3. **Money coming in** (`giving.stats`, §15): shown only when an app that takes donations is installed,
+   with a **Test mode** tag whenever one of them is on test keys. Two currencies are two figures.
+4. **Needs attention:** only problems somebody can fix, and each row opens the exact place to fix it.
+5. **On screens now:** what each screen shows and its next change.
+
+Rules that hold for all of it:
+
+- **Never invent a figure.** What was not measured is a gap, not a 0 and not a line drawn across; what
+  could not be asked says so. A block whose app isn't installed is not there at all.
+- **App updates are never a block here.** They are the badge in the top bar and the Apps page.
+- Live values stream through one tRPC subscription (about 2 s).
 
 ---
 
-## 13. Settings (platform-only — NO masjid details)
+## 13. Settings (platform-only — NO prayer details)
 
-Settings is about the **platform and the dashboard**, never about prayer/masjid configuration (that lives in apps). Three groups:
+Settings is about the **platform, the dashboard and the masjid's own contact facts** (§13.1b), never about prayer times or how an app behaves (that lives in apps):
 
 ### 13.1 Customize
 - **Theme:** Dark (default) / Light / Follow system.
 - **Accent color:** the five in `lib/prefs.ts` `ACCENTS` — **Cyan (default)**, Teal, Sky, Violet,
-  Gold. Each carries its own `onPrimary`, a very dark variant of itself used as the ink on top
-  of it; `applyAccent` must set the two together or light mode puts white text on a bright
-  button (`theme-tokens.test.ts` does the contrast arithmetic).
+  Gold. It is `data-accent` on the root element and nothing else: every value, the ink that goes on
+  the filled button included, is in `tokens.css` for each theme, so the two can never be set apart
+  (`theme-tokens.test.ts` does the contrast arithmetic).
+- **There is no wallpaper, no welcome animation and no hidden scene**, at Hasan's direction: the
+  background is plain, on the sign-in page too. Apps set to match the dashboard are TOLD so —
+  `/api/public/appearance` and `#omos=` always say `wallpaper: "none"` and `wallpaperImage: ""` —
+  because leaving the fields out would leave the last picture on an app's screen for good. A
+  `wallpaper` left in an older `settings.json` is ignored.
 - **Dashboard name:** cosmetic title shown in the header (default `OpenMasjidOS`; a masjid may rename it to whatever they like — this is decoration, not prayer config).
 - **Masjid logo:** an optional uploaded logo (PNG/JPG/WebP, ≤1 MB; raster only — no SVG). Stored server-side as raw bytes (`config/branding/`, chmod 600), NOT a data URI in settings. Reused across the masjid's outbound comms: notification webhooks (Slack/Discord) show it as the sender avatar, OS-sent emails (alerts + the test) show it as a remote `<img>` — **both only when remote access is configured**, because the receiving service fetches the image from *its* network, so a LAN address is useless — and apps can read it over the Fabric (`/api/public/appearance` → `logo`) to brand their own receipts. **Email deliberately does NOT use a CID attachment** (it did until v0.47.0): the MIME was correct — nodemailer emits `multipart/related` + `Content-Disposition: inline`, and Resend's `content_id` is its only documented inline lever with no disposition field — but mail clients list *any* part carrying a filename in their attachment row, so the logo arrived as a downloadable `logo.png`. Dropping the filename is the only thing that changes the MIME and it breaks inline rendering in Outlook/Thunderbird, so the only provider-independent fix is to send no attachment at all. Without a tunnel, the masjid's name renders as a text wordmark instead (always rendered, so a client that blocks remote images is never left with a blank header). Admin upload/clear (`/api/branding/logo`) is auth-gated and registered on the dashboard listener only, never the HTTP front door — so from outside it is reachable only through remote administration, on the dashboard's own address, by a session that passed the second factor (§13.2e, §15); the read is the public `GET /api/public/logo`. Still presentation, not masjid/prayer config.
 - **UI language: there is NO language control, and this is deliberate.** English is the only
@@ -694,6 +734,20 @@ Settings is about the **platform and the dashboard**, never about prayer/masjid 
   second locale lands.
 - **Display preferences:** time format (12/24h) and timezone used for showing timestamps/log times in the dashboard. (Purely a display setting for the platform — not used for prayer calculations.)
 - **Animations: there is NO on/reduced control, and the OS setting is the whole mechanism.** `prefers-reduced-motion` is honoured unconditionally in `tokens.css` and in the Motion presets, which is the part that matters for accessibility and is non-negotiable (§14). A dashboard toggle was described here for a long time and has never existed in `routes/Settings.tsx`; if one is wanted it is a `reduceMotion` pref feeding `MotionConfig` plus a `data-motion` attribute the CSS blocks key off — a deliberate change, not something to describe as already shipped.
+
+### 13.1b Masjid profile (`/settings/profile`)
+- **One place for the facts every app asks for:** name, address, time zone (IANA), currency, email,
+  phone, website, and optionally latitude and longitude (`settings.json` → `masjid`), with the logo
+  above. Everything is optional, and nothing is filled in by guessing: a new install's profile is empty.
+- **Apps READ it (`GET /api/fabric/masjid`, `v: 1`); nothing is ever pushed or injected.** LAN-only and
+  behind the per-app secret, because it is the masjid's contact details. Never logged. `""` and `null`
+  mean "not set", and a 404 means an older OpenMasjidOS: an app changes nothing for either.
+- **An app never writes over a value it already has**, and currency, time zone and coordinates never
+  change on an app in use without a person agreeing (old donations are in the old currency; prayer times
+  follow the coordinates). That half is the apps', in `docs/APP_MANIFEST_SPEC.md`.
+- **It is facts, not behaviour.** A calculation method, a madhab, a schedule or an amount does not belong
+  here however many apps want it. The time zone here is the masjid's and is separate from the one the
+  dashboard shows its own times in (Appearance).
 
 ### 13.2 Account
 - Change the admin's **name, email and WhatsApp number**, and the **password**. The email is where OS alerts (and
@@ -1041,8 +1095,8 @@ Settings is about the **platform and the dashboard**, never about prayer/masjid 
 
 ### 13.3 Advanced
 - **Allow custom apps** (off by default) → enables the "3rd Party App" button in the App Store (see §11), with a clear risk note.
-- **Enable app shells** (off by default) → adds an "Open shell" option to each app (a browser terminal into that app's container, via the Docker API with a TTY).
-- **Enable root terminal** (off by default) → a root shell into the OpenMasjidOS core itself, launched from Advanced. Clearly marked as powerful.
+- **Enable app shells** (`webTerminal`, off by default) → adds an "Open shell" option to each app (a browser terminal into that app's container, via the Docker API with a TTY).
+- **Enable root terminal** (`rootTerminal`, off by default) → a root shell into the OpenMasjidOS core itself, launched from Advanced. Clearly marked as powerful.
 - **Network info:** the machine's address on the masjid's network (`desiredAddress()`), read-only. Not the core's own interfaces or hostname: inside the bridge-networked container those are its 172.x address and its id, which is what this showed until v0.51.2-dev.18. **There is nowhere to change
   it from** — the installer has no network step (§8.1) and mDNS is unimplemented, so a masjid
   wanting a fixed address adds a DHCP reservation on their router. Do not link this to a
@@ -1061,10 +1115,10 @@ Settings is about the **platform and the dashboard**, never about prayer/masjid 
 
 Settings outgrew a single scrolling page — eleven stacked panels, ~3,000 lines, with the
 WhatsApp panel alone about a third of it. Since v0.51.2-dev.18 each panel is its own file in
-`routes/settings/` (moved verbatim); `routes/Settings.tsx` is the shell — the section table,
-the nav, the gates, the Advanced pane (its state is the shell's) and the dialogs. `SECTIONS` in `routes/Settings.tsx` is now the
-one list of panes (Appearance, Account, Email, WhatsApp, Alerts, Payments, Remote access,
-Advanced), each addressable as `/settings/<id>` via a `:section` route, so anything in the
+`routes/settings/`; `routes/Settings.tsx` is the shell — the nav, the gates and the dialogs.
+`SECTIONS` in `routes/settings/sections.ts` is the
+one list of panes (Overview, Masjid profile, Appearance, Account, Email, WhatsApp, Payments, Remote
+access, Advanced), read by the nav and by the search, each addressable as `/settings/<id>` via a `:section` route, so anything in the
 product can link straight to the setting it means instead of dropping someone at the top
 of the page. Only the chosen pane is mounted, which also stops the panes nobody is looking
 at from running their polling queries.
@@ -1076,6 +1130,10 @@ at from running their polling queries.
   section id has no `show()`, if a nav label is missing (the nav would render the raw key),
   or if any of the thirteen panels stops being rendered anywhere. It is mutation-checked —
   orphaning a section really does fail it.
+- **Alerts are a page of their own** (`/alerts`, in the rail), so they are not in this list.
+  `/settings/alerts` goes there, because emails and apps already point at it.
+- **Unsaved text is asked about before it is lost** (`console/LeaveGuard.tsx`), in every pane with a Save
+  bar and on the page for pasting a compose file.
 - **Adding a section is three things or none:** an entry in `SECTIONS`, a `show('<id>')`
   gate, and a `settings.nav.<id>` string. The test enforces all three in both directions,
   so a removed section cannot leave a dead label behind either.
@@ -1091,7 +1149,7 @@ at from running their polling queries.
   anything outside the panel wants. The strip appears only once a phone is linked, because
   Groups and Commands error before that — three tabs where two fail is worse than none.
 - **"Update all apps" reuses the per-app stream, one app at a time** (`UpdateAllApps`,
-  offered on the dashboard when more than one **version** update is waiting). Same
+  offered in the top bar's updates and on Apps when more than one **version** update is waiting). Same
   reasoning as `ChannelMigrate`: `/api/apps/update` already re-runs the compose risk gate,
   preserves the volumes and `.env`, and **verifies the container stayed up** rather than
   trusting `compose up` exiting 0 — a bulk endpoint would be a second implementation of all
@@ -1107,46 +1165,36 @@ at from running their polling queries.
 ## 14. Design system & theming (this is a priority — make it feel premium)
 
 ### Identity
-Calm, dignified, and modern. Inspired by Islamic geometric art (girih/arabesque tessellations) and the architecture of masjids (domes, arches/mihrab, minarets, the crescent). It should feel respectful and serene, never gaudy. The *level of polish* should match umbrelOS; the *visual language* is masjid, not generic.
+Calm, dignified, and modern. It should feel respectful and serene, never gaudy: a clear, dense console that a volunteer can read at a glance, on a plain background. What makes it the masjid's is its name, its logo and its words, not decoration behind the text.
 
 ### Color tokens (Tailwind v4 `@theme` + CSS custom properties in `tokens.css`)
-> The emerald-on-charcoal palette this section described for a long time was never built. What
-> shipped is a **cyan-on-deep-navy** scheme, and a contributor copying the old hexes produced
-> colours that appear nowhere in the product. `packages/ui/src/styles/tokens.css` is the source
-> of truth; the values below are transcribed from it.
+> `packages/ui/src/styles/tokens.css` is the source of truth, and `docs/THEMING.md` says what each
+> token is for. **No value is copied here on purpose**: this section carried a palette that was never
+> built, then one that had been replaced, and each time somebody used it.
 
-- **Dark (DEFAULT):** deep navy base (`--color-surface: #030D1A`), raised surfaces a step lighter
-  (`#0A1828`, `#0F2040`), **cyan** primary (`--color-primary: #22D3EE`, hover `#67E8F9`), warm
-  **amber** accent (`--color-accent`/`--color-gold: #F59E0B`, used sparingly). Ink is near-white
-  with a cool cast (`--color-ink: #F4F7FB`).
-- **Light:** a pale ground with the same amber accent and a deeper blue primary
-  (`--color-primary: #0284C7`, buttons `--color-btn: #0369A1`), because the bright cyan cannot
-  carry white text at AA on a light background.
-- **The accent is user-chosen** (§13.1) and `applyAccent` overwrites `--color-primary`,
-  `--color-btn` and `--color-on-primary` inline on the root element, which beats the
-  `[data-theme="light"]` block. So never assume the stylesheet's value is the live one.
+- **Dark (DEFAULT)** is a near-black neutral; **light** is white with grey surfaces. In both, a box is
+  told from the page by its **outline and a step of surface**, never by a shadow, a blur or a glow.
+- **Lines have to be seen.** Hasan sent the first version back as too bland: cards, tables and panels
+  must stand apart in both themes. Weakening `--line` to make a page calmer undoes that.
+- **The accent is user-chosen** (§13.1): `data-accent` on the root element, with its own values per theme
+  in `tokens.css`. The accent is for what can be pressed or is chosen. Good, warning and bad have colours
+  of their own, and always come with a word or a shape.
 - All colors as CSS variables so switching theme = toggling `data-theme="dark|light"` on the root. Never hardcode hex in components.
-- Meet WCAG AA contrast in both themes.
+- Meet WCAG AA contrast in both themes, with all five accents (`theme-tokens.test.ts` measures it).
 
 ### Typography
-- Clean modern sans for UI (e.g. Inter / system stack).
-- A subtly elegant display face for headings only.
-- Bundle a good **Arabic/Naskh** face for RTL locales.
+- One face, **Inter** (bundled, no CDN), for headings too, with **Noto Naskh Arabic** bundled behind it for
+  Arabic names. The sizes are tokens (`--fs-*`); 13px is the body.
 - **Do not** place Quranic verses or sacred Arabic text into decorative chrome, loading spinners, or throwaway UI. Keep decoration to geometric/architectural motifs. If any religious text is ever shown, it must be intentional, correct, and dignified — flag to the maintainer rather than improvising.
 
 ### Motifs
-- Subtle geometric pattern as a low-opacity background texture.
-- Custom glyph set: dome, minaret, crescent+star, mihrab arch — used as iconography and empty-state art.
-- Rounded, arch-topped cards are encouraged where it reads as elegant (don't overdo it).
+- The OpenMasjid mark, and one line drawing for an empty page. No pattern, scene or glow behind content.
 
-### Motion (use **Motion**; make it "very very nice" but tasteful)
-- **Spring physics** for interactive elements (cards lift on hover, buttons press), not linear easing.
-- Page/route transitions: gentle crossfade + slight rise.
-- App install: a satisfying multi-stage progress animation (pulling → starting → ready) with a celebratory but understated success state.
-- Live stat cards animate value changes smoothly (no jarring jumps).
-- Skeleton shimmer loaders, never spinners-only.
-- Staggered entrance for grids of app cards.
-- A short, elegant splash on first dashboard load (geometric pattern assembling) — keep it < 1s and skippable.
+### Motion
+- **Short and only where something changed**: a panel slides in, a row lights up under the pointer, a
+  figure moves to its new value. `--t-fast` and `--t-panel`, one curve. Nothing lifts, tilts, bounces or
+  animates on arrival, and there is **no splash and no welcome animation**.
+- Grey shapes the size of what is coming while it loads, never a spinner alone.
 - **Always honor `prefers-reduced-motion`**: collapse to instant/opacity-only. This is non-negotiable for accessibility.
 
 ### Voice & wording (critical to the brief)
@@ -1175,7 +1223,7 @@ Every label and message uses plain, warm, non-technical language. The user is a 
 - tRPC routers stay thin; business logic lives in the `apps/`, `store/`, `stats/`, `auth/` modules.
 - Errors surfaced to the UI are typed tRPC errors with friendly messages; full detail is logged server-side only.
 - Hash passwords with argon2id. Sessions in HTTP-only, SameSite cookies, `Secure` where §9 says (the remote dashboard's always; the LAN one deliberately not by default). Never log secrets.
-- The platform never injects masjid data into apps — apps own that.
+- The platform never injects masjid data into apps. They may read the profile (§13.1b); the rest is theirs.
 
 **Frontend (ui)**
 - Components small and composable; build on shadcn/ui primitives; shared Motion presets live in `lib/motion`, not redefined ad hoc.
@@ -1314,7 +1362,8 @@ Every label and message uses plain, warm, non-technical language. The user is a 
       always present, switching them back on always takes a current code. The screen had only ever offered them once
       an authenticator existed, but nothing behind it enforced that (*EMAILED CODES ARE NEVER THE ONLY FACTOR*).
   - **What is served over the tunnel is an ALLOW-LIST, not "everything that is not an app".** `isDashboardPath` claims `/`, the first segments in `DASHBOARD_SEGMENTS` (`trpc`, `assets` and the UI's
-    own routes: `store`, `apps`, `files`, `settings`, `design-system`), the built UI's root files (`/index.html`,
+    own routes: `store`, `apps`, `files`, `settings`, `topology`, `devices`, `activity`, `alerts`, `open`,
+    `design-system`), the built UI's root files (`/index.html`,
     `/favicon.svg`, `/ambient.mp4`) and the dashboard's own API routes, `DASHBOARD_API` (`/api/update`,
     `/api/apps/update`, `/api/files`, `/api/terminal`, `/api/backup`, `/api/restore`, `/api/branding/logo`), and
     nothing else — in particular not the Fabric, `/api/auth/session`, health or readiness, and a near miss like
@@ -1838,7 +1887,7 @@ masjid updates with no explanation, or the public repo looks abandoned.
   10. Polish pass on animations and empty states.
 - When you make a non-trivial architectural or naming decision, write it down in `docs/ARCHITECTURE.md`.
 - If a task seems to require building an actual end-user app, **stop** — that belongs in `OpenMasjidAPPS`. Scaffold the manifest contract instead and ask.
-- Never put masjid/prayer configuration into platform settings. If a feature seems to need it, it's an app concern.
+- Never put prayer configuration, or how an app behaves, into platform settings. The masjid profile (§13.1b) is contact facts and stays that small. If a feature seems to need more, it's an app concern.
 - Never copy umbrelOS source into this repo. Re-implement patterns from scratch (see §3).
 - **Licensing is a hard rule (see §3 + `CLA.md`).** This repo is AGPL-3.0 + CLA; *every line you write here is AGPL-3.0 and CLA-covered*. **Every new file must start with the SPDX header** in its comment syntax — `// SPDX-License-Identifier: AGPL-3.0-only` (ts/tsx/js/css), `# …` (yml/sh/Dockerfile), `<!-- … -->` (md/html) — followed by `Copyright (C) 2026 OpenMasjid-Solutions`. Never strip an existing header; never add code/assets/deps under an AGPL-incompatible license.
 - Ask before adding heavy dependencies; "lightweight" (Pi-friendly) is a core value.

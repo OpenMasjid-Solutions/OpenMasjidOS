@@ -187,10 +187,10 @@ standard single-host control-plane model, same as CasaOS/Umbrel/Portainer.
 ### UI windows: a top-level window manager, separate from dialogs
 In-dashboard windows (app shells, app logs, the root terminal, and file
 viewers/editors) are owned by a **window manager** (`components/Windows.tsx` +
-`WindowManager.tsx`) mounted once in `AppShell`, **above** the routed page. This
+`WindowManager.tsx`) mounted once in `ConsoleShell`, **above** the routed page. This
 is deliberate:
 - Windows survive route changes — minimizing a shell and navigating to Settings
-  keeps it alive (and in the dock). Earlier these lived inside route components,
+  keeps it alive (and one click away in the top bar). Earlier these lived inside route components,
   so navigation unmounted them.
 - Window content stays **mounted while minimized** (hidden with CSS), so a live
   terminal or log stream is never disconnected by minimize/restore.
@@ -373,6 +373,34 @@ dashboard's and can be translated. An alert an app raises is written down by the
 manifest: its own title and text name donors and families, and are not. A sign-in says "here" or
 "outside", never who, what was typed, or an address. Sign-ins are watched through two of tRPC's own
 options (`activity/sign-ins.ts`), so the sign-in code knows nothing of the log.
+
+## Asking the apps, on the platform's own behalf
+The dashboard shows three things only an app knows: its devices, what is on its screens, and what was
+given through it. `fabric/ask.ts` is the one way to ask, and `topology/` and `giving/` are what they do
+with the answer.
+
+- **By the capability an app declares, never by its name**, straight to its published port, with the
+  app's own secret and the caller `omos:platform`. Side by side, 3 seconds each: one app that is off,
+  slow or broken never blanks another's, and is named as missing instead of counted as nothing.
+- **The broker refuses the same capabilities to every app** (`PLATFORM_ONLY` in `fabric/appLink.ts`).
+  Grants in a manifest need nobody's yes, and these answers name every room and say what was given.
+- **What comes back is checked by shape.** A device with one wrong detail keeps the rest of itself; a
+  total with one wrong figure is refused whole, because a sum that is half right still looks right.
+- Only an app id and a reason code are ever logged.
+
+## A link to an exact place in an app
+`/open/<app>?to=<place>` is a page of the dashboard, behind the sign-in like the rest, and `openApp(app,
+to)` is what every button uses. Both end in the same two ways an app already opened: its own port on
+the masjid's network, or the one-use ticket from outside, which now carries the place with it.
+
+`isAppTarget` (`apps/paths.ts`, with a copy in the UI's `lib/app-url.ts` that a test holds to it) says
+what a place may be: **an allow-list of characters**, a single leading `/`, plain names and maybe a query.
+Everything that has ever got out of a path is simply not on the list: a second `/`, a `\`, a scheme, a
+dot-segment, a `#`, a control character, a `%` before the `?`. It is checked where the ticket is made,
+so the address that spends one never sees a place it did not approve.
+
+**It only navigates.** Anybody can put a link in front of an admin, so nothing at the end of one may act
+by itself. That half is the app's, and is in `docs/APP_MANIFEST_SPEC.md`.
 
 ## Boot must degrade, never exit
 The daemon runs under `restart: unless-stopped` on hardware that may be mounted on a
@@ -728,18 +756,14 @@ socket now takes the same path as an address with nothing at it, and the claim n
 every spelling. Before reusing a spelling-aware predicate, check which way it has to
 fail.
 
-## Light mode needs its own wallpapers (v0.51.0)
+## No wallpaper is something we SAY, not something we leave out
 
-Nine `[data-wallpaper="…"]` blocks each set a dark scene, they sit after
-`[data-theme="light"]` with equal specificity, and `data-wallpaper` is always set
-(`prefs.ts` defaults it to `aurora`). So light mode never received a light scene: white
-glass at 55% alpha over a near-black gradient composited to grey, with dark ink on top.
-Nothing in the light palette was wrong — the cascade simply overrode it.
-
-Each wallpaper now has a `[data-theme="light"][data-wallpaper="…"]` counterpart that wins
-on **specificity rather than file order**, keeping the wallpaper's hue and inverting its
-lightness so the picker means the same thing in both themes.
-`test/theme-tokens.test.ts` fails if a wallpaper is added without one.
+The dashboard had nine wallpapers, an uploaded one, a hidden scene and a welcome animation. They
+are gone, at Hasan's direction, and the background is plain. But the apps copy the dashboard's look
+and remember it, so a dashboard that simply stopped sending the two fields would have left every app
+on the last picture it saw, for good. So `/api/public/appearance` and `#omos=` go on carrying them,
+always as `wallpaper: "none"` and `wallpaperImage: ""`, and that is a contract with the apps: do not
+"clean it up". A `wallpaper` in an older `settings.json`, or in a restored backup, is ignored.
 
 ## Remote administration: one address, kept apart by the key (v0.51.2-dev.16, dev.17)
 
@@ -1353,8 +1377,8 @@ end whether or not anyone is watching.
 
 ### What a stranger can make the daemon read
 
-The dashboard listener accepts bodies up to 25 MB, because a signed-in admin uploads
-wallpapers and pastes compose files. Handing it the internet's requests unread made that
+The dashboard listener accepts bodies up to 25 MB, because a signed-in admin pastes
+compose files. Handing it the internet's requests unread made that
 reachable by anyone who can load the sign-in page, and a handful of concurrent 25 MB posts
 is a memory-exhaustion attack on a Raspberry Pi running as root — taking every public app
 page down with the process. So:
