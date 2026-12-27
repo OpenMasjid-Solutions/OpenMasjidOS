@@ -65,7 +65,7 @@ new place.
   search; the rail has Dashboard, Topology, Devices, Apps, App
   Store, Files, Activity, Alerts and Settings. On a phone the rail is along the bottom.
 - **Search** (press `/`, or Ctrl or Cmd and K) goes straight to a screen, kiosk, card reader, camera,
-  timetable, app or setting.
+  timetable, app or the very setting you named.
 - **Dashboard**: the machine's processor, memory and storage over the last hour, day, week or month;
   what each app is using; the screens, kiosks and card readers. New: **the internet** (how quickly it
   answers, what gets lost, when it was down, and who provides it), **money given** through your giving

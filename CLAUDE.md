@@ -276,7 +276,8 @@ OpenMasjidOS/
 │       │   │   │                       #   OpenApp (/open/<app>), NotFound (sign-in is
 │       │   │   │                       #   components/AuthScreen.tsx)
 │       │   │   ├── dashboard/          # one file per dashboard block (§12)
-│       │   │   └── settings/           # one file per Settings pane, sections.ts the list (§13.5)
+│       │   │   └── settings/           # one file per Settings pane, sections.ts the list,
+│       │   │                           #   pointAt.ts the way to one setting (§13.5)
 │       │   ├── components/             # what pages share: AppIcon, AppLogs, Terminal, Windows,
 │       │   │                           #   PhoneField, UpdateModal, RestoreModal, …
 │       │   ├── lib/
@@ -689,11 +690,14 @@ one did still exists, in its new place: before removing anything, check that its
   card, Companion a phone with a clock, Kiosk a card being tapped, Students a book. A logo made for a
   store page cannot be read at 20px. **The App Store keeps the real logos.** WhatsApp's app
   has a chat bubble, and any other app keeps its own icon, except in the top bar, where it is a plain box.
-  `components/AppIcon.tsx` draws them and `console/appIcon.ts` says which app gets which.
+  `components/AppIcon.tsx` draws them and `console/appIcon.ts` says which app gets which. A custom app that
+  only shares a name with one of ours keeps its own icon.
 - **Rail:** Dashboard, Topology, Devices, Apps, App Store, Files, Settings, Activity, Alerts
   (`console/shell/pages.ts`). Under 900px it is a bar along the bottom. Every page is one route, a filter is in its
   URL, and a panel is `?panel=<id>`, so a link can point at exactly what it means.
-- **Search** (`/`, or Ctrl/Cmd+K) goes to any device, app or setting. It **only ever navigates**.
+- **Search** (`/`, or Ctrl/Cmd+K) goes to any device, app or setting. It **only ever navigates**. A setting is
+  gone to itself, with the focus on its label and never on its button, so a second Enter restarts nothing
+  (`routes/settings/pointAt.ts`). Any other link to one thing in Settings passes `state={{ find }}` the same way.
 
 **Dashboard, block by block** (`routes/dashboard/`, one file each). The rail at its side says what this
 server is and how it is now: name, address, uptime, version, temperature, processor and memory, apps,
@@ -1155,7 +1159,8 @@ at from running their polling queries.
   asked about: if that install fails after the page was left, the text is back in its boxes next time.
 - **Adding a section is three things or none:** an entry in `SECTIONS`, a `show('<id>')`
   gate, and a `settings.nav.<id>` string. The test enforces all three in both directions,
-  so a removed section cannot leave a dead label behind either.
+  so a removed section cannot leave a dead label behind either. And every name in a section's `inside` list
+  is text written on that page, or the search has nowhere to go (`test/console-search.test.ts`).
 - **Dialogs render OUTSIDE the panes.** Several are opened from one section and must
   survive navigating away — the restore upload especially, which would abandon a file
   mid-flight if a nav click unmounted it.
