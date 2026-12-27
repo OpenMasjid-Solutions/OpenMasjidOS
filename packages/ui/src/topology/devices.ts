@@ -33,11 +33,6 @@ export function withLastKnown(apps: TopologyApp[], memory: Map<string, Snapshot>
   });
 }
 
-const WORST_FIRST: Device['state'][] = ['offline', 'attention', 'unknown', 'ok', 'idle'];
-/** The order a list starts in: what somebody should see to comes first. */
-export const worstFirst = (a: Pick<Device, 'state'>, b: Pick<Device, 'state'>) =>
-  WORST_FIRST.indexOf(a.state) - WORST_FIRST.indexOf(b.state);
-
 /** "2 days ago", in the reader's language. */
 export function ago(iso: string, now = Date.now()): string {
   const then = Date.parse(iso);

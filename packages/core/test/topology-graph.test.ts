@@ -13,7 +13,7 @@ import { topologyEveryState, topologyEveryTrouble, topologyFixture } from './fix
 
 const req = createRequire(__filename);
 const ui = (...p: string[]) => path.join(__dirname, '..', '..', 'ui', 'src', ...p);
-const { ago, flatten, withLastKnown, worstFirst } = req(ui('topology', 'devices.ts')) as typeof import('../../ui/src/topology/devices');
+const { ago, flatten, withLastKnown } = req(ui('topology', 'devices.ts')) as typeof import('../../ui/src/topology/devices');
 
 test('DISPLAY RESTARTING TURNS NOTHING RED: its devices stay, as "can\'t tell"', () => {
   const memory: Parameters<typeof withLastKnown>[1] = new Map();
@@ -58,11 +58,6 @@ test('"yesterday" is the day before today, not anything up to 48 hours ago', () 
   assert.equal(said(1), word(-1, 'hour'));
   assert.equal(said(0.5), word(-30, 'minute'));
   assert.equal(said(-1), word(0, 'second'), 'an app whose clock is ahead');
-});
-
-test('a list starts with what needs seeing to', () => {
-  const order = (['idle', 'ok', 'unknown', 'offline', 'attention'] as const).map((state) => ({ state })).sort(worstFirst);
-  assert.deepEqual(order.map((d) => d.state), ['offline', 'attention', 'unknown', 'ok', 'idle']);
 });
 
 const { buildGraph, linePath, mapping, nextStart, onPathOf } = req(ui('topology', 'graph.ts')) as typeof import('../../ui/src/topology/graph');
