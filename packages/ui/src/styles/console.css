@@ -278,7 +278,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-dialog__title { margin-block-end: var(--gap); color: var(--text-1); font-size: var(--fs-app); font-weight: 600; }
 .c-dialog__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--gap); margin-block-start: calc(var(--gap) * 2.5); }
 
-.c-toasts { position: fixed; inset-block-end: calc(var(--gap) * 2.5); inset-inline-end: calc(var(--gap) * 2.5); z-index: 260; display: grid; gap: var(--gap); max-inline-size: calc(100vw - var(--gap) * 5); }
+.c-toasts { position: fixed; inset-block-end: calc(var(--gap) * 2.5); inset-inline-end: calc(var(--gap) * 2.5); z-index: 260; display: grid; gap: var(--gap); max-inline-size: calc(100vw - var(--gap) * 5); transition: none; } /* Toast.tsx measures it: with reduced motion everything else takes a moment to move (tokens.css) */
 .c-toast { display: flex; align-items: center; gap: calc(var(--gap) * 1.25); padding: calc(var(--gap) * 1.25) calc(var(--gap) * 1.75); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface-2); color: var(--text-1); box-shadow: var(--shadow-pop); }
 .c-toast > .c-icon { color: var(--ok); }
 .c-toast--bad > .c-icon { color: var(--bad); }

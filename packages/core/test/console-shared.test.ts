@@ -327,6 +327,7 @@ test('A MESSAGE NEVER LIES OVER UNDO AND SAVE, and a tap on it does not keep it 
   assert.match(toast, /\}, \[list, unsaved\]\);/, 'asked again when a message or a bar comes or goes');
   assert.match(toast, /onPointerEnter=\{\(e\) => setHeld\(e\.pointerType === 'mouse'\)\}/);
   assert.doesNotMatch(toast, /onMouse/, 'a tap fires those too');
+  assert.match(css, /\n\.c-toasts \{[^}]*transition: none;/, 'with reduced motion it would be measured before it has moved back');
 });
 
 test('a hint and an error sit where the drawings have them', () => {
