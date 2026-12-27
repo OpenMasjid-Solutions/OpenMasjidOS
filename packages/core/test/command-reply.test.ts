@@ -119,6 +119,12 @@ test('the app list is numbered and says what to do next', () => {
   assert.equal(appListText([]), "You don't have any apps installed yet.");
 });
 
+test('AN APP DOCKER COULD NOT BE ASKED ABOUT IS NOT CALLED STOPPED, and none running is not said either', () => {
+  const unread: AppRow[] = [{ id: 'donations', name: 'Donations', running: false, unread: true }];
+  assert.equal(appListText(unread, false), "Your apps:\n\n1. Donations - can't tell right now");
+  assert.match(statsText({ ...STATS, appsRunning: null }), /\nApps: can't tell right now$/);
+});
+
 test('someone who may only look is not told to send commands they cannot run', () => {
   const apps: AppRow[] = [{ id: 'donations', name: 'Donations', running: true }];
   assert.equal(appListText(apps, false), 'Your apps:\n\n1. Donations - running');

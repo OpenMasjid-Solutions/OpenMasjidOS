@@ -41,6 +41,7 @@ import { AppMenu, tagOf, useAppActions, useAppUpdates, type AppActions, type Upd
 import { sharesOnline } from '../lib/app-url';
 import { useAppUsage } from '../lib/app-usage';
 import { isRemoteSession } from '../lib/apps';
+import { offWords } from '../lib/device-rows';
 import { formatBytes, formatUptime } from '../lib/format';
 import { trpc } from '../lib/trpc';
 import type { InstalledApp } from '../lib/types';
@@ -50,7 +51,7 @@ const FILTERS = { status: ['on', 'off'], update: ['ready'], shared: ['yes', 'no'
 
 /** What `?status=on&update=ready` and the boxes go by. */
 const facts = (app: InstalledApp, onlineAt: string | null, check?: UpdateCheck) => ({
-  status: app.running ? 'on' : 'off',
+  status: app.running ? 'on' : app.unread ? '' : 'off',
   update: check?.updateAvailable ? 'ready' : '',
   shared: onlineAt ? 'yes' : 'no',
 });
@@ -151,7 +152,7 @@ export function Apps() {
     const doing = actions.workingOn(app.id);
     if (doing) return { status: app.running ? 'ok' : 'idle', words: doing };
     if (app.review) return { status: 'attention', words: t(app.review.kind === 'refusal' ? 'appReview.badgeRefused' : 'appReview.badge') };
-    return app.running ? { status: 'ok', words: t('console.apps.running') } : { status: 'idle', words: t('console.apps.off') };
+    return app.running ? { status: 'ok', words: t('console.apps.running') } : { status: app.unread ? 'unknown' : 'idle', words: t(offWords(app)) };
   }
 
   const wanted = search.trim().toLowerCase();

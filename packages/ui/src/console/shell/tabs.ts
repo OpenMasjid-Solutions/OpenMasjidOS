@@ -9,10 +9,10 @@ export const TAB_W = 44;
 const AIR = 16;
 const NAME_MIN = 120;
 
-/** The ids behind the tabs: the pins, or the first five running apps while nothing is pinned. */
-export function tabOrder(apps: { id: string; running: boolean }[], pinned: string[]): string[] {
+/** The ids behind the tabs: the pins, or the first five running apps while nothing is pinned. One nobody could ask about may be running. */
+export function tabOrder(apps: { id: string; running: boolean; unread?: true }[], pinned: string[]): string[] {
   if (pinned.some((id) => apps.some((a) => a.id === id))) return pinned;
-  return apps.filter((a) => a.running).slice(0, 5).map((a) => a.id);
+  return apps.filter((a) => a.running || a.unread).slice(0, 5).map((a) => a.id);
 }
 
 /**

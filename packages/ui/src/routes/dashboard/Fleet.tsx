@@ -10,7 +10,7 @@ import { DeviceTile } from '../../console/charts/DeviceTile';
 import { HealthStages, type HealthStagesProps } from '../../console/charts/HealthStages';
 import { stage, type Value } from '../../console/charts/math';
 import type { Status } from '../../console/types';
-import { shortName } from '../../lib/device-rows';
+import { offWords, shortName } from '../../lib/device-rows';
 import { formatBytes } from '../../lib/format';
 import { trpc } from '../../lib/trpc';
 import type { InstalledApp, RouterOutputs } from '../../lib/types';
@@ -42,10 +42,10 @@ export const Tiles = memo(function Tiles({ apps, usage, devices = [] }: TilesPro
         icon={LayoutGrid}
         picture={<AppIcon app={a} size={24} />}
         name={shortName(a)}
-        percent={!a.running ? 0 : used === null ? null : (used / most) * 100}
+        percent={used !== null ? (used / most) * 100 : a.running || a.unread ? null : 0}
         says={
           !a.running
-            ? t('console.apps.off')
+            ? t(offWords(a))
             : used === null
               ? t('console.map.running')
               : t('console.dashboard.usesMemory', { memory: formatBytes(used) })
@@ -100,6 +100,8 @@ export const Health = memo(function Health({ topology }: { topology: ReturnType<
     return found ? [{ label, ...found }] : [];
   };
   const theirs = asked.filter((a) => screens.some((d) => d.app === a));
+  // Whether each is on, where Docker could be asked. One that is slow to answer is under "Needs attention".
+  const known = theirs.filter((a) => a.running || a.status === 'stopped');
   const rows: HealthStagesProps[] = [];
   if (screens.length > 0)
     rows.push({
@@ -108,9 +110,8 @@ export const Health = memo(function Health({ topology }: { topology: ReturnType<
       stages: [
         {
           label: theirs.length === 1 ? t('console.dashboard.appRunning', { app: shortName(theirs[0]!) }) : t('console.map.running'),
-          // Whether it is on. One that is slow to answer is under "Needs attention".
-          good: theirs.filter((a) => a.running).length,
-          total: theirs.length,
+          good: known.length ? known.filter((a) => a.running).length : null,
+          total: known.length,
         },
         ...some(t('console.dashboard.picturesReady'), of('timetable', 'camera', 'encoder')),
         ...some(t('console.dashboard.screensOn'), screens),

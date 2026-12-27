@@ -35,8 +35,22 @@ test('the dashboard always shows all six system figures', () => {
   assert.match(part('StorageUse', 'dashboard', 'Use.tsx'), /console\.dashboard\.storageUsed/, 'and says how much is used when nobody could say by what');
 });
 
-test('“Display running” counts the apps that are running, not the ones that answer or should be', () => {
-  assert.match(read('routes', 'dashboard', 'Fleet.tsx'), /good: theirs\.filter\(\(a\) => a\.running\)\.length,/);
+test('“Display running” counts the apps that are running, not the ones that answer or should be, and none at all when Docker can’t be asked', () => {
+  const src = read('routes', 'dashboard', 'Fleet.tsx');
+  assert.match(src, /const known = theirs\.filter\(\(a\) => a\.running \|\| a\.status === 'stopped'\);/);
+  assert.match(src, /good: known\.length \? known\.filter\(\(a\) => a\.running\)\.length : null,/);
+});
+
+test('NO PAGE CALLS AN APP OFF WHEN DOCKER COULD NOT BE ASKED ABOUT IT', () => {
+  // `offWords` is where that is decided (console-apps.test.ts). Said without it, an app that is fine reads as turned off.
+  const said = fs
+    .readdirSync(UI, { recursive: true, encoding: 'utf8' })
+    .filter((f) => /\.tsx?$/.test(f) && fs.readFileSync(path.join(UI, f), 'utf8').includes("'console.apps.off'"))
+    .map((f) => f.replace(/\\/g, '/'));
+  // Apps.tsx names its filter with it.
+  assert.deepEqual(said.sort(), ['lib/device-rows.ts', 'routes/Apps.tsx']);
+  assert.equal(read('routes', 'Apps.tsx').split("t('console.apps.off')").length, 2, 'the filter, and nothing else');
+  assert.match(read('routes', 'Dashboard.tsx'), /failed=\{installed\.isError \|\| unread \|\|/, 'and the all-clear is not given');
 });
 
 test('FROM OUTSIDE, THE CONTROLS THAT COULD CUT THE TUNNEL ARE LOCKED', () => {

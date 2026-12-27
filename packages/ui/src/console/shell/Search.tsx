@@ -9,7 +9,7 @@ import { Dialog } from 'radix-ui';
 import { Network, Search as Glass, X } from 'lucide-react';
 import { AppIcon } from '../../components/AppIcon';
 import { launchApp } from '../../lib/apps';
-import { shortName } from '../../lib/device-rows';
+import { offWords, shortName } from '../../lib/device-rows';
 import { asksForSomething, mentions, opensSearch, search, type Findable } from '../../lib/search';
 import { trpc } from '../../lib/trpc';
 import { useSettingsSections } from '../../routes/settings/sections';
@@ -170,7 +170,7 @@ function Finder({ choose }: { choose: (go: () => void) => void }) {
         icon: <AppIcon app={app} size={20} />,
         names: [shortName(app), app.name],
         also: [t('console.pages.apps')],
-        about: [app.running ? undefined : t('console.apps.off')],
+        about: [app.running ? undefined : t(offWords(app))],
         go: () => launchApp(app, navigate),
       })),
     },

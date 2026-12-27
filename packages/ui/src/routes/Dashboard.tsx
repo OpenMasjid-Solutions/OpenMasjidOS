@@ -84,7 +84,9 @@ export function Dashboard() {
 
   const diskPercent = stats ? percent(stats.diskUsed, stats.diskTotal) : 0;
   const diskLow = diskPercent >= 80;
-  const running = stats?.appsRunning ?? installed.data?.filter((a) => a.running).length;
+  // Docker can't be asked just now. Then nobody knows which apps are on, and none of them is "off".
+  const unread = stats?.appsRunning === null || !!installed.data?.some((a) => a.unread);
+  const running = unread ? undefined : (stats?.appsRunning ?? installed.data?.filter((a) => a.running).length);
 
   return (
     <Page title={t('nav.dashboard')}>
@@ -93,7 +95,7 @@ export function Dashboard() {
           diskPercent={stats && diskPercent}
           apps={installed.data}
           topology={topology.data}
-          failed={installed.isError || topology.isError}
+          failed={installed.isError || unread || topology.isError}
           ready={usage.isFetched || apps?.length === 0 || installed.isError}
         />
         <div className="dash__side">

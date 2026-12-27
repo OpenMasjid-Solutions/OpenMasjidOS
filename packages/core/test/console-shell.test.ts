@@ -21,6 +21,7 @@ test('the tabs are the pinned apps, or the first five running ones while nothing
   assert.deepEqual(tabOrder(seven, ['g', 'b']), ['g', 'b'], 'a pinned app that is off keeps its tab');
   assert.deepEqual(tabOrder(seven, ['gone']), ['a', 'c', 'd', 'e', 'f'], 'a pin left by a removed app is not a pin');
   assert.deepEqual(tabOrder([], []), []);
+  assert.deepEqual(tabOrder([{ id: 'a', running: false, unread: true }], []), ['a'], 'Docker could not be asked: the tabs stay');
 });
 
 test('moving a tab keeps every other pin, one that is not installed just now included', () => {

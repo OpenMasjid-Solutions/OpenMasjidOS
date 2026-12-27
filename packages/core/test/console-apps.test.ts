@@ -17,7 +17,7 @@ const UI = path.join(__dirname, '..', '..', 'ui', 'src');
 const read = (...p: string[]) => fs.readFileSync(path.join(UI, ...p), 'utf8');
 const { flatten } = req(path.join(UI, 'topology', 'devices.ts')) as typeof import('../../ui/src/topology/devices');
 const { sharesOnline } = req(path.join(UI, 'lib', 'app-url.ts')) as typeof import('../../ui/src/lib/app-url');
-const { deviceRows, needsALook, shortName } = req(path.join(UI, 'lib', 'device-rows.ts')) as typeof import('../../ui/src/lib/device-rows');
+const { deviceRows, needsALook, offWords, shortName } = req(path.join(UI, 'lib', 'device-rows.ts')) as typeof import('../../ui/src/lib/device-rows');
 
 const rowsOf = (from: typeof topologyFixture) => {
   const { devices, links } = flatten(from.apps);
@@ -82,6 +82,11 @@ test('an app has its short name beside its devices, as in the top bar, so two ca
   assert.equal(shortName({ name: 'OpenMasjid Display' }), 'Display');
   assert.equal(shortName({ name: 'My OpenMasjid radio' }), 'My OpenMasjid radio');
   assert.equal(shortName({ name: 'OpenMasjid' }), 'OpenMasjid', 'never nothing at all');
+});
+
+test('AN APP DOCKER COULD NOT BE ASKED ABOUT IS NOT CALLED TURNED OFF', () => {
+  assert.equal(offWords({}), 'console.apps.off');
+  assert.equal(offWords({ unread: true }), 'console.device.state.unknown');
 });
 
 test('AN APP THAT COULDN’T TELL US ABOUT ITS DEVICES IS NOT AN APP WITH NONE', () => {

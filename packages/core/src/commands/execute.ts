@@ -562,7 +562,7 @@ async function runAppVerb(
 
 /** The apps a sender sees and numbers. The platform-managed gateway is left out. */
 function visibleRows(installed: InstalledApp[]): AppRow[] {
-  return installed.filter((a) => !a.managed).map((a) => ({ id: a.id, name: a.name, running: a.running }));
+  return installed.filter((a) => !a.managed).map((a) => ({ id: a.id, name: a.name, running: a.running, unread: a.unread }));
 }
 
 async function appRows(): Promise<AppRow[]> {

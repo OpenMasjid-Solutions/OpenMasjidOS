@@ -43,7 +43,8 @@ export interface StatsSnapshot {
   diskDeviceBytes: number | null;
   cpuTempC: number | null;
   uptimeSec: number;
-  appsRunning: number;
+  /** Null when Docker could not be asked: never 0 for "not known". */
+  appsRunning: number | null;
 }
 
 /**
@@ -457,7 +458,7 @@ export function boundedSource<T>(ask: () => Promise<T>, initial: T, ms = SLOW_SO
 
 const diskSizes = boundedSource(() => si.fsSize().catch(() => [] as Systeminformation.FsSizeData[]), []);
 const cpuTemperature = boundedSource(() => si.cpuTemperature().catch(() => null), null);
-const appsRunningNow = boundedSource(() => runningProjectCount().catch(() => 0), 0);
+const appsRunningNow = boundedSource(runningProjectCount, null);
 
 async function collectOnce(): Promise<StatsSnapshot> {
   const [cpuPercent, memory, disks, temp, appsRunning, cpu] = await Promise.all([

@@ -28,7 +28,7 @@ export function OpenApp() {
 
   const installed = trpc.apps.list.useQuery();
   const app = installed.data?.find((a) => a.id === id);
-  const step = installed.data && openStep(app, to, isRemoteSession());
+  const step = installed.data && !app?.unread && openStep(app, to, isRemoteSession());
 
   const [refused, setRefused] = useState<{ error: unknown }>();
   const [going, setGoing] = useState(false);
@@ -70,7 +70,7 @@ export function OpenApp() {
 
   function what() {
     if (!step)
-      return installed.isError ? (
+      return installed.isError || app?.unread ? (
         <EmptyState
           icon={CircleAlert}
           title={t('console.open.listFailedTitle')}
@@ -79,7 +79,7 @@ export function OpenApp() {
               {t('common.tryAgain')}
             </Button>
           }
-          details={<TechnicalDetails>{installed.error.message}</TechnicalDetails>}
+          details={installed.error && <TechnicalDetails>{installed.error.message}</TechnicalDetails>}
         >
           {t('console.open.listFailedBody')}
         </EmptyState>

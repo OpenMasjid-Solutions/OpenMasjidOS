@@ -28,6 +28,8 @@ export interface AppRow {
   id: string;
   name: string;
   running: boolean;
+  /** Docker could not be asked, so `running` says nothing. */
+  unread?: boolean;
 }
 
 export interface UpdateRow {
@@ -56,7 +58,7 @@ export interface StatsRow {
   diskTotal: number;
   cpuTempC: number | null;
   uptimeSec: number;
-  appsRunning: number;
+  appsRunning: number | null;
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────────
@@ -150,21 +152,24 @@ export function statsText(s: StatsRow): string {
     // and a permanent "unavailable" line trains people to ignore the whole block.
     ...(s.cpuTempC != null ? [`Temperature: ${Math.round(s.cpuTempC)}C`] : []),
     `Up and running for ${uptime(s.uptimeSec)}`,
-    `${s.appsRunning} ${s.appsRunning === 1 ? 'app' : 'apps'} running`,
+    s.appsRunning === null ? "Apps: can't tell right now" : `${s.appsRunning} ${s.appsRunning === 1 ? 'app' : 'apps'} running`,
   ];
   return cap(`${lead}\n\n${lines.join('\n')}`);
 }
 
+const appLines = (apps: AppRow[]) =>
+  apps.map((a, i) => `${i + 1}. ${a.name} - ${a.unread ? "can't tell right now" : a.running ? 'running' : 'stopped'}`);
+
 /** `canControl`: only someone who may start or stop an app is told how. */
 export function appListText(apps: AppRow[], canControl = true): string {
   if (apps.length === 0) return "You don't have any apps installed yet.";
-  const lines = apps.map((a, i) => `${i + 1}. ${a.name} - ${a.running ? 'running' : 'stopped'}`);
+  const lines = appLines(apps);
   return cap(numbered('Your apps:', lines, canControl ? 'To start or stop one, send !os start 1 or !os stop 1.' : ''));
 }
 
 export function pickAppText(command: CommandEntry, apps: AppRow[]): string {
   if (apps.length === 0) return "You don't have any apps installed yet.";
-  const lines = apps.map((a, i) => `${i + 1}. ${a.name} - ${a.running ? 'running' : 'stopped'}`);
+  const lines = appLines(apps);
   return cap(numbered(`Which app should I ${command.id}?`, lines, `Send !os ${command.id} 1.`));
 }
 

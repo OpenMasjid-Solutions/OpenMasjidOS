@@ -41,7 +41,8 @@ export interface DiscoveryResult {
    *
    * `false` means the daemon could not be ASKED — which is emphatically not the same as
    * "there are no apps", even though both used to arrive as an empty map. Callers that
-   * merely display a list can ignore this; callers that make DECISIONS from it must not.
+   * merely display a list must not call an app off when this is false; callers that make
+   * DECISIONS from it must decide nothing.
    *
    * This distinction was missing and it cost a masjid their public site. An empty result
    * flowed into `listInstalled`, which reported every app with `ports: []` and
@@ -64,11 +65,7 @@ export function appProject(labels: Record<string, string> | null | undefined): s
   return project?.startsWith(PROJECT_PREFIX) && !RESERVED_PROJECTS.has(project) ? project : null;
 }
 
-/**
- * Live Docker state, WITH whether we actually managed to read it.
- *
- * Prefer this over `discoverApps()` anywhere the answer drives a decision.
- */
+/** Live Docker state, WITH whether we actually managed to read it. */
 export async function discoverAppsResult(): Promise<DiscoveryResult> {
   const result = new Map<string, DiscoveredApp>();
   let containers: Dockerode.ContainerInfo[];
@@ -111,21 +108,8 @@ export async function discoverAppsResult(): Promise<DiscoveryResult> {
   return { apps: result, ok: true };
 }
 
-/**
- * Live Docker state, discarding whether we could read it.
- *
- * Kept for callers that only ever DISPLAY the result, where an empty list during a hiccup
- * is a cosmetic blip. Anything that routes traffic, alerts, or decides an app is gone must
- * use `discoverAppsResult` instead — see the note on `DiscoveryResult.ok`.
- */
-export async function discoverApps(): Promise<Map<string, DiscoveredApp>> {
-  return (await discoverAppsResult()).apps;
-}
-
-/** The set of running app project names — used by the "apps running" stat. */
-export async function runningProjectCount(): Promise<number> {
-  const apps = await discoverApps();
-  let n = 0;
-  for (const a of apps.values()) if (a.running) n++;
-  return n;
+/** How many apps are running, for the "apps running" stat. Null when Docker could not be asked. */
+export async function runningProjectCount(): Promise<number | null> {
+  const { apps, ok } = await discoverAppsResult();
+  return ok ? [...apps.values()].filter((a) => a.running).length : null;
 }

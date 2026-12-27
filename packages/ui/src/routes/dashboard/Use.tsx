@@ -7,7 +7,7 @@ import { AppIcon } from '../../components/AppIcon';
 import { Card } from '../../console/Card';
 import { Donut } from '../../console/charts/Donut';
 import { appColours, shares, sum } from '../../console/charts/math';
-import { shortName } from '../../lib/device-rows';
+import { offWords, shortName } from '../../lib/device-rows';
 import { formatBytes, percent } from '../../lib/format';
 import { trpc } from '../../lib/trpc';
 import type { InstalledApp, RouterOutputs, StatsSnapshot } from '../../lib/types';
@@ -72,7 +72,7 @@ export const AppUse = memo(function AppUse({ apps, usage }: { apps: InstalledApp
                       </>
                     ) : (
                       <td className={a.running ? 'c-table__end' : 'c-table__end c-table__dim'} colSpan={measured ? 2 : 1}>
-                        {a.running ? t('console.map.running') : t('console.apps.off')}
+                        {a.running ? t('console.map.running') : t(offWords(a))}
                       </td>
                     )}
                   </tr>
