@@ -1,0 +1,66 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (C) 2026 OpenMasjid-Solutions */
+/* The dashboard's charts. The px here are the drawn size of a part of one, as in console.css. */
+
+/* Time runs left to right in every language, so neither of these ever mirrors. */
+.c-chart, .c-strip, .c-steps { direction: ltr; }
+
+/* ── Lines over time ───────────────────────────────────── */
+.c-chart { position: relative; block-size: 270px; border-radius: var(--r-sm); touch-action: pan-y; }
+.c-chart > svg { display: block; inline-size: 100%; block-size: 100%; }
+.c-chart text { fill: var(--text-4); font-size: var(--fs-micro); }
+.c-chart__grid { stroke: var(--grid-line); }
+.c-chart__cross { stroke: var(--text-4); }
+.c-chart__mark { stroke: var(--bg); stroke-width: 2; }
+.c-chart__tip {
+  position: absolute;
+  inset-block-start: var(--pad);
+  max-inline-size: 50%;
+  padding: calc(var(--gap) * .75) calc(var(--gap) * 1.25);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-size: var(--fs-small);
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+}
+.c-chart__tip > div { display: grid; gap: calc(var(--gap) / 4); }
+.c-chart__when { color: var(--text-3); }
+.c-chart__read { display: flex; justify-content: space-between; gap: var(--pad); }
+.c-legend { display: inline-flex; align-items: center; gap: calc(var(--gap) * .75); }
+.c-legend > i { inline-size: 10px; block-size: 3px; border-radius: 1px; }
+@media (min-width: 1900px) {
+  .c-chart { block-size: 390px; }
+}
+
+.c-steps { display: block; inline-size: 100%; block-size: 40px; color: var(--cat-1); }
+
+/* ── Uptime ────────────────────────────────────────────── */
+.c-strip { display: flex; block-size: 6px; }
+.c-strip > i { flex: 0 1 0; }
+.c-strip__up { background: var(--ok-fill); }
+.c-strip__partial { min-inline-size: 2px; background: var(--caution); }
+.c-strip__down { min-inline-size: 2px; background: var(--bad-fill); }
+.c-strip__unknown { background: var(--line-strong); }
+
+/* ── Parts of a whole ──────────────────────────────────── */
+.c-donut { position: relative; flex: none; inline-size: 150px; }
+.c-donut > svg { display: block; }
+.c-donut__whole { position: absolute; inset: 0; display: grid; place-content: center; color: var(--text-3); text-align: center; pointer-events: none; }
+.c-donut__whole > bdi { color: var(--text-1); font-weight: 600; }
+
+/* ── Stages ────────────────────────────────────────────── */
+.c-stages { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: calc(var(--gap) / 2); }
+.c-stages > li { min-inline-size: 0; color: var(--text-3); }
+.c-stages :is(b, bdi) { font-size: var(--fs-small); }
+.c-stages b { display: block; overflow: hidden; padding-inline: 5px; border-radius: 2px; background: var(--ok-solid); color: var(--on-solid); font-weight: 500; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }
+.c-stages__warn b { background: var(--warn-solid); }
+.c-stages__bad b { background: var(--bad-solid); }
+.c-stages__unknown b { background: var(--surface-2); color: var(--text-3); }
+
+/* ── Tiles ─────────────────────────────────────────────── */
+.c-dtile { display: grid; justify-items: center; gap: calc(var(--gap) * .75); inline-size: 56px; font-size: var(--fs-micro); }
+.c-dtile__pic { display: grid; place-items: center; box-sizing: border-box; inline-size: 40px; block-size: 40px; border: 2px solid transparent; border-radius: var(--r-md); background: var(--surface-2); color: var(--text-1); }
+.c-dtile__pic--ring { background: linear-gradient(var(--surface-2), var(--surface-2)) padding-box, conic-gradient(var(--accent) var(--p), var(--accent-dim) 0) border-box; }
+.c-dtile .app-icon { border-radius: var(--r-sm); font-size: var(--fs-small); }
+.c-dtile__name { overflow: hidden; inline-size: 100%; color: var(--text-3); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
