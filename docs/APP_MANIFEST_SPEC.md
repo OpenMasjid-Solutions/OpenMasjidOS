@@ -465,7 +465,8 @@ same on the masjid's network and from outside, where it travels with the one-use
 
 **To link to another app**, use the dashboard: `<dashboard>/open/<app id>?to=<the place, URL-encoded>`.
 The dashboard finds the app, on whatever port or path it has, signs the person in and takes them there,
-so no app needs to know another's address. `to` is optional and must start with a single `/`: a second
+so no app needs to know another's address. From outside the masjid it asks the person to press **Open**
+first, because opening an app there signs them in to it. `to` is optional and must start with a single `/`: a second
 `/` beside it or anywhere, a `\`, a `#`, a scheme, a space, a dot-segment (`/../`) or more than 2,048
 characters is refused, and so is an app that isn't installed. The places the official apps offer are
 listed in each app's own documentation.

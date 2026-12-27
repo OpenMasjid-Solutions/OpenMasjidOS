@@ -410,6 +410,11 @@ with the answer.
 to)` is what every button uses. Both end in the same two ways an app already opened: its own port on
 the masjid's network, or the one-use ticket from outside, which now carries the place with it.
 
+**From outside, that page asks first** ("Open Kiosk?") and goes only when the button is pressed. Opening
+an app there signs the browser in to it, on the one address every app shares, so a page that went by
+itself let any app's page sign the admin in to all the others and act in them. No app page can press the
+button. On the masjid's network, where each app has an address of its own, it goes straight there.
+
 `isAppTarget` (`apps/paths.ts`, with a copy in the UI's `lib/app-url.ts` that a test holds to it) says
 what a place may be: **an allow-list of characters**, a single leading `/`, plain names and maybe a query.
 Everything that has ever got out of a path is simply not on the list: a second `/`, a `\`, a scheme, a

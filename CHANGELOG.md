@@ -77,7 +77,7 @@ new place.
 - **Links that go to the exact place.** A screen, camera, timetable or kiosk opens in its own app on that
   very one, at the masjid and from outside. A link only opens the place: nothing is changed, flashed or
   sent until somebody presses the button there. Apps can link to each other the same way
-  (`/open/<app>?to=…`).
+  (`/open/<app>?to=…`); from outside the masjid such a link asks you to press Open first.
 - **Activity**: sign-ins, installs, updates, restarts, backups and alerts for the last 30 days. It never
   holds an address, a donor, a family or an amount.
 - **Settings → Masjid profile**: the masjid's name, address, time zone, currency, email, phone, website
