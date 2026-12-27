@@ -490,8 +490,8 @@ test('a box running the OTHER channel is offered the way back, whatever the numb
   // upgrade in the UI reads as a mistake.
   assert.match(body, /reason: newerAvailable \? 'version' :/, 'the reason must say which it is');
   assert.match(
-    fs.readFileSync(path.join(__dirname, '..', '..', 'ui', 'src', 'routes', 'Dashboard.tsx'), 'utf8'),
+    fs.readFileSync(path.join(__dirname, '..', '..', 'ui', 'src', 'console', 'shell', 'UpdatesPanel.tsx'), 'utf8'),
     /reason === 'channel'/,
-    'and the dashboard must word the two differently',
+    'and the updates panel must word the two differently',
   );
 });

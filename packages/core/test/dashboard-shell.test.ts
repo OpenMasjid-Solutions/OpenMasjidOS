@@ -21,14 +21,17 @@ test('an older page keeps its width and its room at the end, and no bar is drawn
   assert.doesNotMatch(rail, /position:\s*(fixed|absolute|sticky)/);
 });
 
-test('the dashboard shows all six system cards, always open, above the apps', () => {
+test('the dashboard always shows all six system figures', () => {
   const src = read('routes', 'Dashboard.tsx');
-  const strip = src.indexOf('className="stat-strip"');
-  assert.ok(strip > 0 && src.indexOf('className="app-grid"') > strip);
-  const cards = src.slice(strip, src.indexOf('</motion.section>', strip));
-  for (const key of ['cpu', 'memory', 'disk', 'temp', 'uptime', 'apps']) {
-    assert.ok(cards.includes(`label={t('dashboard.stats.${key}')}`), key);
+  const part = (name: string) => src.slice(src.indexOf(`function ${name}(`), src.indexOf('\n}\n', src.indexOf(`function ${name}(`)));
+  const server = part('ServerCard');
+  for (const key of ['map.processor', 'map.memory', 'dashboard.temperature', 'map.uptime']) {
+    // Straight inside the card, not behind a condition.
+    assert.match(server, new RegExp(`\\n      <Fact\\s+label=\\{t\\('console\\.${key.replace('.', '\\.')}'\\)\\}`), key);
   }
+  assert.match(server, /says: running === undefined \? [^:]+ : t\('console\.dashboard\.appsRunning', \{ count: running \}\)/);
+  assert.match(part('Dashboard'), /\n            <StorageUse stats=\{stats\} \/>/, 'storage is not behind a condition either');
+  assert.match(part('StorageUse'), /console\.dashboard\.storageUsed/, 'and says how much is used when nobody could say by what');
 });
 
 test('FROM OUTSIDE, THE CONTROLS THAT COULD CUT THE TUNNEL ARE LOCKED', () => {

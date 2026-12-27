@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Download, X } from 'lucide-react';
 import { AppIcon } from '../../components/AppIcon';
@@ -17,11 +17,14 @@ import { Notice } from '../Notice';
 
 const SIX_HOURS = 21_600_000;
 
+/** Opens the updates panel from a page. It is given the button, which gets the focus back. */
+export const OpenUpdates = createContext<(from: HTMLElement) => void>(() => undefined);
+
 /** What the updates button counts and its panel lists. */
 export function useUpdates() {
   const core = trpc.system.checkUpdate.useQuery(undefined, { refetchInterval: SIX_HOURS });
-  const { data: apps = [], isError: appsUnsure } = trpc.apps.updates.useQuery(undefined, { refetchInterval: SIX_HOURS });
-  return { core, apps, appsUnsure, count: (core.data?.updateAvailable ? 1 : 0) + apps.length };
+  const { data: apps = [], isPending: appsPending, isError: appsUnsure } = trpc.apps.updates.useQuery(undefined, { refetchInterval: SIX_HOURS });
+  return { core, apps, appsUnsure, appsPending, count: (core.data?.updateAvailable ? 1 : 0) + apps.length };
 }
 
 interface UpdatesPanelProps {

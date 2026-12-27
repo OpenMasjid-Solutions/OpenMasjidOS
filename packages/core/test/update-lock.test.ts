@@ -134,10 +134,12 @@ test('the update dialog and window cannot be dismissed while running', () => {
   );
 
   // App updates open in a window instead, and every launcher must lock it.
-  for (const rel of ['ui/src/components/AppCard.tsx', 'ui/src/routes/Dashboard.tsx', 'ui/src/console/shell/UpdatesPanel.tsx']) {
+  for (const rel of ['ui/src/components/AppCard.tsx', 'ui/src/console/shell/UpdatesPanel.tsx']) {
     assert.match(codeOf(rel), /locked: true/, `${rel} must open the update window locked`);
     assert.match(codeOf(rel), /setLocked\(winId, false\)/, `${rel} must release it when done`);
   }
+  // The dashboard opens that panel, and has no update window of its own to forget to lock.
+  assert.doesNotMatch(codeOf('ui/src/routes/Dashboard.tsx'), /useWindows|AppUpdate|UpdateModal/);
   // And the manager itself refuses close() for a locked window, so the Escape handler and
   // any future caller are covered by one rule rather than one check per entry point.
   assert.match(codeOf('ui/src/components/Windows.tsx'), /\?\.locked \? list :/);
