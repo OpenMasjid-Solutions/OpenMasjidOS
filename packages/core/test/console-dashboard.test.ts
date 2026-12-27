@@ -12,9 +12,13 @@ import { createRequire } from 'node:module';
 const {
   appColours,
   arcs,
+  barPath,
+  emptySlot,
   fillRange,
   LIVE,
   linePath,
+  mean,
+  niceTicks,
   liveSlots,
   OTHER,
   RANGES,
@@ -46,7 +50,7 @@ test('the little graph leaves the same gaps, and a resting server does not fill 
 });
 
 test('TIME BEFORE THE FIRST RECORD IS IN THE CHART AS NOT KNOWN, never as off', () => {
-  const slots = fillRange({ stepSec: 60, points: steps(1, 1, 0) }, '1h');
+  const slots = fillRange({ stepSec: 60, points: steps(1, 1, 0) }, '1h', emptySlot);
   assert.equal(slots.length, 60);
   assert.equal(slots[59]!.t - slots[0]!.t, 59 * MIN);
   assert.deepEqual(slots[0], { t: T0 - 57 * MIN, cpu: null, mem: null, disk: null, up: null });
@@ -57,7 +61,7 @@ test('TIME BEFORE THE FIRST RECORD IS IN THE CHART AS NOT KNOWN, never as off', 
     { state: 'down', weight: 1 },
   ]);
   assert.deepEqual({ outages, lastOff, since }, { outages: 1, lastOff: T0 + 2 * MIN, since: T0 });
-  assert.deepEqual(fillRange({ stepSec: 60, points: [] }, '1h'), []);
+  assert.deepEqual(fillRange({ stepSec: 60, points: [] }, '1h', emptySlot), []);
 });
 
 test('the uptime strip: off, off for part of it, and on, with an outage counted once however long', () => {
@@ -87,6 +91,28 @@ test('the labels run evenly from the first step to the last, in the masjid’s o
 });
 
 const apps = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id, i) => ({ id, createdAt: `2026-01-0${i + 1}T00:00:00.000Z` }));
+
+test('THE NUMBERS AT THE SIDE ARE ROUND, REACH THE HIGHEST VALUE, AND GO BELOW ZERO WHEN AN AMOUNT DOES', () => {
+  assert.deepEqual(niceTicks(100), [0, 25, 50, 75, 100]);
+  assert.deepEqual(niceTicks(47), [0, 20, 40, 60]);
+  assert.deepEqual(niceTicks(180), [0, 50, 100, 150, 200]);
+  assert.deepEqual(niceTicks(9000, -2500), [-5000, 0, 5000, 10000]);
+  for (const [high, low] of [[1, 0], [13, 0], [999, -1], [123456, -98765]] as const) {
+    const ticks = niceTicks(high, low);
+    assert.ok(ticks[0]! <= low && ticks.at(-1)! >= high && ticks.includes(0), `${low} to ${high}: ${ticks}`);
+    assert.ok(ticks.length >= 3 && ticks.length <= 7, `${ticks}`);
+  }
+});
+
+test('a bar starts at zero and is rounded at its end only, up or down', () => {
+  assert.match(barPath(10, 8, 100, 40), /^M10\.0 100\.0V44\.0Q10\.0 40\.0 .*V100\.0Z$/);
+  assert.match(barPath(10, 8, 100, 130), /^M10\.0 100\.0V126\.0Q10\.0 130\.0 .*V100\.0Z$/);
+});
+
+test('an average is of what was measured, and of nothing it is nothing', () => {
+  assert.equal(mean([10, null, 20]), 15);
+  assert.equal(mean([null, null]), null);
+});
 
 test('AN APP’S COLOUR GOES WITH THE APP: not with its size, its place in the list, or who else is measured', () => {
   const all = appColours(apps);

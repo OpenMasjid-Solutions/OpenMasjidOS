@@ -22,20 +22,22 @@ test('an older page keeps its width and its room at the end, and no bar is drawn
 });
 
 test('the dashboard always shows all six system figures', () => {
-  const src = read('routes', 'Dashboard.tsx');
-  const part = (name: string) => src.slice(src.indexOf(`function ${name}(`), src.indexOf('\n}\n', src.indexOf(`function ${name}(`)));
-  const server = part('ServerCard');
+  const part = (name: string, ...file: string[]) => {
+    const src = read('routes', ...file);
+    return src.slice(src.indexOf(`function ${name}(`), src.indexOf('\n}\n', src.indexOf(`function ${name}(`)));
+  };
+  const server = part('ServerCard', 'dashboard', 'ServerCard.tsx');
   for (const key of ['map.processor', 'map.memory', 'dashboard.temperature', 'map.uptime']) {
     // Straight inside the card, not behind a condition.
     assert.match(server, new RegExp(`\\n      <Fact\\s+label=\\{t\\('console\\.${key.replace('.', '\\.')}'\\)\\}`), key);
   }
   assert.match(server, /says: running === undefined \? [^:]+ : t\('console\.dashboard\.appsRunning', \{ count: running \}\)/);
-  assert.match(part('Dashboard'), /\n            <StorageUse stats=\{stats\} \/>/, 'storage is not behind a condition either');
-  assert.match(part('StorageUse'), /console\.dashboard\.storageUsed/, 'and says how much is used when nobody could say by what');
+  assert.match(part('Dashboard', 'Dashboard.tsx'), /\n            <StorageUse stats=\{stats\} \/>/, 'storage is not behind a condition either');
+  assert.match(part('StorageUse', 'dashboard', 'Use.tsx'), /console\.dashboard\.storageUsed/, 'and says how much is used when nobody could say by what');
 });
 
 test('“Display running” counts the apps that are running, not the ones that answer or should be', () => {
-  assert.match(read('routes', 'Dashboard.tsx'), /good: theirs\.filter\(\(a\) => a\.running\)\.length,/);
+  assert.match(read('routes', 'dashboard', 'Fleet.tsx'), /good: theirs\.filter\(\(a\) => a\.running\)\.length,/);
 });
 
 test('FROM OUTSIDE, THE CONTROLS THAT COULD CUT THE TUNNEL ARE LOCKED', () => {

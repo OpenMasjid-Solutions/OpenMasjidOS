@@ -202,7 +202,7 @@ test('NO APP IS CALLED SHARED ONLINE BEFORE THERE IS AN INTERNET ADDRESS TO SHAR
   assert.equal(sharesOnline({ enabled: true, domain: 'apps.example.org' }), true);
   assert.equal(sharesOnline(undefined), true, 'not known yet is not "no"');
   assert.match(page, /const onlineAt = \(app: InstalledApp\) => \(app\.exposed && online \? /);
-  for (const file of [['Apps.tsx'], ['Dashboard.tsx'], ['settings', 'OverviewPane.tsx']]) assert.match(read('routes', ...file), /sharesOnline\(/, file.join('/'));
+  for (const file of [['Apps.tsx'], ['dashboard', 'ServerCard.tsx'], ['settings', 'OverviewPane.tsx']]) assert.match(read('routes', ...file), /sharesOnline\(/, file.join('/'));
   assert.match(page, /cell: \(app\) => onlineAt\(app\) \?\? '-'/, 'the column');
   assert.equal(page.match(/facts\(\w+, onlineAt\(/g)?.length, 2, 'the filter and its counts');
   assert.match(page, /online \? 'settings\.cfExposedOn' : 'appDetail\.internetPending'/, 'and the toast');

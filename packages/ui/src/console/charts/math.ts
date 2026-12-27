@@ -9,16 +9,14 @@ import type { Status } from '../types';
 
 /** A measurement that failed is null. It is never drawn as 0, and never drawn across. */
 export type Value = number | null;
-type History = RouterOutputs['stats']['history'];
 
 /** One step of the chart. `up` is null where nobody was measuring yet. */
-export interface Slot {
-  t: number;
-  cpu: Value;
-  mem: Value;
-  disk: Value;
-  up: number | null;
-}
+export type Slot = Omit<RouterOutputs['stats']['history']['points'][number], 'up'> & { up: number | null };
+export const emptySlot = (t: number): Slot => ({ t, cpu: null, mem: null, disk: null, up: null });
+
+/** The same, of the internet. */
+export type NetSlot = RouterOutputs['stats']['internet']['points'][number];
+export const emptyNetSlot = (t: number): NetSlot => ({ t, latency: null, loss: null, up: null });
 
 /** [first, last] of each unbroken stretch of values. */
 export function runs(points: readonly Value[]): [number, number][] {
@@ -62,6 +60,23 @@ export function stepsPath(points: readonly Value[], width: number, height: numbe
   };
 }
 
+/** Round numbers from at or under `low` to at or over `high`, about four steps apart. */
+export function niceTicks(high: number, low = 0): number[] {
+  const rough = (high - low) / 4;
+  const size = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 2.5, 5, 10].find((n) => n * size >= rough)! * size;
+  const from = Math.floor(low / step);
+  return Array.from({ length: Math.ceil(high / step) - from + 1 }, (_, i) => (from + i) * step);
+}
+
+/** A bar from the zero line to its value, up or down, with the corners at its end rounded. */
+export function barPath(x: number, width: number, zero: number, end: number): string {
+  const r = Math.min(4, width / 2, Math.abs(end - zero));
+  const back = end < zero ? r : -r;
+  const right = x + width;
+  return `M${at(x, zero)}V${(end + back).toFixed(1)}Q${at(x, end)} ${at(x + r, end)}H${(right - r).toFixed(1)}Q${at(right, end)} ${at(right, end + back)}V${zero.toFixed(1)}Z`;
+}
+
 const HOUR = 3600;
 /** How far each range looks back, and how many labels it has under it. */
 export const RANGES = {
@@ -73,16 +88,19 @@ export const RANGES = {
 export type Range = keyof typeof RANGES;
 
 /** The whole range, up to the server's latest step. The part before its first record is there, and is marked as not known. */
-export function fillRange({ points, stepSec }: History, range: Range): Slot[] {
+export function fillRange<T extends { t: number }>(
+  { points, stepSec }: { points: readonly T[]; stepSec: number },
+  range: Range,
+  empty: (t: number) => T,
+): T[] {
   const first = points[0];
   if (!first) return [];
   const before = Math.max(0, Math.round(RANGES[range].seconds / stepSec) - points.length);
   return [
-    ...Array.from({ length: before }, (_, i) => blank(first.t - (before - i) * stepSec * 1000)),
+    ...Array.from({ length: before }, (_, i) => empty(first.t - (before - i) * stepSec * 1000)),
     ...points,
   ];
 }
-const blank = (t: number): Slot => ({ t, cpu: null, mem: null, disk: null, up: null });
 
 export type Sample = Omit<Slot, 'up'>;
 export const LIVE = { stepMs: 5000, slots: 121, ticks: 6 } as const;
@@ -96,12 +114,12 @@ export function liveSlots(samples: readonly Sample[]): Slot[] {
   return Array.from({ length: LIVE.slots }, (_, i) => {
     const n = step(last.t) - (LIVE.slots - 1 - i);
     const s = seen.get(n);
-    return s ? { ...s, t: n * LIVE.stepMs, up: 1 } : blank(n * LIVE.stepMs);
+    return s ? { ...s, t: n * LIVE.stepMs, up: 1 } : emptySlot(n * LIVE.stepMs);
   });
 }
 
 /** `count` moments spread evenly from the first slot to the last. */
-export function tickTimes(slots: readonly Slot[], count: number): number[] {
+export function tickTimes(slots: readonly { t: number }[], count: number): number[] {
   const from = slots[0]?.t ?? 0;
   const to = slots[slots.length - 1]?.t ?? 0;
   return Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1));
@@ -134,16 +152,16 @@ export interface UpSpan {
   weight: number;
 }
 
-const upState = ({ up }: Slot): UpState => (up === null ? 'unknown' : up <= 0 ? 'down' : up < 1 ? 'partial' : 'up');
+const upState = (up: number | null): UpState => (up === null ? 'unknown' : up <= 0 ? 'down' : up < 1 ? 'partial' : 'up');
 
-/** The strip under the chart, and what it says: how often the server was off or restarting, when that last ended, and since when anybody was measuring. */
-export function uptime(slots: readonly Slot[]) {
+/** The strip under a chart, and what it says: how often it was off or partly off, when that last ended, and since when anybody was measuring. */
+export function uptime(slots: readonly { t: number; up: number | null }[]) {
   const spans: UpSpan[] = [];
   let outages = 0;
   let lastOff: number | null = null;
   let was: UpState = 'unknown';
   for (const slot of slots) {
-    const state = upState(slot);
+    const state = upState(slot.up);
     const off = state === 'down' || state === 'partial';
     if (off) {
       if (was !== 'down' && was !== 'partial') outages++;
@@ -181,6 +199,12 @@ export function shares<T extends { id: string }>(apps: readonly T[], value: (app
 }
 
 export const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+
+/** Of the values there are. Null when there are none. */
+export function mean(values: readonly Value[]): Value {
+  const known = values.filter((v) => v !== null);
+  return known.length ? sum(known) / known.length : null;
+}
 
 /** Where each part of a ring starts and how long it is, with 2px between them. A tiny part still shows. */
 export function arcs(values: readonly number[], round: number): { length: number; offset: number }[] {

@@ -139,7 +139,7 @@ test('the update dialog and window cannot be dismissed while running', () => {
     assert.match(codeOf(rel), /setLocked\(winId, false\)/, `${rel} must release it when done`);
   }
   // The dashboard opens that panel, and has no update window of its own to forget to lock.
-  assert.doesNotMatch(codeOf('ui/src/routes/Dashboard.tsx'), /useWindows|AppUpdate|UpdateModal/);
+  for (const rel of ['ui/src/routes/Dashboard.tsx', 'ui/src/routes/dashboard/ServerCard.tsx']) assert.doesNotMatch(codeOf(rel), /useWindows|AppUpdate|UpdateModal/, rel);
   // And the manager itself refuses close() for a locked window, so the Escape handler and
   // any future caller are covered by one rule rather than one check per entry point.
   assert.match(codeOf('ui/src/components/Windows.tsx'), /\?\.locked \? list :/);

@@ -5,18 +5,24 @@
 /* Time runs left to right in every language, so neither of these ever mirrors. */
 .c-chart, .c-strip, .c-steps { direction: ltr; }
 
-/* ── Lines over time ───────────────────────────────────── */
+/* ── Over time ───────────────────────────────────────────────────────────────────────────── */
 .c-chart { position: relative; block-size: 270px; border-radius: var(--r-sm); touch-action: pan-y; }
 .c-chart > svg { display: block; inline-size: 100%; block-size: 100%; }
 .c-chart text { fill: var(--text-4); font-size: var(--fs-micro); }
 .c-chart__grid { stroke: var(--grid-line); }
+.c-chart__zero { stroke: var(--line-strong); }
+.c-chart__average { stroke: var(--text-3); stroke-width: 1.5; stroke-dasharray: 5 4; }
+/* Over a line, and read all the same. */
+.c-chart text.c-chart__on { fill: var(--text-2); stroke: var(--bg); stroke-width: 4; paint-order: stroke; }
 .c-chart__cross { stroke: var(--text-4); }
+.c-chart__step { fill: var(--surface-1); }
 .c-chart__mark { stroke: var(--bg); stroke-width: 2; }
 .c-chart__tip {
   position: absolute;
   inset-block-start: var(--pad);
   max-inline-size: 50%;
   padding: calc(var(--gap) * .75) calc(var(--gap) * 1.25);
+  border: 1px solid var(--line-strong);
   border-radius: var(--r-sm);
   background: var(--surface-2);
   color: var(--text-1);
@@ -29,14 +35,16 @@
 .c-chart__read { display: flex; justify-content: space-between; gap: var(--pad); }
 .c-legend { display: inline-flex; align-items: center; gap: calc(var(--gap) * .75); }
 .c-legend > i { inline-size: 10px; block-size: 3px; border-radius: 1px; }
+.c-chart--short { block-size: 200px; }
 @media (min-width: 1900px) {
   .c-chart { block-size: 390px; }
+  .c-chart--short { block-size: 270px; }
 }
 
 .c-steps { display: block; inline-size: 100%; block-size: 40px; color: var(--cat-1); }
 
 /* ── Uptime ────────────────────────────────────────────── */
-/* As wide as the chart's plot (PLOT in LineChart.tsx), so each moment is under the same one there. */
+/* As wide as the chart's plot (PLOT in Chart.tsx), so each moment is under the same one there. */
 .c-strip { display: flex; block-size: 6px; margin-inline: 34px 8px; }
 .c-strip > i { flex: 0 1 0; }
 .c-strip__up { background: var(--ok-fill); }

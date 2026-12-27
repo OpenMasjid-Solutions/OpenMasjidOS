@@ -1,180 +1,99 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { pageDir } from '../dir';
-import { linePath, type Value } from './math';
-import './charts.css';
+import { Chart, type ChartWords, type Read } from './Chart';
+import { linePath, niceTicks, type Value } from './math';
 
-export interface LineChartProps {
+export interface LineChartProps extends ChartWords {
   /** Every series has as many points as the others: one per step, null where there is no measurement. */
   series: { id: string; name: string; color: `var(--cat-${1 | 2 | 3 | 4 | 5})`; points: Value[] }[];
   /** Spread evenly under the chart, from the first point to the last. */
   labels: string[];
+  /** The highest value the axis has to reach. It ends on a round number. */
   max: number;
-  unit: string;
-  /** What the chart is of, for a screen reader. */
-  label: string;
-  /** A point's time, in words. */
-  at: (index: number) => string;
-  /** Said about a moment that has something to say, such as "The server was off". */
-  note?: (index: number) => string | null;
+  /** A value in words, such as "24 ms". */
+  format: (value: number) => string;
+  /** A dashed line all the way across. */
+  average?: { name: string; value: number };
+  /** A second measure, 0 to 100, as thin bars of its own under the lines: it has another unit, and a chart has one axis. */
+  band?: { name: string; color: string; points: Value[]; format: (value: number) => string };
 }
 
-/** The room the numbers and the times take around the plot. */
-const PLOT = { start: 34, end: 8, top: 8, bottom: 22 };
+const BAND = { gap: 8, height: 18 };
+/** The average's mark in a legend: a dashed line, as in the chart. */
+export const DASHES = 'repeating-linear-gradient(90deg, var(--text-3) 0 4px, transparent 4px 6px)';
 
-/** Lines over time on one axis. Hover, touch, or focus and the arrow keys read out one moment. */
-export function LineChart({ series, labels, max, unit, label, at, note }: LineChartProps) {
+/** Lines over time on one axis. */
+export function LineChart({ series, labels, max, format, average, band, ...words }: LineChartProps) {
   const { t } = useTranslation();
-  const box = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  const [picked, setPicked] = useState<number | null>(null);
-
-  useLayoutEffect(() => {
-    const measure = () => box.current && setSize({ w: box.current.clientWidth, h: box.current.clientHeight });
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(box.current!);
-    return () => watch.disconnect();
-  }, []);
-
   const last = (series[0]?.points.length ?? 0) - 1;
-  const width = Math.max(1, size.w - PLOT.start - PLOT.end);
-  const height = Math.max(1, size.h - PLOT.top - PLOT.bottom);
-  const x = (i: number) => PLOT.start + (last > 0 ? (width * i) / last : width);
-  const y = (v: number) => PLOT.top + height * (1 - Math.min(v, max) / max);
-  const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
-  const say = (v: Value | undefined) => (v == null ? t('console.dashboard.notReported') : number.format(v) + unit);
+  const number = new Intl.NumberFormat();
 
-  // A shorter range can leave it past the end.
-  const active = picked === null || last < 0 ? null : Math.min(picked, last);
-  const readout = (i: number) => {
-    const says = note?.(i);
-    return { says, values: says && series.every((s) => s.points[i] == null) ? [] : series.map((s) => ({ ...s, value: say(s.points[i]) })) };
-  };
-  const inWords = (i: number) => {
-    const { says, values } = readout(i);
-    return [at(i), says, ...values.map((s) => `${s.name}: ${s.value}`)].filter(Boolean).join(', ');
-  };
-  const read = active === null ? null : readout(active);
-
-  function onPointer(e: PointerEvent) {
-    if (last < 0) return;
-    const inside = e.clientX - box.current!.getBoundingClientRect().left - PLOT.start;
-    setPicked(Math.max(0, Math.min(last, Math.round((inside / width) * last))));
-  }
-  function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
-      if (active === null) return;
-      setPicked(null);
-    } else {
-      // Time runs left to right in every language, so the right arrow is always later.
-      const page = Math.max(1, Math.round(last / 10));
-      const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -page, PageUp: page, Home: -last, End: last }[e.key];
-      if (by === undefined) return;
-      setPicked(Math.max(0, Math.min(last, (active ?? last) + by)));
-    }
-    e.preventDefault();
+  function read(i: number): Read[] {
+    const values = series.map(({ name, color, points }) => ({ name, color, value: points[i] == null ? t('console.dashboard.notReported') : format(points[i]) }));
+    const lost = band?.points[i];
+    return [
+      // What was said about this moment explains why there is nothing.
+      ...(words.note?.(i) && series.every((s) => s.points[i] == null) ? [] : values),
+      ...(band && lost != null ? [{ name: band.name, color: band.color, value: band.format(lost) }] : []),
+      ...(average ? [{ name: average.name, color: DASHES, value: format(average.value) }] : []),
+    ];
   }
 
-  const everyOther = size.w < 560 ? 2 : 1;
   return (
-    <div
-      ref={box}
-      className="c-chart"
-      {...(last >= 0 && {
-        role: 'slider',
-        tabIndex: 0,
-        'aria-label': label,
-        'aria-valuemin': 0,
-        'aria-valuemax': last,
-        'aria-valuenow': active ?? last,
-        'aria-valuetext': inWords(active ?? last),
-        onKeyDown: onKey,
-        onFocus: (e) => e.currentTarget.matches(':focus-visible') && setPicked(last),
-        onBlur: () => setPicked(null),
-        onPointerDown: onPointer,
-        onPointerMove: onPointer,
-        // A finger that lifts leaves the readout there to be read.
-        onPointerLeave: (e) => e.pointerType === 'mouse' && setPicked(null),
-      })}
+    <Chart
+      {...words}
+      count={last + 1}
+      ticks={niceTicks(max)}
+      tick={words.caption ? number.format : format}
+      labels={labels.map((said, i) => ({ words: said, at: (last * i) / Math.max(1, labels.length - 1) }))}
+      foot={band && BAND.gap + BAND.height}
+      read={read}
     >
-      {size.w > 0 && (
-        <svg viewBox={`0 0 ${size.w} ${size.h}`} aria-hidden>
-          {[0, 0.25, 0.5, 0.75, 1].map((part) => (
-            <g key={part}>
-              <line className="c-chart__grid" x1={PLOT.start} x2={size.w - PLOT.end} y1={y(part * max)} y2={y(part * max)} />
-              <text x={PLOT.start - 6} y={y(part * max) + 3} textAnchor="end">
-                {number.format(part * max) + unit}
+      {({ x, y, step, top, bottom, active }) => {
+        const floor = bottom + BAND.gap + BAND.height;
+        const thin = Math.max(1, step - 2);
+        return (
+          <>
+            {average && <line className="c-chart__average" x1={x(0)} x2={x(last)} y1={y(average.value)} y2={y(average.value)} />}
+            {series.map((s) => {
+              const { d, dots } = linePath(s.points, x, y);
+              return (
+                <g key={s.id}>
+                  <path d={d} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" />
+                  {dots.map((p) => (
+                    <circle key={p.x} cx={p.x} cy={p.y} r={2} fill={s.color} />
+                  ))}
+                </g>
+              );
+            })}
+            {average && (
+              <text className="c-chart__on" x={x(last) - 4} y={y(average.value) - 5} textAnchor="end">
+                {average.name} {format(average.value)}
               </text>
-            </g>
-          ))}
-          {labels.map((words, i) => {
-            const px = PLOT.start + (width * i) / Math.max(1, labels.length - 1);
-            const fromEnd = labels.length - 1 - i;
-            return (
-              <g key={i}>
-                <line className="c-chart__grid" x1={px} x2={px} y1={PLOT.top} y2={PLOT.top + height} />
-                {fromEnd % everyOther === 0 && (
-                  <text x={px} y={size.h - 6} textAnchor={i === 0 ? 'start' : fromEnd === 0 ? 'end' : 'middle'}>
-                    {words}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-          {series.map((s) => {
-            const { d, dots } = linePath(s.points, x, y);
-            return (
-              <g key={s.id}>
-                <path d={d} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" />
-                {dots.map((p) => (
-                  <circle key={p.x} cx={p.x} cy={p.y} r={2} fill={s.color} />
-                ))}
-              </g>
-            );
-          })}
-          {active !== null && (
-            <>
-              <line className="c-chart__cross" x1={x(active)} x2={x(active)} y1={PLOT.top} y2={PLOT.top + height} />
-              {series.map((s) => {
-                const v = s.points[active];
-                return v != null && <circle key={s.id} className="c-chart__mark" cx={x(active)} cy={y(v)} r={4} fill={s.color} />;
-              })}
-            </>
-          )}
-        </svg>
-      )}
-      {active !== null && read && (
-        <div
-          className="c-chart__tip"
-          // Beside the line, on the side with more room. The chart is left to right in every language; its words aren't.
-          style={active > last / 2 ? { insetInlineEnd: size.w - x(active) + 12 } : { insetInlineStart: x(active) + 12 }}
-          aria-hidden
-        >
-          <div dir={pageDir()}>
-            <span className="c-chart__when">{at(active)}</span>
-            {read.says && <span>{read.says}</span>}
-            {read.values.map((s) => (
-              <span key={s.id} className="c-chart__read">
-                <Legend color={s.color}>{s.name}</Legend>
-                <b>{s.value}</b>
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** A name with its line's colour before it. */
-export function Legend({ color, children }: { color: string; children: string }) {
-  return (
-    <span className="c-legend">
-      <i style={{ background: color }} aria-hidden />
-      {children}
-    </span>
+            )}
+            {band && (
+              <>
+                <line className="c-chart__grid" x1={x(0)} x2={x(last)} y1={floor} y2={floor} />
+                {band.points.map((v, i) => {
+                  // Something lost is never too small to see.
+                  const h = v ? Math.max(3, (v / 100) * BAND.height) : 0;
+                  return h > 0 && <rect key={i} x={x(i) - thin / 2} y={floor - h} width={thin} height={h} fill={band.color} />;
+                })}
+              </>
+            )}
+            {active !== null && (
+              <>
+                <line className="c-chart__cross" x1={x(active)} x2={x(active)} y1={top} y2={band ? floor : bottom} />
+                {series.map((s) => {
+                  const v = s.points[active];
+                  return v != null && <circle key={s.id} className="c-chart__mark" cx={x(active)} cy={y(v)} r={4} fill={s.color} />;
+                })}
+              </>
+            )}
+          </>
+        );
+      }}
+    </Chart>
   );
 }
