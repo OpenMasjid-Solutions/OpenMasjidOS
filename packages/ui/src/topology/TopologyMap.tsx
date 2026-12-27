@@ -15,11 +15,13 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Cloud, LayoutGrid, Maximize, Minus, Plus, Server } from 'lucide-react';
+import { LayoutGrid, Maximize, Minus, Plus, Server } from 'lucide-react';
 import { AppIcon } from '../components/AppIcon';
 import { IconButton } from '../console/Button';
 import { pageDir } from '../console/dir';
+import type { Status } from '../console/types';
 import { cn } from '../lib/cn';
+import { trpc } from '../lib/trpc';
 import type { InstalledApp } from '../lib/types';
 import { LANE_WIDTH, linePath, onPathOf, type MapEdge, type MapGraph, type MapNode } from './graph';
 import type { Device, DeviceLink } from './devices';
@@ -266,7 +268,7 @@ export function TopologyMap({ graph, nodes, showNow, showNext, spotlight, instal
       {...drag}
     >
       <div ref={view.stage} className="c-map__stage" style={{ inlineSize: graph.w, blockSize: graph.h }}>
-        {/* The names of the devices and the Mappings table say all of this to a screen reader. */}
+        {/* Each device's panel, and the device list, say all of this to a screen reader. */}
         <svg className="c-map__lines" width={graph.w} height={graph.h} aria-hidden>
           {edges.map((e) => (
             <path
@@ -288,7 +290,7 @@ export function TopologyMap({ graph, nodes, showNow, showNext, spotlight, instal
           const says = words.says(n);
           const look = {
             'data-node': n.id,
-            className: cn('c-map__node', faded(n.id)),
+            className: cn('c-map__node', n.kind === 'remote' && 'c-map__node--wide', faded(n.id)),
             style: move(`calc(${n.x}px - 50%)`, n.y),
             'aria-label': t('console.map.node', { kind: words.kind(n), name, status: says }),
           };
@@ -338,8 +340,19 @@ export const shortName = (name: string) => name.replace(/^OpenMasjid\s+/, '');
 
 export type NodeWords = ReturnType<typeof useNodeWords>;
 
+/** How the tunnel is doing. Nothing until we know, and its address only while that works. */
+export function useTunnel(): { status: Status; says: string; domain?: string } | undefined {
+  const { t } = useTranslation();
+  const { data, isError } = trpc.cloudflare.status.useQuery(undefined, { refetchInterval: 30_000 });
+  if (!data) return isError ? { status: 'unknown', says: t('console.device.state.unknown') } : undefined;
+  if (!data.hasToken) return { status: 'idle', says: t('console.map.notSetUp') };
+  if (!data.enabled) return { status: 'idle', says: t('console.device.reason.off') };
+  if (!data.running) return { status: 'offline', says: t('console.map.notConnecting') };
+  return { status: 'ok', says: t('console.map.connected'), domain: data.domain };
+}
+
 /** What a node is called and says, the same on the map, on its lines and in its panel. */
-export function useNodeWords(links: DeviceLink[], devices: Device[], address: string) {
+export function useNodeWords(links: DeviceLink[], devices: Device[], address: string, tunnel: ReturnType<typeof useTunnel>) {
   const { t } = useTranslation();
   const words = useDeviceWords();
   const shows = links.filter((l) => l.type === 'shows');
@@ -374,16 +387,17 @@ export function useNodeWords(links: DeviceLink[], devices: Device[], address: st
 
   return {
     device: words,
+    tunnel,
     name,
     kind(n: MapNode): string {
       if (n.kind === 'device') return words.kind(n.device.kind);
       if (n.kind === 'more') return words.kind(n.folded[0]!.kind);
-      return n.kind === 'app' ? t('console.map.app') : n.kind === 'server' ? t('console.map.server') : t('console.map.remote');
+      return n.kind === 'app' ? t('console.map.app') : n.kind === 'server' ? t('console.map.server') : t('console.map.tunnel');
     },
     says(n: MapNode): string {
       switch (n.kind) {
         case 'remote':
-          return n.status === 'ok' ? t('console.map.connected') : n.status === 'idle' ? t('console.device.reason.off') : t('console.map.notConnecting');
+          return tunnel?.domain || (tunnel?.says ?? '');
         case 'server':
           return address;
         case 'more':
@@ -422,6 +436,14 @@ export function useNodeWords(links: DeviceLink[], devices: Device[], address: st
 export function NodeIcon({ node, installed, large }: { node: MapNode; installed: InstalledApp[] | undefined; large?: boolean }) {
   const app = node.kind === 'app' && installed?.find((a) => a.id === node.app.id);
   if (app) return <AppIcon app={app} size={large ? 36 : 24} />;
+  const look = cn('c-icon', large && 'c-icon--lg');
+  if (node.kind === 'remote')
+    return (
+      // Cloudflare's mark, from Simple Icons (simpleicons.org, CC0).
+      <svg className={look} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+        <path d="M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727" />
+      </svg>
+    );
   const Icon =
     node.kind === 'device'
       ? KIND_ICON[node.device.kind]
@@ -429,8 +451,6 @@ export function NodeIcon({ node, installed, large }: { node: MapNode; installed:
         ? KIND_ICON[node.folded[0]!.kind]
         : node.kind === 'app'
           ? LayoutGrid
-          : node.kind === 'server'
-            ? Server
-            : Cloud;
-  return <Icon className={cn('c-icon', large && 'c-icon--lg')} aria-hidden />;
+          : Server;
+  return <Icon className={look} aria-hidden />;
 }

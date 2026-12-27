@@ -14,8 +14,9 @@ import { errorText } from '../lib/errors';
 import { formatBytes, formatUptime } from '../lib/format';
 import { trpc } from '../lib/trpc';
 import type { InstalledApp, StatsSnapshot } from '../lib/types';
-import type { Device, DeviceLink } from './devices';
+import type { Device, DeviceKind, DeviceLink } from './devices';
 import { isOn, mapping, type MapNode } from './graph';
+import { deviceTarget } from './links';
 import { NodeIcon, shortName, type NodeWords } from './TopologyMap';
 import { KIND_ICON } from './words';
 
@@ -53,7 +54,7 @@ function useTabs({ node, devices, links, installed, words, onOpen }: NodePanelPr
 
   if (node.kind === 'server') return [overview(<ServerFacts head={head(t('console.map.thisServer'))} address={words.says(node)} />)];
   if (node.kind === 'remote')
-    return [overview(<RemoteFacts head={head(t('console.map.tunnel'))} status={<KeyValue label={t('console.map.status')} value={words.says(node)} tone={node.status} />} />)];
+    return [overview(<RemoteFacts head={head(words.kind(node))} status={<KeyValue label={t('console.map.status')} value={words.tunnel?.says} tone={node.status} />} />)];
   if (node.kind === 'app') return [overview(<AppFacts head={head(node.app.name)} node={node} app={installed?.find((a) => a.id === node.app.id)} words={words} />)];
   if (node.kind === 'more') return [];
 
@@ -102,7 +103,9 @@ function useTabs({ node, devices, links, installed, words, onOpen }: NodePanelPr
     content: (
       <Card panel title={words.kind(node)}>
         <p className="c-node__help">{t('console.map.manage', { app: appName })}</p>
-        <OpenIn app={app}>{t('console.map.openApp', { app: appName })}</OpenIn>
+        <OpenIn app={app} to={deviceTarget(device)}>
+          {t('console.device.openIn', { app: appName })}
+        </OpenIn>
       </Card>
     ),
   };
@@ -119,9 +122,10 @@ function useTabs({ node, devices, links, installed, words, onOpen }: NodePanelPr
   const quality = (d: Device | undefined) => d?.quality && <KeyValue label={t('console.map.quality')} value={d.quality} />;
 
   if (device.kind === 'screen') {
-    // Only what is on now and which schedules there are: when the next one starts is the table's.
+    // Only what is on now and which schedules there are, so any time will do.
     const { now, scheduled } = mapping(links, device.key, { day: 0, minutes: 0 });
     const source = find(now?.from);
+    const next = words.device.nextOrScheduled(device, devices, links);
     return [
       overview(
         <>
@@ -132,11 +136,12 @@ function useTabs({ node, devices, links, installed, words, onOpen }: NodePanelPr
               <>
                 <KeyValue label={t('console.map.showing')} value={source ? goTo(source) : t('console.map.nothing')} />
                 {now && <KeyValue label={t('console.map.why')} value={words.device.why(now)} />}
+                {next && <KeyValue label={t('console.device.next.label')} value={next} />}
                 {quality(source)}
               </>,
             )}
           </Card>
-          <OpenIn app={app}>{t('console.map.change')}</OpenIn>
+          <DeviceButtons device={device} app={app} />
         </>,
       ),
       {
@@ -188,7 +193,7 @@ function useTabs({ node, devices, links, installed, words, onOpen }: NodePanelPr
               {facts(d, about(d))}
             </Card>
           ))}
-          {kiosk && <OpenIn app={app}>{t('console.map.flash')}</OpenIn>}
+          <DeviceButtons device={device} app={app} />
         </>,
       ),
       settings,
@@ -229,22 +234,53 @@ function useTabs({ node, devices, links, installed, words, onOpen }: NodePanelPr
             {next.map((l) => rule(l, find(l.to)))}
           </Card>
         )}
-        {device.kind !== 'timetable' && <OpenIn app={app}>{t('console.map.showOnScreen')}</OpenIn>}
+        <DeviceButtons device={device} app={app} />
       </>,
     ),
     settings,
   ];
 }
 
-/** Everything that changes a device is done in the app it belongs to. */
-export function OpenIn({ app, children }: { app: InstalledApp | undefined; children: ReactNode }) {
+/** Everything that changes a device is done in the app it belongs to. `to`: the place in it. */
+function OpenIn({ app, to, children }: { app: InstalledApp | undefined; to?: string; children: ReactNode }) {
   const navigate = useNavigate();
   return (
     app && (
-      <Button icon={ExternalLink} onClick={() => launchApp(app, navigate)}>
+      <Button icon={ExternalLink} onClick={() => launchApp(app, navigate, to)}>
         {children}
       </Button>
     )
+  );
+}
+
+/** The ways from a device into its app, the same here and in the device list. They only open the place, and say so. */
+export function DeviceButtons({ device, app }: { device: Device; app: InstalledApp | undefined }) {
+  const { t } = useTranslation();
+  if (!app) return null;
+  const name = shortName(device.app.name);
+  const also: Record<DeviceKind, ['change' | 'show' | 'flash', string] | null> = {
+    screen: ['change', t('console.map.change')],
+    camera: ['show', t('console.map.showOnScreen')],
+    encoder: ['show', t('console.map.showOnScreen')],
+    kiosk: ['flash', t('console.map.flash')],
+    reader: device.parentId === undefined ? null : ['flash', t('console.map.flash')],
+    timetable: null,
+  };
+  const [open, label] = also[device.kind] ?? [];
+  return (
+    <>
+      <OpenIn app={app} to={deviceTarget(device)}>
+        {t('console.device.openIn', { app: name })}
+      </OpenIn>
+      {open && (
+        <>
+          <OpenIn app={app} to={deviceTarget(device, open)}>
+            {label}
+          </OpenIn>
+          <p>{t('console.device.opensOnly', { app: name })}</p>
+        </>
+      )}
+    </>
   );
 }
 

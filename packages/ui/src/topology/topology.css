@@ -5,11 +5,8 @@
  */
 .c-topo { display: flex; flex-direction: column; block-size: 100%; }
 .c-topo__wait { padding: var(--pad) calc(var(--gap) * 2); }
-.c-topo__notices { display: grid; gap: var(--gap); }
 .c-topo__option { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); min-block-size: 28px; padding-inline: var(--gap); color: var(--text-1); font-size: var(--fs-mini); font-weight: 600; }
-.c-topo__lead + .c-topo__option { margin-block-start: var(--gap); }
 .c-filters__scroll > .c-topo__option + .c-fsec { margin-block-start: calc(var(--gap) * 1.25); }
-.c-topo__bar { display: none; }
 
 .c-map {
   position: relative;
@@ -35,6 +32,8 @@
 .c-map__lane { color: var(--text-4); font-size: var(--fs-mini); font-weight: 600; line-height: 1.3; }
 
 .c-map__node { display: grid; justify-items: center; gap: calc(var(--gap) / 2); inline-size: 104px; color: var(--text-1); font-size: var(--fs-small); text-align: center; text-decoration: none; }
+/* Nothing stands beside the tunnel, so its address has room. */
+.c-map__node--wide { inline-size: 220px; }
 .c-map__node:hover .c-map__tile { border-color: var(--text-3); }
 .c-map__node[aria-expanded='true'] .c-map__tile { border: 2px solid var(--accent); }
 .console .c-map__node:focus-visible { outline-offset: 2px; border-radius: var(--r-sm); }
@@ -47,7 +46,7 @@
 .c-map__says { color: var(--text-4); font-size: var(--fs-mini); }
 
 .c-map__lines { overflow: visible; }
-.c-map__line { fill: none; stroke: var(--line-strong); stroke-width: 1.5; pointer-events: stroke; }
+.c-map__line { fill: none; stroke: var(--control-line); stroke-width: 1.5; pointer-events: stroke; }
 .c-map__line--live { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 5; animation: map-flow 1.2s linear infinite; }
 .c-map__line--sched { stroke: var(--cat-4); stroke-dasharray: 2 5; }
 .c-map__line--down { stroke: var(--bad-fill); stroke-dasharray: 3 4; }
@@ -58,8 +57,8 @@
 /* Not on the path of the one that is chosen. */
 .c-map__faded { opacity: .16; }
 
-.c-map__controls { position: absolute; inset-block-end: calc(var(--gap) * 2); inset-inline-start: calc(var(--gap) * 2); display: grid; gap: 2px; padding: calc(var(--gap) / 2); border-radius: var(--r-md); background: var(--surface-1); box-shadow: var(--shadow-pop); cursor: default; }
-.c-map__legend { position: absolute; inset-block-end: calc(var(--gap) * 2); inset-inline-end: calc(var(--gap) * 2); display: flex; gap: calc(var(--gap) * 2); padding: var(--gap) var(--pad); border-radius: var(--r-md); background: color-mix(in srgb, var(--surface-1) 92%, transparent); font-size: var(--fs-small); pointer-events: none; }
+.c-map__controls { position: absolute; inset-block-end: calc(var(--gap) * 2); inset-inline-start: calc(var(--gap) * 2); display: grid; gap: 2px; padding: calc(var(--gap) / 2); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface-1); box-shadow: var(--shadow-pop); cursor: default; }
+.c-map__legend { position: absolute; inset-block-end: calc(var(--gap) * 2); inset-inline-end: calc(var(--gap) * 2); display: flex; gap: calc(var(--gap) * 2); padding: var(--gap) var(--pad); border: 1px solid var(--line); border-radius: var(--r-md); background: color-mix(in srgb, var(--surface-1) 92%, transparent); font-size: var(--fs-small); pointer-events: none; }
 .c-map__legend > span { display: flex; align-items: center; gap: var(--gap); }
 /* Over the map and not above it: the map must not move because an app went quiet. */
 .c-map__over { position: absolute; inset-block-start: var(--pad); inset-inline: var(--pad); display: grid; justify-items: center; gap: var(--gap); pointer-events: none; }
@@ -75,9 +74,6 @@
 .c-node__rule small { display: block; color: var(--text-4); font-size: var(--fs-small); }
 
 @media (max-width: 899.98px) {
-  .c-topo__lead { display: none; }
-  .c-topo__bar { display: block; padding: var(--pad); }
-  .c-topo__bar--list { padding: 0 0 var(--pad); }
   .c-map__controls { inset-block-end: var(--pad); inset-inline: auto var(--pad); }
   .c-map__legend { display: none; }
 }

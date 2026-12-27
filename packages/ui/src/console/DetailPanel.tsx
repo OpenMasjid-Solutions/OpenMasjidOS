@@ -8,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 import { IconButton } from './Button';
 import { pageDir } from './dir';
 import { focusIsLost, giveFocus, openerOf, trailOf } from './focus';
-import { Tip } from './Tip';
 import { useEscape } from './useEscape';
 
 export interface PanelTab {
@@ -87,11 +86,10 @@ function PanelBody({ title, tabs }: { title: string; tabs: PanelTab[] }) {
     <Tabs.Root className="c-panel__tabbed" dir={pageDir()} value={tab.id} onValueChange={setPicked}>
       <Tabs.List className="c-seg c-panel__tabs" aria-label={title}>
         {tabs.map(({ id, label, icon: Icon }) => (
-          <Tip key={id} text={label}>
-            <Tabs.Trigger value={id} aria-label={label}>
-              <Icon className="c-icon" aria-hidden />
-            </Tabs.Trigger>
-          </Tip>
+          <Tabs.Trigger key={id} value={id}>
+            <Icon className="c-icon" aria-hidden />
+            {label}
+          </Tabs.Trigger>
         ))}
       </Tabs.List>
       <Tabs.Content key={tab.id} value={tab.id} className="c-panel__body">
