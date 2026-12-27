@@ -244,7 +244,8 @@ export async function handleInboundCommand(outcome: GateOutcome): Promise<void> 
         // Without the prefix, a sentence that begins with an app's name looks just like a
         // command with some text: "display 1 is frozen". It is read back before it is run.
         if (!prefixed && result.kind === 'run' && result.ns.word !== OS_SCOPE_WORD && result.text !== undefined) {
-          ctx.interpreted = COMMAND_PREFIX + body;
+          // From what was parsed, not from what was typed: that is what a yes runs.
+          ctx.interpreted = `${COMMAND_PREFIX}${result.ns.word} ${result.command.id} ${result.text}`;
         }
         return await dispatch(result, ctx);
       }
@@ -415,8 +416,8 @@ async function handleBareReply(body: string, ctx: Ctx): Promise<void> {
   // is unambiguous — which was the only reason the code existed.
   if (convo.hasPending(ctx.key, ctx.now)) {
     // To a prompt nobody typed a command for, only the word it asks for: it can arrive in the
-    // middle of a chat with a volunteer, where "ok" is meant for them.
-    if (convo.pendingWasChosen(ctx.key) ? word === 'yes' : BARE_YES_WORDS.has(word)) {
+    // middle of a chat with a volunteer, where "ok" is meant for them and "yes?" is a question.
+    if (convo.pendingWasChosen(ctx.key) ? word === 'yes' && !body.includes('?') : BARE_YES_WORDS.has(word)) {
       const taken = convo.takeConfirmed(ctx.key, ctx.now);
       if (!taken.ok) return ctx.reply(say.expiredConfirm());
       return runConfirmed(taken.action, ctx);

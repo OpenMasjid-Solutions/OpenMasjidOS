@@ -60,8 +60,8 @@ function Assistant({ s }: { s: Status }) {
     s.models.reduce((n, m) => n + (m.id === id || (withVoice && m.id === whisper?.id) ? m[of] : 0), 0);
   const needed = total('downloadBytes', choice, voice);
   const changed = choice !== config.model || voice !== config.voice;
-  // The warning is about what is chosen above when setting up, and about what is in use when switching on.
-  const cost = asking === 'enable' ? ([config.model, config.voice] as const) : ([choice, voice] as const);
+  // The switch turns on what is chosen below, once all of that is here, and otherwise what was set up.
+  const use = asking === 'enable' && needed > 0 ? { model: config.model, voice: config.voice } : { model: choice, voice };
   const size = (m: Status['models'][number]) =>
     t('messaging.assistant.size', { disk: formatBytes(m.diskBytes), ram: formatBytes(m.ramBytes), licence: m.licence });
 
@@ -176,7 +176,7 @@ function Assistant({ s }: { s: Status }) {
               </Button>
             </Row>
           ) : (
-            (needed > 0 || changed) && (
+            (needed > 0 || (config.enabled && changed)) && (
               <Row label="">
                 {s.setUp.state === 'failed' && <Notice tone="bad">{s.setUp.message}</Notice>}
                 {needed > 0 ? (
@@ -191,6 +191,10 @@ function Assistant({ s }: { s: Status }) {
               </Row>
             )
           )}
+          {/* Always here, so that a screen reader says it when it comes. */}
+          <p role="status" className="st-note">
+            {s.setUp.state === 'done' && !config.enabled && s.setUp.message}
+          </p>
         </Group>
       )}
 
@@ -198,7 +202,7 @@ function Assistant({ s }: { s: Status }) {
         <Group title={t('messaging.assistant.options')}>
           {whisper?.ready && (
             <Row
-              label={t('messaging.assistant.voice')}
+              label={t('messaging.assistant.voiceName')}
               hint={
                 <>
                   <p>{t('messaging.assistant.voiceHint')}</p>
@@ -278,15 +282,15 @@ function Assistant({ s }: { s: Status }) {
         body={
           <div className="st-stack">
             <p>{t('messaging.assistant.heavyBody')}</p>
-            <p>{t('messaging.assistant.heavyCost', { ram: formatBytes(total('ramBytes', ...cost)), disk: formatBytes(total('diskBytes', ...cost)) })}</p>
+            <p>{t('messaging.assistant.heavyCost', { ram: formatBytes(total('ramBytes', use.model, use.voice)), disk: formatBytes(total('diskBytes', use.model, use.voice)) })}</p>
             <p>{t('messaging.assistant.heavyAfter')}</p>
           </div>
         }
         action={asking === 'enable' ? t('messaging.assistant.heavyEnable') : t('messaging.assistant.heavySetUp', { size: formatBytes(needed) })}
         onConfirm={() =>
           asking === 'enable'
-            ? save.mutateAsync({ enabled: true, accepted: true })
-            : setUp.mutateAsync({ model: choice, voice, accepted: true })
+            ? save.mutateAsync({ ...use, enabled: true, accepted: true })
+            : setUp.mutateAsync({ ...use, accepted: true })
         }
       />
       <Confirm

@@ -718,8 +718,8 @@ success. `test/remote-restore.test.ts` (*A BACKUP AND A RESTORE NEVER OVERLAP*).
 (*NOTHING IS CHANGED FROM THE DASHBOARD WHILE A RESTORE RUNS — looking is fine*).
 
 **The restored settings are read again at once.** `settings/store.ts`, `store/email.ts`,
-`store/stripe.ts`, `store/whatsapp.ts`, `store/commands.ts`, `store/discord.ts`,
-`store/signal.ts` and `store/assistant.ts` each read their file once, when
+`store/stripe.ts`, `store/whatsapp.ts`, `store/commands.ts`, `notify/alerts.ts`,
+`store/discord.ts`, `store/signal.ts` and `store/assistant.ts` each read their file once, when
 the module loads, and serve that cache; each write persists the whole cache (`updateSettings`
 writes `{ ...cache, ...patch }`). That read at boot is the hazard: after the swap the file was
 the backup's and the cache the pre-restore one, so the next write from anything still running
@@ -728,7 +728,7 @@ linked number — put the pre-restore settings back over the backup's. The revie
 the theme mid-restore and got the root terminal back ON after restoring a backup where it was
 off. Refusing dashboard changes (above) closes one writer, not all of them, so once `config/`
 has been moved the restore calls `reloadSettings()`, `reloadEmailConfig()`,
-`reloadStripeConfig()`, `reloadWhatsAppConfig()`, `reloadCommandConfig()`,
+`reloadStripeConfig()`, `reloadWhatsAppConfig()`, `reloadCommandConfig()`, `reloadAlertChannels()`,
 `reloadDiscordConfig()`, `reloadSignalConfig()` and `reloadAssistantConfig()`, and the rest of
 the restore — and everything else until the core is replaced — runs on the backup's settings.
 The admin store needs no reload (it notices a change made by another process, `refresh` in

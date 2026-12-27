@@ -225,7 +225,7 @@ Maghrib
   Done. Maghrib iqamah is 7:15pm from Fri 22 Aug.
 ```
 
-That is the only time the `!` is optional, and it lapses on its own after a few
+Unless the AI assistant is on, that is the only time the `!` is optional, and it lapses on its own after a few
 minutes' silence, so an abandoned half-answered question never leaves your ordinary
 messages being read as input. Starting any new `!` command abandons it too. While
 something is waiting, a plain `yes` or `no` is enough to confirm.

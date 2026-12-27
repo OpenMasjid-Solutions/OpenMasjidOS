@@ -26,6 +26,7 @@ import { FormRow } from '../../console/FormRow';
 import { Notice } from '../../console/Notice';
 import { showToast } from '../../console/Toast';
 import { Toggle } from '../../console/Toggle';
+import { markUnsaved } from '../../console/unsaved';
 import { Group, Loaded, Row } from './shared';
 
 type Commands = RouterOutputs['commands']['get'];
@@ -69,6 +70,8 @@ function People({ cfg }: { cfg: Commands }) {
   // number that was started but is too short is a mistake to see, not one to drop.
   const phoneGiven = isOn('whatsapp') && splitPhone(newPhone).national !== '';
   const canAdd = !addPerson.isPending && newName.trim() !== '' && (!phoneGiven || newPhone.length >= 8);
+  const unsaved = newName.trim() !== '' || phoneGiven;
+  useEffect(() => (unsaved ? markUnsaved() : undefined), [unsaved]);
   const add = () => canAdd && addPerson.mutate({ phone: phoneGiven ? newPhone : null, label: newName });
 
   return (
@@ -102,7 +105,6 @@ function People({ cfg }: { cfg: Commands }) {
             value={newName}
             maxLength={60}
             placeholder={t('messaging.people.namePlaceholder')}
-            disabled={addPerson.isPending}
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && add()}
           />
@@ -217,6 +219,10 @@ function Identity({ person, channel, on, code }: { person: Person; channel: Chan
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` is stable.
   }, [code, identity]);
 
+  // Only while its box is there: a code that runs out takes the box with it.
+  const unsaved = code !== null && !identity && typing && typed.trim() !== '';
+  useEffect(() => (unsaved ? markUnsaved() : undefined), [unsaved]);
+
   const busy = pair.isPending || cancel.isPending || setIdentity.isPending;
   const save = () => !busy && typed.trim() && setIdentity.mutate({ id: person.id, channel, value: typed.trim() });
   const press = (words: string, act: () => void) => (
@@ -267,6 +273,7 @@ function Identity({ person, channel, on, code }: { person: Person; channel: Chan
           ) : (
             <FormRow label={t('messaging.people.discordId')} hint={t('messaging.people.discordIdHint')}>
               <Input
+                autoFocus
                 dir="ltr"
                 inputMode="numeric"
                 autoComplete="off"

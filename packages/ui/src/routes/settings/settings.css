@@ -63,10 +63,10 @@
 .settings-pane .c-savebar { inset-block-end: calc(var(--gap) * -3); margin: calc(var(--gap) * 2) calc(var(--gap) * -2) calc(var(--gap) * -3); }
 .st-value { min-inline-size: 0; max-inline-size: 100%; unicode-bidi: plaintext; overflow-wrap: anywhere; color: var(--text-1); }
 .st-strong { font-weight: 600; }
+.st-note { color: var(--text-4); font-size: var(--fs-small); }
 .st-ok { color: var(--ok); }
 .st-warn { color: var(--warn); }
 .st-bad { color: var(--bad); }
-.st-note { color: var(--text-4); font-size: var(--fs-small); }
 .c-check .st-note { display: block; }
 @media (min-width: 900px) {
   /* A first line of plain words is as tall as a control, so it sits level with its label. */
@@ -156,6 +156,10 @@
 /* What it is for matters more than one line. */
 .c-table .al-when { max-inline-size: none; padding-block: calc(var(--gap) * .75); color: var(--text-3); white-space: normal; }
 .c-filters .c-kv { padding-inline: var(--gap); }
+/* With every chat app on, the switches slide sideways under the names, not away from them. */
+.al-list tbody tr { background: var(--bg); }
+.al-list td:first-child { background: inherit; }
+.al-list :is(td, thead th):first-child { position: sticky; z-index: 1; inset-inline-start: calc(var(--pad) * -1); padding-inline-start: calc(var(--pad) + var(--gap)); }
 /* An app may name its alert in up to 80 letters. */
 .c-table .al-alert { white-space: normal; }
 @media (min-width: 900px) {

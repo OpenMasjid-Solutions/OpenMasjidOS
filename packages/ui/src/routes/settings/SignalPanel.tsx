@@ -133,6 +133,10 @@ function Signal({ cfg }: { cfg: SignalConfig }) {
   const address = form.baseUrl.trim();
   const token = form.token.trim();
   const personChanged = form.alertPersonId !== was.alertPersonId;
+  const undo = () => {
+    setForm(was);
+    setOwn(was.baseUrl !== '');
+  };
 
   return (
     <>
@@ -199,6 +203,12 @@ function Signal({ cfg }: { cfg: SignalConfig }) {
           <p className="st-note" role="status">
             {save.isPending && t('messaging.signal.checking')}
           </p>
+          {/* The bar's Undo is only there once something was typed. */}
+          {was.baseUrl === '' && (
+            <Button className="st-gap" kind="quiet" disabled={save.isPending} onClick={undo}>
+              {t('common.cancel')}
+            </Button>
+          )}
         </Group>
       )}
 
@@ -272,10 +282,7 @@ function Signal({ cfg }: { cfg: SignalConfig }) {
             alertPersonId: personChanged ? form.alertPersonId : undefined,
           })
         }
-        onUndo={() => {
-          setForm(was);
-          setOwn(was.baseUrl !== '');
-        }}
+        onUndo={undo}
       />
 
       <Confirm

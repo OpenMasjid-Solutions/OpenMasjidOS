@@ -114,8 +114,8 @@ webhook, and link it again.
 **Settings → Messaging → AI assistant.** Lets a listed person write "restart the notice board"
 instead of `!os restart 2`, and optionally send a voice note.
 
-It runs **on this machine**. No message, recording or transcript is sent to any company. Turning
-it on downloads a language model (Qwen3) and, for voice notes, a speech model (Whisper), and two
+It runs **on this machine**. No message, recording or transcript is sent to any company. Setting
+it up downloads a language model (Qwen3) and, for voice notes, a speech model (Whisper), and two
 small engines to run them. Until then nothing of it is on the machine.
 
 **It is optional, and it is heavy.** Commands starting with `!` need none of this and use almost
@@ -176,7 +176,8 @@ for the larger model. (Estimated from tests on a faster PC, not yet measured on 
 5. Permissions are checked again after the YES.
 
 For a voice note the first reply is always `Heard: "…"`, so a misheard word is easy to spot. A
-voice note can start something but can never answer a question: a YES has to be typed. Voice notes
+voice note can start something, and can answer the assistant's own "which app?", but it can never
+confirm anything or answer an app's question: those have to be typed. Voice notes
 are at most 60 seconds and 2 MB, are kept only in memory while they are being turned into words,
 and are never written to disk or into a backup by OpenMasjidOS. (On Signal the gateway app has a
 copy for a moment; see [How it is kept safe](#how-it-is-kept-safe).)

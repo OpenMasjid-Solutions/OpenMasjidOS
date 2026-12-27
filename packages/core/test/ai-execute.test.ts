@@ -232,7 +232,7 @@ test('two YESes at the same moment run it once', async () => {
 
 test('ONLY THE WORD YES RUNS WHAT THE ASSISTANT CHOSE: "ok" is what people say to each other', async () => {
   await send('can you restart the notice board when you get there?');
-  for (const word of ['ok', 'Okay.', 'yeah', 'y']) assert.deepEqual(await send(word), [say.answerYesOrNo()], word);
+  for (const word of ['ok', 'Okay.', 'yeah', 'yes?']) assert.deepEqual(await send(word), [say.answerYesOrNo()], word);
   assert.deepEqual(world.calls, []);
   await send('Yes.');
   assert.deepEqual(world.calls, ['restart:display']);
@@ -350,7 +350,7 @@ test("ON DISCORD A SENTENCE THAT BEGINS WITH AN APP'S NAME IS READ BACK, never j
   const there = { channel: 'discord' as const };
   convo.setMenu(`discord:${ALICE.discord}`, 'display', ['schedule', 'next'], Date.now());
   for (const [said, preview] of [
-    ['Display 1 is frozen', '(!Display 1 is frozen)'],
+    ['Display 1 is frozen', '(!display schedule is frozen)'],
     ['display schedule is wrong on the big screen', '(!display schedule is wrong on the big screen)'],
   ] as const) {
     const [got] = await send(said, there);
@@ -359,6 +359,12 @@ test("ON DISCORD A SENTENCE THAT BEGINS WITH AN APP'S NAME IS READ BACK, never j
     await send('no', there);
   }
   assert.deepEqual(world.appCalls, []);
+  // Longer than an app is ever sent: what is read back is what it gets, and no more.
+  skew += 100_000;
+  const [long] = await send(`display schedule ${'word '.repeat(90)}`, there);
+  await send('yes', there);
+  const text = world.appCalls.join('').replace('display/schedule: ', '');
+  assert.ok(text.length === 300 && long!.includes(`(!display schedule ${text})`), long);
   // With the prefix, or with nothing of their own in it, it is a command.
   skew += 60_000;
   assert.deepEqual(await send('!display schedule Eid at 8', there), ['The app did it.']);

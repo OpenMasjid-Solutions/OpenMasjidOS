@@ -1312,13 +1312,14 @@ files are out of the File Explorer's reach anyway (`protectedReason`).
 `test/remote-restore.test.ts` (*NOTHING IS CHANGED FROM THE DASHBOARD WHILE A RESTORE RUNS —
 looking is fine*).
 
-**The restored settings are this process's at once.** The settings, email, Stripe, WhatsApp and
-commands stores each read their file once and keep a copy in memory, so a write after the swap — a
+**The restored settings are this process's at once.** The settings, email, Stripe, WhatsApp,
+commands, alerts, Discord, Signal and assistant stores each read their file once and keep a copy in memory, so a write after the swap — a
 monitor, a scheduled job, a change accepted mid-restore — put the pre-restore copy back over the
 restored file: a review saw the root terminal come back on after restoring a backup in which it
 was off, because the theme had been changed during the restore. So when `config/` has been moved
 into place, `runRestore` calls `reloadSettings`, `reloadEmailConfig`, `reloadStripeConfig`,
-`reloadWhatsAppConfig` and `reloadCommandConfig` straight away. The admin store re-reads by itself
+`reloadWhatsAppConfig`, `reloadCommandConfig`, `reloadAlertChannels`, `reloadDiscordConfig`,
+`reloadSignalConfig` and `reloadAssistantConfig` straight away. The admin store re-reads by itself
 (`refresh`), and the second factor has its hold and renewal (above).
 `test/remote-restore.test.ts` (*A RESTORE PUTS ITS SETTINGS IN PLACE AT ONCE — not at the next
 restart*).

@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { hasEveryWord } from '../../ui/src/lib/search';
 
 const UI = path.join(__dirname, '..', '..', 'ui', 'src');
 const read = (...p: string[]) => fs.readFileSync(path.join(UI, ...p), 'utf8');
@@ -28,11 +29,13 @@ test('THE ASSISTANT IS NEITHER DOWNLOADED NOR SWITCHED ON WITHOUT ITS WARNING', 
   for (const key of ['heavyTitle', 'heavyBody', 'heavyCost', 'heavyAfter', 'heavySetUp', 'heavyEnable'])
     assert.ok(warning.includes(`t('messaging.assistant.${key}'`), `the dialog no longer says ${key}`);
   // One place does each, and it is that dialog's button.
-  for (const call of ['setUp.mutateAsync({ model: choice, voice, accepted: true })', 'save.mutateAsync({ enabled: true, accepted: true })'])
+  for (const call of ['setUp.mutateAsync({ ...use, accepted: true })', 'save.mutateAsync({ ...use, enabled: true, accepted: true })'])
     assert.ok(warning.includes(call), `${call} must wait for the warning`);
   assert.equal(panel.match(/\bsetUp\.mutate/g)?.length, 1);
   assert.equal(panel.match(/enabled: true/g)?.length, 1);
   assert.equal(panel.match(/accepted: true/g)?.length, 2);
+  // Its figures are for the very thing it goes on to do.
+  for (const figure of ['ramBytes', 'diskBytes']) assert.ok(warning.includes(`total('${figure}', use.model, use.voice)`), figure);
   // The switch and the button only open it, and nothing opens it by itself.
   assert.match(panel, /onChange=\{\(on\) => \(on \? setAsking\('enable'\) : save\.mutateAsync\(\{ enabled: false \}\)\)\}/);
   assert.match(panel, /onClick=\{\(\) => setAsking\('setUp'\)\}/);
@@ -53,7 +56,7 @@ test('THE WARNING SAYS WHAT IT COSTS, in plain words: optional, processor, memor
     for (const word of [/processor/, /memory/, /disk space/, /slow/, /N100 or N150/, /8 to 16 GB/]) assert.match(text, word);
     assert.match(text, /Commands starting with !/, 'and what they already have without it');
   }
-  assert.match(say.optional!, /off, and nothing is downloaded, until you set it up/);
+  assert.match(say.optional!, /Until you set it up, nothing is downloaded and it stays off/);
   assert.match(say.heavyCost!, /\{\{ram\}\}.*\{\{disk\}\}/, 'the figures for what was chosen');
 });
 
@@ -72,7 +75,9 @@ test('EVERY MESSAGING TAB IS FOUND BY BOTH SEARCHES, AND OPENED AT ITS OWN ADDRE
   assert.match(sections, /to: `\/settings\/messaging\/\$\{tab\.id\}`/);
   // Settings: only while something is typed, or the list would show them twice over.
   const settings = read('routes', 'Settings.tsx');
-  assert.match(settings, /wanted \? \[i\.label, \.\.\.i\.inside\]\.some\([^:]*: !i\.under/);
+  assert.match(settings, /asksForSomething\(search\) \? hasEveryWord\(search, \[i\.label, i\.under \?\? '', \.\.\.i\.inside\]\) : !i\.under/);
+  assert.ok(hasEveryWord('WhatsApp  groups', ['WhatsApp', 'Messaging', 'Groups you can post to']), 'words from two of its lines');
+  assert.ok(!hasEveryWord('whatsapp invoices', ['WhatsApp', 'Messaging', 'Groups you can post to']));
   assert.match(settings, /item\.under \? item\.to === pathname : item\.id === active/);
   // The top bar: "messaging" finds them all, and each says where it is.
   assert.match(read('console', 'shell', 'Search.tsx'), /also: \[t\('nav\.settings'\), server, under\],\s*about: \[server, under, /);

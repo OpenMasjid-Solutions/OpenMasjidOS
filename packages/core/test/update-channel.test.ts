@@ -495,3 +495,9 @@ test('a box running the OTHER channel is offered the way back, whatever the numb
     'and the updates panel must word the two differently',
   );
 });
+
+test('EVERY TEST FILE IS IN THE TEST SCRIPT: one that is not listed never runs, and nothing says so', () => {
+  const listed = fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8').match(/test\/[\w-]+\.test\.ts/g)!;
+  const there = fs.readdirSync(__dirname).filter((f) => f.endsWith('.test.ts')).map((f) => `test/${f}`);
+  assert.deepEqual([...listed].sort(), there.sort());
+});

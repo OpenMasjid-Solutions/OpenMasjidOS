@@ -64,6 +64,7 @@ stub('../src/stats/collector', { collectStats: async () => ({ memTotal: 16e9, me
 
 const { MODEL_FILES, engineImage, hasModel, modelPath, partPath, MODELS_DIR } = req('../src/ai/models') as typeof import('../src/ai/models');
 const dl = req('../src/ai/download') as typeof import('../src/ai/download');
+const { getAssistantConfig, saveAssistantConfig } = req('../src/store/assistant') as typeof import('../src/store/assistant');
 const { AssistantError } = req('../src/ai/errors') as typeof import('../src/ai/errors');
 const { withUpdateLock } = req('../src/system/update-lock') as typeof import('../src/system/update-lock');
 
@@ -323,6 +324,20 @@ test('setting up fetches the engine and the model, once, and says how it went', 
   assert.equal((await finished()).state, 'done');
   assert.equal(pulled.length, 1, 'what is here already is not fetched again');
   assert.equal(asked.length, 2);
+});
+
+test('WHAT WAS SET UP IS WHAT THE SWITCH TURNS ON, and setting up never turns it on or swaps one in use', async () => {
+  const kept = { enabled: false, confirmReadOnly: false };
+  saveAssistantConfig({ ...kept, model: 'qwen3-4b', voice: true });
+  await dl.startSetUp('qwen3-1.7b', false);
+  assert.equal((await finished()).state, 'done');
+  assert.deepEqual(getAssistantConfig(), { ...kept, model: 'qwen3-1.7b', voice: false });
+
+  saveAssistantConfig({ enabled: true, model: 'qwen3-4b' });
+  await dl.startSetUp('qwen3-1.7b', false);
+  assert.equal((await finished()).state, 'done');
+  assert.equal(getAssistantConfig().model, 'qwen3-4b');
+  saveAssistantConfig(kept);
 });
 
 test('AN ENGINE THAT DID NOT ARRIVE IS NOT CALLED DONE', async () => {

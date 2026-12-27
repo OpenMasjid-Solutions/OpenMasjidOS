@@ -14,7 +14,7 @@ import { getCsrf } from '../lib/session';
 import { isRemoteSession } from '../lib/apps';
 import { REMOTE_UPLOAD_LIMIT } from '../lib/files';
 import { errorText, ShownError } from '../lib/errors';
-import { aim } from '../lib/search';
+import { aim, asksForSomething, hasEveryWord } from '../lib/search';
 import { Page } from '../console/Page';
 import { Button } from '../console/Button';
 import { Dialog } from '../console/Dialog';
@@ -57,9 +57,8 @@ function SettingsNav({ active }: { active: SectionId }) {
     if (list && here) nav.current?.scrollBy(here.x + here.width / 2 - list.x - list.width / 2, here.y + here.height / 2 - list.y - list.height / 2);
   }, [active]);
 
-  const wanted = search.trim().toLocaleLowerCase();
   // A tab of a section is listed only when it is what was looked for.
-  const found = items.filter((i) => (wanted ? [i.label, ...i.inside].some((w) => w.toLocaleLowerCase().includes(wanted)) : !i.under));
+  const found = items.filter((i) => (asksForSomething(search) ? hasEveryWord(search, [i.label, i.under ?? '', ...i.inside]) : !i.under));
 
   return (
     <nav ref={nav} className="st-nav" aria-label={t('settings.title')}>

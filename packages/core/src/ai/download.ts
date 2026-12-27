@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { docker } from '../docker/client';
 import { log } from '../logger';
-import { saveAssistantConfig, type LlmId } from '../store/assistant';
+import { getAssistantConfig, saveAssistantConfig, type LlmId } from '../store/assistant';
 import { enginePresent, removeEngines, unavailableReason, updateInTheWay, type EngineKind } from './engine';
 import { AssistantError } from './errors';
 import { DISK_RESERVE, gb, readHardware, voiceSupported } from './hardware';
@@ -248,7 +248,7 @@ export async function startSetUp(model: LlmId, voice: boolean): Promise<void> {
         `This needs ${gb(need)} of free storage, which is more than this machine has. Please free up some space and try again.`,
       );
     }
-    mine.done = fetchAll(steps, mine.ac.signal).finally(() => {
+    mine.done = fetchAll(steps, { model, voice }, mine.ac.signal).finally(() => {
       run = null;
     });
   } catch (err) {
@@ -257,7 +257,7 @@ export async function startSetUp(model: LlmId, voice: boolean): Promise<void> {
   }
 }
 
-async function fetchAll(steps: Step[], signal: AbortSignal): Promise<void> {
+async function fetchAll(steps: Step[], chosen: { model: LlmId; voice: boolean }, signal: AbortSignal): Promise<void> {
   try {
     for (const [i, step] of steps.entries()) {
       signal.throwIfAborted();
@@ -269,6 +269,9 @@ async function fetchAll(steps: Step[], signal: AbortSignal): Promise<void> {
       await step.fetch(signal, report);
       log.info(`Assistant: ${step.id} downloaded.`);
     }
+    // What was just set up is what its switch turns on. One already in use keeps its model until
+    // the admin picks the new one.
+    if (!getAssistantConfig().enabled) saveAssistantConfig(chosen);
     progress = { ...IDLE, state: 'done', message: 'Everything is here. You can switch the assistant on.' };
   } catch (err) {
     const why = signal.aborted ? signal.reason : err;

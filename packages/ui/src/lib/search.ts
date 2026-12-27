@@ -45,6 +45,9 @@ const wordsOf = (query: string) => fold(query).split(/\s+/).filter(Boolean);
 /** Has anything been typed that can be looked for? */
 export const asksForSomething = (query: string) => wordsOf(query).length > 0;
 
+/** Is every typed word somewhere in these? */
+export const hasEveryWord = (query: string, texts: string[]) => rank(wordsOf(query), { names: [], also: texts }) < Infinity;
+
 /** The texts with any of the typed words in them. */
 export function mentions(query: string, texts: string[]): string[] {
   const words = wordsOf(query);
