@@ -237,7 +237,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-dialog:has(.c-log) { inline-size: min(760px, 100%); }
 
 /* Dark in either theme (Terminal.tsx): what programs print is coloured for a dark screen. */
-.c-term { flex: 1; min-block-size: 18rem; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); }
+.c-term { flex: 1 1 60vh; min-block-size: 18rem; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); }
 /* Here and not on .c-term: this is the padding the fit add-on takes off before it counts rows. */
 .c-term .xterm { padding: var(--gap); }
 

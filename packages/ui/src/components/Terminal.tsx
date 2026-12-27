@@ -85,11 +85,7 @@ export function Terminal({ wsPath }: { wsPath: string }) {
     };
   }, [wsPath]);
 
-  // Fills the window it is put in, rather than a hardcoded 60vh. A window can be
-  // resized and maximised, and 60vh was right for neither end: in a maximised
-  // shell it left an empty band under the terminal, and on a short
-  // laptop viewport it overflowed `.win-body` and produced a scrollbar around a
-  // pane that already scrolls itself. `min-height` keeps it usable if a parent
-  // ever gives it no definite height.
+  // Asks for 60vh and takes what the window has: more when it fills the screen, less on a
+  // short laptop, where a fixed height put a scrollbar round a pane that scrolls itself.
   return <div ref={ref} className="c-term" data-theme="dark" />;
 }
