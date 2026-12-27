@@ -751,6 +751,8 @@ Settings is about the **platform, the dashboard and the masjid's own contact fac
 - **One place for the facts every app asks for:** name, address, time zone (IANA), currency, email,
   phone, website, and optionally latitude and longitude (`settings.json` → `masjid`), with the logo
   above. Everything is optional, and nothing is filled in by guessing: a new install's profile is empty.
+  A save sends only the boxes that were changed (latitude and longitude always together), so a page left
+  open cannot put back what another device has changed since; Account does the same.
 - **Apps READ it (`GET /api/fabric/masjid`, `v: 1`); nothing is ever pushed or injected.** LAN-only and
   behind the per-app secret, because it is the masjid's contact details. Never logged. `""` and `null`
   mean "not set", and a 404 means an older OpenMasjidOS: an app changes nothing for either.
@@ -1145,7 +1147,9 @@ at from running their polling queries.
 - **Alerts are a page of their own** (`/alerts`, in the rail), so they are not in this list.
   `/settings/alerts` goes there, because emails and apps already point at it.
 - **Unsaved text is asked about before it is lost** (`console/LeaveGuard.tsx`), in every pane with a Save
-  bar and on the page for pasting a compose file. Signing out asks too (`AccountMenu`).
+  bar, in the dialogs that take a key (Stripe account, backup destination, own certificate) and on the page
+  for pasting a compose file. Signing out asks too (`AccountMenu`). A compose file being installed is not
+  asked about: if that install fails after the page was left, the text is back in its boxes next time.
 - **Adding a section is three things or none:** an entry in `SECTIONS`, a `show('<id>')`
   gate, and a `settings.nav.<id>` string. The test enforces all three in both directions,
   so a removed section cannot leave a dead label behind either.

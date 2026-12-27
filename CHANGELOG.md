@@ -84,8 +84,8 @@ new place.
   and place on the map, once, for the apps that can use them (`GET /api/fabric/masjid`, on the masjid's
   network only).
 - **Settings** has a list of sections with an Overview. Alerts are a page of their own.
-- **Leaving with something unsaved asks first**, on every page with a Save button, and so does signing
-  out.
+- **Leaving with something unsaved asks first**, on every page with a Save button and in the windows
+  where you paste a key, and so does signing out.
 - **Our own apps have plain symbols**, easy to tell apart at a glance: a screen with a clock for Display,
   a card for Donations, a phone with a clock for Companion, a card being tapped for Kiosk and a book for
   Students. The App Store still shows their logos.
