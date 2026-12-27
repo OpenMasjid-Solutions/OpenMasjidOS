@@ -283,6 +283,7 @@ function Assistant({ s }: { s: Status }) {
           <div className="st-stack">
             <p>{t('messaging.assistant.heavyBody')}</p>
             <p>{t('messaging.assistant.heavyCost', { ram: formatBytes(total('ramBytes', use.model, use.voice)), disk: formatBytes(total('diskBytes', use.model, use.voice)) })}</p>
+            {s.anythingHere && asking === 'setUp' && <p>{t('messaging.assistant.heavyStays')}</p>}
             <p>{t('messaging.assistant.heavyAfter')}</p>
           </div>
         }

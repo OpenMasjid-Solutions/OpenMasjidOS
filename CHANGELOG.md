@@ -103,8 +103,10 @@ new place.
   what each app is using; the screens, kiosks and card readers. New: **whether the internet is
   working**, **money given** through your giving apps, **what needs attention**, each with a link to where it is put right, and **what each screen is
   showing and what it changes to next**.
-- **Alerts**: an app's description of an alert is shown whole. It used to stop at 200 letters, in the
-  middle of a word. (Apps you already have show it after their next update.)
+- **Alerts**: on a phone or a narrow window each alert has its description and its switches under its
+  name, so nothing slides off the side. An app's description of an alert is shown whole. It used to
+  stop at 200 letters, in the middle of a word. (Apps you already have show it after their next
+  update.)
 - **Topology**: a map of the internet, this server, your apps and every device, and what each one says
   about itself.
 - **Devices**: every screen, camera, encoder, kiosk and card reader in one list.

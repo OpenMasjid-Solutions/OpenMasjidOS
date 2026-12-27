@@ -156,18 +156,21 @@
 /* What it is for matters more than one line. */
 .c-table .al-when { max-inline-size: none; padding-block: calc(var(--gap) * .75); color: var(--text-3); white-space: normal; }
 .c-filters .c-kv { padding-inline: var(--gap); }
-/* With every chat app on, the switches slide sideways under the names, not away from them. */
-.al-list tbody tr { background: var(--bg); }
-.al-list td:first-child { background: inherit; }
-.al-list :is(td, thead th):first-child { position: sticky; z-index: 1; inset-inline-start: calc(var(--pad) * -1); padding-inline-start: calc(var(--pad) + var(--gap)); }
 /* An app may name its alert in up to 80 letters. */
 .c-table .al-alert { white-space: normal; }
 @media (min-width: 900px) {
   .c-table .al-alert { padding-block: calc(var(--gap) * .75); }
   .al-alert > span { display: block; inline-size: max-content; max-inline-size: 320px; }
 }
-@media (max-width: 899.98px) {
-  .c-table .al-alert { max-inline-size: none; }
+/* Too narrow for a column each: what it is and what it is for, and its switches in a line below. */
+@container (max-width: 860px) {
+  .al-list :is(table, thead, tbody) { display: block; }
+  .al-list tr { display: flex; flex-wrap: wrap; align-items: center; padding-block: calc(var(--gap) / 2); border-block-end: 1px solid var(--line); }
+  .al-list thead tr { padding: 0; border: 0; }
+  .al-list :is(td, th) { flex: 1 1 1%; /* 0 would stay on the line above */ min-inline-size: 0; align-content: center; padding: 0; border: 0; white-space: normal; }
+  .al-list thead th:is(:first-child, .c-table__wide) { display: none; }
+  .al-list :is(.al-alert, .al-when, .al-group) { display: block; flex: 1 1 100%; block-size: auto; max-inline-size: none; padding: calc(var(--gap) / 4) var(--gap); box-shadow: none; }
+  .al-list .al-alert > span { max-inline-size: none; }
 }
 
 /* ── Two-step sign-in and phones ───────────────────────── */
