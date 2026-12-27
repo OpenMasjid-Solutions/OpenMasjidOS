@@ -33,7 +33,8 @@ export const Giving = memo(function Giving({ ready }: { ready: boolean }) {
 
   const { totals, missing } = asked.data ?? { totals: [], missing: [] };
   const names = (apps: string[]) => new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(apps.map((name) => shortName({ name })));
-  const testing = totals.flatMap((total) => total.testApps);
+  // One app can take two currencies.
+  const testing = [...new Set(totals.flatMap((total) => total.testApps))];
   const why = {
     stopped: (app: string) => t('console.giving.stopped', { app }),
     unreachable: (app: string) => t('console.giving.unreachable', { app }),
