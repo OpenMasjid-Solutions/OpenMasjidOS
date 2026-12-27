@@ -27,6 +27,7 @@
 .dash__counts .c-dot { position: absolute; inset-block-start: -2px; inset-inline-start: 13px; }
 .dash__counts > i { flex: 1; margin-inline: calc(var(--gap) / 2); border-block-start: 1px dotted var(--accent-dim); }
 .dash__version { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--gap) / 2) var(--gap); }
+.dash__version bdi { white-space: nowrap; }
 .dash__with { display: flex; align-items: center; gap: calc(var(--gap) * 1.25); min-inline-size: 0; }
 .dash .c-steps { margin-block: var(--gap); }
 .dash__acts { display: grid; gap: var(--gap); }

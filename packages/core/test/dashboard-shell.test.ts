@@ -34,6 +34,10 @@ test('the dashboard always shows all six system figures', () => {
   assert.match(part('StorageUse'), /console\.dashboard\.storageUsed/, 'and says how much is used when nobody could say by what');
 });
 
+test('“Display running” counts the apps that are running, not the ones that answer or should be', () => {
+  assert.match(read('routes', 'Dashboard.tsx'), /good: theirs\.filter\(\(a\) => a\.running\)\.length,/);
+});
+
 test('FROM OUTSIDE, THE CONTROLS THAT COULD CUT THE TUNNEL ARE LOCKED', () => {
   const src = read('routes', 'settings', 'CloudflarePanel.tsx');
   // What acts, once each, and the lock on the only way to it. Save is the page's own bar,
