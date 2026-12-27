@@ -112,7 +112,7 @@ export function Devices() {
       sort: says,
       cell: (r) =>
         r.state === 'attention' ? (
-          <span className="c-cell apps-attention">
+          <span className="apps-attention">
             <bdi>{says(r)}</bdi>
           </span>
         ) : (

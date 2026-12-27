@@ -203,7 +203,7 @@ export function Apps() {
       sort: (app) => says(app).words,
       cell: (app) =>
         says(app).status === 'attention' ? (
-          <span className="c-cell apps-attention">
+          <span className="apps-attention">
             <bdi>{says(app).words}</bdi>
           </span>
         ) : (

@@ -311,6 +311,15 @@ test('on a phone a box is as tall as a finger needs, and only there', () => {
   assert.match(css, /\n\.c-input \{[^}]*block-size: var\(--control-h\);/);
 });
 
+test('A FINGER GETS 44px ON EVERY TEXT LINK, and a switch keeps its words in', () => {
+  const finger = css.match(/@media \(pointer: coarse\) \{[\s\S]*?\n\}/g)?.join('') ?? '';
+  assert.match(finger, /\.c-link, \.c-details summary \{ position: relative; \}/);
+  assert.match(finger, /\.c-link::after, \.c-details summary::after \{[^}]*inset: calc\(50% - 22px\) min\(0px, 50% - 22px\);/);
+  assert.match(finger, /\.c-cell > \.c-link \{[^}]*min-inline-size: 44px; min-block-size: 44px;/, 'a cell clips the unseen margin');
+  assert.match(finger, /\.c-seg button \{ flex: 1 0 44px; \}/);
+  assert.doesNotMatch(css, /\.c-seg button[^{]*\{[^}]*min-inline-size/, 'it would replace the width of the words');
+});
+
 test('a hint and an error sit where the drawings have them', () => {
   assert.match(css, /\n\.c-row__control \{[^}]*gap: var\(--pad\);/);
   assert.match(css, /\n\.c-row__note \{ flex-basis: 100%; color: var\(--text-4\); font-size: var\(--fs-small\); \}/);
@@ -325,13 +334,15 @@ test('A LONG NAME IS CUT AT ITS END, whichever way it and the page read', () => 
   const [, selectors, rule] = /\n(\.c-table__fit > \[dir='auto'\][^{]*)\{([^}]*)\}/.exec(css) ?? [];
   assert.deepEqual(selectors?.trim().split(', '), [
     ".c-table__fit > [dir='auto']",
-    '.c-cell bdi',
+    '.c-table__fit .c-cell bdi',
     '.c-panel__title bdi',
     '.c-masjid bdi',
   ]);
   for (const line of ['-webkit-line-clamp: 1', 'inline-size: fit-content', 'text-align: start', 'white-space: normal', 'word-break: break-all'])
     assert.ok(rule?.includes(`${line};`), line);
   assert.match(read('console/DetailPanel.tsx'), /<bdi>\{title\}<\/bdi>/);
+  // What a device or an app says of itself is not a name: "Battery 1…" would be another number.
+  for (const page of ['Apps', 'Devices']) assert.match(read(`routes/${page}.tsx`), /<span className="apps-attention">\s*<bdi>/);
   assert.match(read('console/DataTable.tsx'), /dir=\{typeof content === 'string' \? 'auto' : undefined\}/);
   assert.match(read('console/shell/TopBar.tsx'), /className="c-masjid"[\s\S]{0,200}<bdi>\{name\}<\/bdi>/);
 });

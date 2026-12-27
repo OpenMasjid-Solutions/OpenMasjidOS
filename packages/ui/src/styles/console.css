@@ -298,7 +298,9 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   .c-check, .c-menu__item { min-block-size: 44px; }
   .c-btn--sm { block-size: var(--control-h); }
   .c-btn::after, .c-seg button::after { content: ''; position: absolute; inset: -3px 0; }
-  .c-seg button { min-inline-size: 44px; }
+  .c-seg button { flex: 1 0 44px; } /* not a min-inline-size: that would let a long word out of its part */
+  .c-link, .c-details summary { position: relative; }
+  .c-link::after, .c-details summary::after { content: ''; position: absolute; inset: calc(50% - 22px) min(0px, 50% - 22px); }
   .c-toggle::before { content: ''; position: absolute; inset: -13px -4px; }
   .c-info { position: relative; }
   .c-info::after { content: ''; position: absolute; inset: -14px; }
@@ -398,8 +400,9 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-table__fit > div { overflow: hidden; text-overflow: ellipsis; text-align: -webkit-match-parent; text-align: match-parent; }
 /* A name too long for its line: the line is broken first and put in reading order after, so what is
    left is its start and the "…" its end, whichever way it and the page read. No wider than its words,
-   and the "…" beside them: pushed to the far side, its last dot would be cut off. */
-.c-table__fit > [dir='auto'], .c-cell bdi, .c-panel__title bdi, .c-masjid bdi {
+   and the "…" beside them: pushed to the far side, its last dot would be cut off.
+   In a name with both directions the "…" can cover a letter or two where they meet. */
+.c-table__fit > [dir='auto'], .c-table__fit .c-cell bdi, .c-panel__title bdi, .c-masjid bdi {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -474,6 +477,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   .c-filters__handle--edge::after { content: ''; position: absolute; inset: -5px -11px; }
   .c-fsec summary { min-block-size: 44px; }
   .c-list--dense .c-table__open td { block-size: var(--row-h); }
+  .c-cell > .c-link { display: inline-flex; align-items: center; min-inline-size: 44px; min-block-size: 44px; } /* a cell clips the unseen margin */
   .c-table th button::after { content: ''; position: absolute; inset: -13px calc(var(--pad) * -0.5); }
   .c-filters__links { gap: 0; }
   .c-filters__links .c-link { display: grid; align-items: center; min-block-size: 44px; }

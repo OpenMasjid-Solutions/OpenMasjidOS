@@ -63,10 +63,8 @@
 
 @media (pointer: coarse) {
   .dash :is(a.c-kv, .c-kv:has(.c-link)) { min-block-size: 44px; }
-  .dash .c-link { position: relative; }
-  .dash .c-link::after, .dash__counts > a::after { content: ''; position: absolute; inset: calc(50% - 22px) -4px; }
+  .dash__counts > a::after { content: ''; position: absolute; inset: calc(50% - 22px) -8px; }
   .dash__counts { margin-block: calc(var(--gap) * 1.75); }
-  .dash__counts > a::after { inset-inline: -8px; }
 }
 @media (max-width: 899.98px) {
   .dash { grid-template: none / minmax(0, 1fr); }

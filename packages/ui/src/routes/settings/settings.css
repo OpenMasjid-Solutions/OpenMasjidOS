@@ -130,8 +130,8 @@
 .st-logo { max-inline-size: 160px; max-block-size: 56px; padding: calc(var(--gap) / 2); border-radius: var(--r-sm); background: var(--on-solid); object-fit: contain; } /* most logos are drawn for white paper */
 @media (pointer: coarse) {
   .st-swatch::after { content: ''; position: absolute; inset: -8px; }
-  :is(.settings-pane, .al-notice) .c-link, .st-more > summary { position: relative; }
-  :is(.settings-pane, .al-notice) .c-link::after, .st-more > summary::after { content: ''; position: absolute; inset: -13px 0; }
+  .st-more > summary { position: relative; }
+  .st-more > summary::after { content: ''; position: absolute; inset: -13px 0; }
   .st-path .c-input { block-size: var(--control-h); }
 }
 
