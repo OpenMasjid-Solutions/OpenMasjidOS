@@ -523,6 +523,18 @@ export function needsFabricSecret(caps: {
   );
 }
 
+const MAX_DESCRIPTION = 600;
+
+/** A description as an admin reads it: whole, or cut after a whole word, with "…" to say so. */
+function shortened(text: string): string {
+  const said = text.trim();
+  if (said.length <= MAX_DESCRIPTION) return said;
+  const room = said.slice(0, MAX_DESCRIPTION - 1);
+  // One character more tells whether the last word is whole. No space at all: a cut is all there is.
+  const words = said.slice(0, MAX_DESCRIPTION).replace(/\s+\S*$/, '');
+  return `${words.length < MAX_DESCRIPTION ? words : room}…`;
+}
+
 /** Validate + normalise a catalog app's `alerts:` list (manifest). Throws a
  *  friendly error on a malformed shape; returns the cleaned list. Mirrors the
  *  OpenMasjidAPPS catalog-build validator. */
@@ -546,7 +558,7 @@ export function parseAlerts(alerts: unknown, appId: string): DeclaredAlert[] {
     out.push({
       id,
       label: label.trim().slice(0, 80),
-      description: typeof description === 'string' ? description.trim().slice(0, 200) : undefined,
+      description: typeof description === 'string' ? shortened(description) : undefined,
     });
   }
   return out;
@@ -649,7 +661,7 @@ export function parseCommands(commands: unknown, appId: string): DeclaredCommand
     out.push({
       id,
       label: label.trim().slice(0, 80),
-      description: typeof description === 'string' ? description.trim().slice(0, 200) : undefined,
+      description: typeof description === 'string' ? shortened(description) : undefined,
       argument: arg,
       confirm: confirm === true ? true : undefined,
     });

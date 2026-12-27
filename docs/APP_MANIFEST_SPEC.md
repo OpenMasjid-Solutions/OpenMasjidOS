@@ -740,7 +740,7 @@ of this alert matrix.
 alerts:
   - id: reader-offline           # kebab-case, stable — this is what you POST
     label: Card reader offline    # shown in the Settings toggle
-    description: A payment reader stopped responding.
+    description: A payment reader stopped responding. # up to 600 characters
 ```
 
 ```
@@ -770,7 +770,7 @@ reply. You are asked only to execute one command you declared.
 commands:
   - id: whats-on                    # kebab-case, stable — this is what we send you
     label: What's on the screen now # shown in the menu and in Settings
-    description: Reads back the current notice.
+    description: Reads back the current notice. # up to 600 characters
   - id: post-notice
     label: Put a message on the screen
     argument:                       # OMIT if the command takes no text

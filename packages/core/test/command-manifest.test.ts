@@ -52,9 +52,9 @@ test('parseCommands: accepts a valid list and normalises it', () => {
 });
 
 test('parseCommands: clamps long text the way parseAlerts does', () => {
-  const [c] = parseCommands([{ id: 'a', label: 'L'.repeat(200), description: 'D'.repeat(400) }], 'x');
+  const [c] = parseCommands([{ id: 'a', label: 'L'.repeat(200), description: 'D'.repeat(700) }], 'x');
   assert.equal(c!.label.length, 80);
-  assert.equal(c!.description!.length, 200);
+  assert.equal(c!.description!.length, 600);
 });
 
 test('parseCommands: an all-digit id is refused', () => {

@@ -31,6 +31,21 @@ test('parseAlerts: accepts a valid list, rejects malformed', () => {
   assert.throws(() => parseAlerts([{ id: 'dup', label: 'a' }, { id: 'dup', label: 'b' }], 'x'), /duplicate alert id/);
 });
 
+test('A LONG ALERT DESCRIPTION IS KEPT WHOLE, and one past the limit ends after a whole word', () => {
+  const says = (description: string) => parseAlerts([{ id: 'a', label: 'A', description }], 'x')[0].description!;
+  const long = 'A payment reader stopped answering and cannot take donations. '.repeat(4).trim();
+  assert.ok(long.length > 200);
+  assert.equal(says(long), long);
+  assert.equal(says('w'.repeat(600)), 'w'.repeat(600), 'exactly at the limit');
+
+  const words = Array.from({ length: 200 }, (_, i) => `word${i}`);
+  const cut = says(words.join(' '));
+  assert.ok(cut.length <= 600 && cut.length > 580 && cut.endsWith('…'), cut);
+  const kept = cut.slice(0, -1).split(' ');
+  assert.deepEqual(kept, words.slice(0, kept.length), 'every word in it is whole');
+  assert.equal(says('w'.repeat(700)), `${'w'.repeat(599)}…`, 'no space anywhere: still not too long');
+});
+
 test('parseFabric: accepts a valid block and flattens it', () => {
   const r = parseFabric({ provides: [{ capability: 'billing' }], consumes: ['students/billing'] }, 'donations');
   assert.deepEqual(r, { provides: ['billing'], consumes: ['students/billing'] });
