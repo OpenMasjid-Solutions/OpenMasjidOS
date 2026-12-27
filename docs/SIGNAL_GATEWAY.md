@@ -61,8 +61,8 @@ services:
       JSON_RPC_IGNORE_STICKERS: "true"
     volumes:
       - signal-data:/home/.local/share/signal-cli
-    security_opt:
-      - no-new-privileges:true
+    # No `no-new-privileges` here: this image's /init uses s6-overlay-suexec, and with that
+    # option set it exits with code 2.
     # No `ports:`. That is the point of the other service.
 
   gateway:
