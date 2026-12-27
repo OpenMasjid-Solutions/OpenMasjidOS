@@ -97,6 +97,7 @@ test('THE BAR SAYS OPENMASJID ONCE, and nothing at all in the middle until the m
   const header = bar.slice(bar.indexOf('<header'), bar.indexOf('</header>'));
   assert.equal(header.match(/OpenMasjid/g)?.length, 1);
   assert.match(header, /<Link to="\/" className="c-brand">\s*<MasjidMark size=\{22\} \/>\s*OpenMasjidOS\s*<\/Link>/);
+  assert.match(read('console', 'shell', 'shell.css'), /\.c-brand > span \{ flex: none;/, 'a narrow phone takes the word away, never the mark');
   assert.match(header, /<NavLink to="\/" end [\s\S]*?<House [^>]*\/>\s*\{t\('console\.shell\.home'\)\}/, 'lit on the home page, and only there');
   assert.match(tabs, /const masjid = trpc\.settings\.get\.useQuery\(\)\.data\?\.masjid\.name\.trim\(\);/);
   assert.match(tabs, /\{masjid && fit\.name > 0 && \(\s*<span className="c-masjid" style=\{\{ maxInlineSize: fit\.name \}\}>\s*<bdi>\{masjid\}<\/bdi>/);

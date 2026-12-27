@@ -58,7 +58,7 @@
 /* The bar is the height of its links, so a ring outside them would be cut off. */
 .c-topbar a:focus-visible, .c-topbar .c-apptab:focus-visible { outline-offset: -2px; }
 .c-brand { flex: none; display: flex; align-items: center; gap: var(--gap); padding-inline: calc(var(--gap) * 2); color: var(--text-1); font-size: var(--fs-title); font-weight: 600; }
-.c-brand > span { color: var(--accent); }
+.c-brand > span { flex: none; color: var(--accent); }
 .c-apptabs { flex: 1; display: flex; min-inline-size: 0; }
 .c-apptabs--drop { outline: 1px dashed var(--accent); outline-offset: -4px; }
 /* Named with the bar throughout, to win over .c-iconbtn on the "More apps" button and the round ones. */
@@ -197,7 +197,9 @@
     grid-template: 'top' var(--topbar-h) 'lost' auto 'main' minmax(0, 1fr) 'rail' var(--phonebar-h) / minmax(0, 1fr);
   }
   .c-topbar .c-apptab--home, .c-apptabs, .c-masjid, .c-tray .clock-widget { display: none; }
-  .c-brand { flex: 1; min-inline-size: 0; }
+  /* With no room for the whole word it wraps to a second line, which is cut off: the mark stays alone. */
+  .c-brand { flex: 1; flex-wrap: wrap; align-content: start; row-gap: var(--topbar-h); min-inline-size: 0; padding-inline-end: 0; overflow: hidden; }
+  .c-brand > span { margin-block: calc((var(--topbar-h) - 22px) / 2); }
   .c-rail { flex-direction: row; padding: 0; border-inline-end: 0; border-block-start: 1px solid var(--line); }
   .c-rail hr, .c-rail__item--more { display: none; }
   /* The page that is open is behind this button. */
