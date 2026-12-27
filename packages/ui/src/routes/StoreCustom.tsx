@@ -45,12 +45,15 @@ function parseEnv(text: string): Record<string, string> {
   return out;
 }
 
+/** A pasted file whose install failed after this page was left. It is back in its boxes next time. */
+let unfinished: { name: string; compose: string; env: string } | undefined;
+
 export function StoreCustom() {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
   const url = useListUrl({});
   const settings = trpc.settings.get.useQuery();
-  const [tab, setTab] = useState<'community' | 'compose'>('community');
+  const [tab, setTab] = useState<'community' | 'compose'>(unfinished ? 'compose' : 'community');
   const [composeForm, setComposeForm] = useState(0);
   const [confirmApp, setConfirmApp] = useState<CommunityApp | null>(null);
   const [ack, setAck] = useState(false);
@@ -454,9 +457,11 @@ function ComposeTab({ shown, onInstalled }: { shown: boolean; onInstalled: () =>
   const navigate = useNavigate();
   const utils = trpc.useUtils();
 
-  const [name, setName] = useState('');
-  const [compose, setCompose] = useState('');
-  const [env, setEnv] = useState('');
+  const [name, setName] = useState(unfinished?.name ?? '');
+  const [compose, setCompose] = useState(unfinished?.compose ?? '');
+  const [env, setEnv] = useState(unfinished?.env ?? '');
+  useEffect(() => void (unfinished = undefined), []);
+  const form = useRef<HTMLDivElement>(null);
   const [ack, setAck] = useState(false);
   const [error, setError] = useState<{ at: 'name' | 'compose' | 'install'; text: string } | null>(null);
   const [portRemap, setPortRemap] = useState<Record<string, number>>({});
@@ -487,6 +492,7 @@ function ComposeTab({ shown, onInstalled }: { shown: boolean; onInstalled: () =>
       const text = errorText(e, t('custom.error'));
       if (here.current) setError({ at: 'install', text });
       else showToast(t('console.store.notInstalled', { name: vars.name, why: text }), { tone: 'bad' });
+      if (!form.current) unfinished = { name: vars.name, compose: vars.compose, env };
     },
   });
   const typed = (compose + env).trim() !== '' && !install.isPending && !install.isSuccess;
@@ -502,7 +508,7 @@ function ComposeTab({ shown, onInstalled }: { shown: boolean; onInstalled: () =>
   }, [check.data]);
 
   return (
-    <div className="store-sections">
+    <div ref={form} className="store-sections">
       <Notice tone="warn">{t('custom.warning')}</Notice>
       <Card>
         <FormRow label={t('custom.name')} error={error?.at === 'name' ? error.text : undefined}>

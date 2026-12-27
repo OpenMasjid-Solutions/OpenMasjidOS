@@ -133,6 +133,10 @@ test('A PASTED FILE IS ASKED ABOUT before it is lost', () => {
   assert.match(custom, /const typed = \(compose \+ env\)\.trim\(\) !== '' && !install\.isPending && !install\.isSuccess;/, 'not while it installs, and not once it has');
   assert.match(custom, /useEffect\(\(\) => \(typed \? markUnsaved\(\) : undefined\), \[typed\]\);/);
   assert.match(custom, /<div hidden=\{tab !== 'compose'\}>\s*<ComposeTab/, 'and a look at the other tab does not lose it');
+  // Not asked about while it installs, so an install that fails after the page was left keeps it.
+  assert.match(custom, /if \(!form\.current\) unfinished = \{ name: vars\.name, compose: vars\.compose, env \};/);
+  assert.match(custom, /useState<'community' \| 'compose'>\(unfinished \? 'compose' : 'community'\)/, 'and the page opens on it');
+  for (const box of ['name', 'compose', 'env']) assert.ok(custom.includes(`useState(unfinished?.${box} ?? '')`), box);
 });
 
 test('TEXT THAT IS NOT SAVED IS ASKED ABOUT however it is left', () => {
