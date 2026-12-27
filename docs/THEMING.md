@@ -61,7 +61,8 @@ same rule, so the text on a button can never belong to another accent.
 | Text | `--text-1` to `--text-4`, `--text-disabled` | headings and figures, body, secondary, hints; then what cannot be used |
 | Status | `--ok`, `--warn`, `--bad`, `--off`, `--caution`; `-fill`; `-solid` with `--on-solid` | text and dots; thin bars and lines; a block with white text on it |
 | Accent | `--accent`, `--accent-fill`, `--on-accent`, `--accent-soft`, `--accent-dim` | text and outlines; a filled button and its text; a chosen chip; the unlit part of a ring |
-| Data | `--cat-1` to `--cat-5`, `--cat-other` | a chart's series, in this order. They were checked against each other for colour blindness |
+| Data | `--cat-1` to `--cat-5`, `--cat-other` | a chart's series, in this order. They were checked against each other for colour blindness. In a chart of apps, each of our own takes the one nearest its symbol |
+| App symbols | `--app-display`, `--app-donations`, `--app-students`, `--app-kiosk`, `--app-companion` | the drawn symbol of each of our own apps, and nothing else |
 | Type | `--font`, `--mono`, `--fs-micro` to `--fs-page` | 13px is the body; 20px is for the sign-in page and an empty page only |
 | Sizes | `--topbar-h`, `--rail-w`, `--filter-w`, `--panel-w`, `--row-h`, `--control-h`, `--gap`, `--pad` | the shell and its rows. Rows and controls grow by themselves for a finger (`pointer: coarse`) |
 | Shape | `--r-xs`, `--r-sm`, `--r-md` | checkboxes; fields and buttons; cards, panels and menus |

@@ -686,8 +686,9 @@ one did still exists, in its new place: before removing anything, check that its
   and the name goes before it would touch a tab: "OpenMasjid" once stood there three times over.
 - **Our own apps are drawn as plain symbols, from ONE map**: Display a screen with a clock, Donations a
   card, Companion a phone with a clock, Kiosk a card being tapped, Students a book. A logo made for a
-  store page cannot be read at 20px. **The App Store keeps the real logos**, and any other app keeps its
-  own icon everywhere.
+  store page cannot be read at 20px. **The App Store keeps the real logos.** WhatsApp's app
+  has a chat bubble, and any other app keeps its own icon, except in the top bar, where it is a plain box.
+  `components/AppIcon.tsx` draws them and `console/appIcon.ts` says which app gets which.
 - **Rail:** Dashboard, Topology, Devices, Apps, App Store, Files, Settings, Activity, Alerts
   (`console/shell/pages.ts`). Under 900px it is a bar along the bottom. Every page is one route, a filter is in its
   URL, and a panel is `?panel=<id>`, so a link can point at exactly what it means.
