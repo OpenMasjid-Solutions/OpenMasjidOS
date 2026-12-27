@@ -83,7 +83,8 @@
   white-space: nowrap;
 }
 .c-topbar .c-apptab:hover:not(:disabled) { background: color-mix(in srgb, var(--bg) 40%, transparent); }
-.c-topbar .c-apptab--on, .c-topbar .c-apptab--on:hover:not(:disabled) { margin-block-end: -1px; /* over the bar's line: it is part of the page */ background: var(--bg); color: var(--accent); font-size: var(--fs-app); }
+.c-topbar .c-apptab--on, .c-topbar .c-apptab--on:hover:not(:disabled) { margin-block-end: -1px; /* over the bar's line: it is part of the page */ background: var(--bg); color: var(--accent); }
+.c-topbar .c-apptab--home { font-size: var(--fs-app); }
 .c-apptab--dragging { opacity: .4; }
 .c-apptab--wait { pointer-events: none; }
 .c-apptab--wait > .c-skel__bar { inline-size: 20px; block-size: 20px; border-radius: var(--r-xs); }
@@ -201,7 +202,7 @@
     --phonebar-h: 56px;
     grid-template: 'top' var(--topbar-h) 'lost' auto 'main' minmax(0, 1fr) 'rail' var(--phonebar-h) / minmax(0, 1fr);
   }
-  .c-topbar .c-apptab--on, .c-apptabs, .c-masjid, .c-tray .clock-widget { display: none; }
+  .c-topbar .c-apptab--home, .c-apptabs, .c-masjid, .c-tray .clock-widget { display: none; }
   .c-brand { flex: 1; min-inline-size: 0; }
   .c-rail { flex-direction: row; padding: 0; border-inline-end: 0; border-block-start: 1px solid var(--line); }
   .c-rail hr, .c-rail__item--more { display: none; }

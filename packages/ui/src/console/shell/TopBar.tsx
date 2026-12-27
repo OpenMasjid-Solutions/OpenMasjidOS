@@ -9,6 +9,7 @@ import { changelogWindowOptions } from '../../components/ChangelogWindow';
 import { Clock } from '../../components/Clock';
 import { MasjidMark } from '../../components/Glyphs';
 import { useWindows } from '../../components/Windows';
+import { cn } from '../../lib/cn';
 import { prefsStore, usePrefs } from '../../lib/prefs';
 import { clearCsrf } from '../../lib/session';
 import { trpc } from '../../lib/trpc';
@@ -41,10 +42,10 @@ export function TopBar({ onSignedOut, updateCount, updatesOpen, onUpdates, updat
         <MasjidMark size={22} />
         OpenMasjidOS
       </Link>
-      <Link to="/" className="c-apptab c-apptab--on" aria-current="true">
+      <NavLink to="/" end className={({ isActive }) => cn('c-apptab c-apptab--home', isActive && 'c-apptab--on')}>
         <House size={20} strokeWidth={1.5} aria-hidden />
         {t('console.shell.home')}
-      </Link>
+      </NavLink>
       <AppTabs />
       <div className="c-tray">
         <Search />

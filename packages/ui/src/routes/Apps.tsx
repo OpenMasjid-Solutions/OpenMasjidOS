@@ -191,7 +191,7 @@ export function Apps() {
       sort: (app) => app.name,
       cell: (app) => (
         <span className="c-cell apps-name">
-          <AppIcon app={app} size={28} />
+          <AppIcon app={app} size={24} />
           <bdi>{app.name}</bdi>
           <Badge tone={app.kind === 'catalog' ? 'accent' : 'neutral'}>{t(tagOf(app).key)}</Badge>
         </span>
