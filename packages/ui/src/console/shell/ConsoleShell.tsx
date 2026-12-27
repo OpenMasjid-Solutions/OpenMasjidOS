@@ -93,7 +93,7 @@ export function ConsoleShell({ children, onSignedOut }: { children: ReactNode; o
     <WindowsProvider>
       <AnimatePresence>
         {showSplash && (
-          <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--scene-base)' }}>
+          <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--bg)' }}>
             <Splash greeting={greeting} onSkip={() => setShowSplash(false)} />
           </div>
         )}

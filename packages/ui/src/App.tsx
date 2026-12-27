@@ -8,7 +8,6 @@ import { trpc } from './lib/trpc';
 import { makeTrpcClient } from './lib/trpcClient';
 import { isSignedOut } from './lib/errors';
 import { clearCsrf } from './lib/session';
-import { SceneBackground } from './components/SceneBackground';
 import { ToastProvider } from './components/ToastProvider';
 import { LeaveGuard } from './console/LeaveGuard';
 import { Toaster } from './console/Toast';
@@ -100,7 +99,6 @@ export function App() {
           asks for. One wrapper, at the top, so no component has to remember.
         */}
         <MotionConfig reducedMotion="user">
-          <SceneBackground />
           <ToastProvider>
             <RouterProvider router={router} />
           </ToastProvider>

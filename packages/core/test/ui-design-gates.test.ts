@@ -153,8 +153,8 @@ test('physical-direction CSS properties stay at their known four', () => {
 test('colours are defined in tokens.css and nowhere else', () => {
   const found: string[] = [];
   for (const f of walk(UI, ['.css'])) {
-    // The one place colours live, and the wallpapers it imports.
-    if (/(tokens|wallpapers)\.css$/.test(rel(f))) continue;
+    // The one place colours live.
+    if (rel(f).endsWith('tokens.css')) continue;
     const src = code(fs.readFileSync(f, 'utf8'));
     for (const m of src.matchAll(/#[0-9a-fA-F]{3,8}\b/g)) {
       found.push(`${rel(f)}:${src.slice(0, m.index).split('\n').length}  ${m[0]}`);

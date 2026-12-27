@@ -5,9 +5,8 @@
  *
  * Theme = data-theme="dark|light" on <html>. Accent = data-accent="cyan|teal|sky|violet|gold"
  * on <html> (lib/prefs.ts). Components use these variables only: no raw colour outside this
- * file and wallpapers.css. test/theme-tokens.test.ts measures every text pair for WCAG AA.
+ * file. test/theme-tokens.test.ts measures every text pair for WCAG AA.
  */
-@import "./wallpapers.css";
 
 :root,
 [data-theme="dark"] {
@@ -211,7 +210,6 @@
   --glow-strength: 0;
   --lift-y: 0px;
   --tilt-max: 0deg;
-  --pattern-opacity: 0;
   --dur-micro: var(--t-fast);
   --dur-settle: var(--t-panel);
   --ease-settle: var(--ease);

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image, Upload } from 'lucide-react';
 import { getCsrf } from '../../lib/session';
-import { usePrefs, prefsStore, ACCENTS, WALLPAPERS } from '../../lib/prefs';
+import { usePrefs, prefsStore, ACCENTS } from '../../lib/prefs';
 import { errorText, ShownError } from '../../lib/errors';
 import { Button } from '../../console/Button';
 import { Input, Select } from '../../console/fields';
@@ -133,13 +133,7 @@ export function AppearancePane() {
   const prefs = usePrefs();
   // What was typed, or null while the box shows what is saved.
   const [name, setName] = useState<string | null>(null);
-  const [image, setImage] = useState<string | null>(null);
   const shownName = name ?? prefs.dashboardName;
-  const shownImage = image ?? prefs.wallpaperImage;
-  function undo() {
-    setName(null);
-    setImage(null);
-  }
 
   return (
     <>
@@ -173,42 +167,6 @@ export function AppearancePane() {
             ))}
           </div>
         </Row>
-        <Row label={t('settings.wallpaper')} info={t('console.settings.wallpaperInfo')}>
-          <div className="st-swatches" role="group" aria-label={t('settings.wallpaper')}>
-            {Object.entries(WALLPAPERS).map(([id, w]) => (
-              <button
-                key={id}
-                type="button"
-                className="st-swatch"
-                style={{ background: w.preview }}
-                aria-label={t(w.label)}
-                title={t(w.label)}
-                aria-pressed={!prefs.wallpaperImage && prefs.wallpaper === id}
-                onClick={() => prefsStore.patch({ wallpaper: id, wallpaperImage: '' })}
-              />
-            ))}
-          </div>
-        </Row>
-        <FormRow label={t('settings.wallpaperImage')} info={t('settings.wallpaperImageHint')}>
-          <Input
-            type="url"
-            dir="ltr"
-            placeholder="https://…/wallpaper.jpg"
-            value={shownImage}
-            onChange={(e) => setImage(e.target.value.trim())}
-          />
-          {prefs.wallpaperImage && (
-            <Button
-              kind="quiet"
-              onClick={() => {
-                setImage(null);
-                prefsStore.patch({ wallpaperImage: '' });
-              }}
-            >
-              {t('settings.logoRemove')}
-            </Button>
-          )}
-        </FormRow>
       </Group>
 
       <Group title={t('console.settings.dashboard')}>
@@ -253,17 +211,14 @@ export function AppearancePane() {
       <BrandingPanel />
 
       <SaveBar
-        dirty={shownName !== prefs.dashboardName || shownImage !== prefs.wallpaperImage}
+        dirty={shownName !== prefs.dashboardName}
         saving={false}
         onSave={() => {
-          prefsStore.patch({
-            ...(shownName !== prefs.dashboardName && { dashboardName: shownName }),
-            ...(shownImage !== prefs.wallpaperImage && { wallpaperImage: shownImage }),
-          });
-          undo();
+          prefsStore.patch({ dashboardName: shownName });
+          setName(null);
           showToast(t('common.saved'));
         }}
-        onUndo={undo}
+        onUndo={() => setName(null)}
       />
     </>
   );

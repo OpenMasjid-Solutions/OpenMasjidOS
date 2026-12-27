@@ -53,3 +53,32 @@ test('AN APP IS ALWAYS TOLD THE BACKGROUND IS PLAIN, and an old tab that still s
   assert.deepEqual(await appearance(), { ...PLAIN, theme: 'dark', accent: 'teal', lang: 'en', logo: '' });
   assert.doesNotMatch(fs.readFileSync(SETTINGS, 'utf8'), /wallpaper|example\.org/, 'the old values are gone from the file');
 });
+
+test('AN APP OPENED FROM THE DASHBOARD IS TOLD THE SAME, and an old browser forgets its wallpaper', async () => {
+  // A browser an older dashboard was used in.
+  const kept = new Map([
+    ['omos-prefs', JSON.stringify({ theme: 'light', accent: 'gold', wallpaper: 'ocean', wallpaperImage: 'https://example.org/old.jpg', pinnedApps: ['display'], timezone: null })],
+    ['omos.ambient', '1'],
+  ]);
+  const here = globalThis as Record<string, unknown>;
+  here.localStorage = {
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  };
+  here.window = { location: { hostname: '192.168.1.50' }, matchMedia: () => ({ matches: false, addEventListener: () => {} }) };
+  here.document = { documentElement: { setAttribute: () => {} } };
+
+  // Not `typeof import(...)`: that would check the browser's files against Node's types.
+  const { prefsStore } = req('../../ui/src/lib/prefs') as { prefsStore: { hydrate(): void; get(): Record<string, unknown> } };
+  const { appAddress } = req('../../ui/src/lib/apps') as { appAddress(app: object, to: string): Promise<string | null> };
+  prefsStore.hydrate();
+  assert.doesNotMatch([...kept].join(), /wallpaper|example\.org|ambient/);
+  assert.deepEqual(prefsStore.get().pinnedApps, ['display'], 'and nothing else is lost');
+  assert.equal(prefsStore.get().timezone, '', 'a value that is not there is the usual one');
+
+  const url = await appAddress({ id: 'display', openPort: 8080, fabric: true }, '/?screen=1');
+  const [address, hash] = url!.split('#omos=');
+  assert.equal(address, 'http://192.168.1.50:8080/?screen=1');
+  assert.deepEqual(JSON.parse(Buffer.from(hash!, 'base64url').toString()), { ...PLAIN, theme: 'light', accent: 'gold', lang: 'en' });
+});

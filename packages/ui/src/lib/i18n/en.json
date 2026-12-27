@@ -307,20 +307,6 @@
       "violet": "Violet",
       "gold": "Gold"
     },
-    "wallpaper": "Sign-in wallpaper",
-    "wallpaperNames": {
-      "aurora": "Aurora",
-      "ocean": "Ocean",
-      "twilight": "Twilight",
-      "berry": "Berry",
-      "sunset": "Sunset",
-      "ember": "Ember",
-      "forest": "Forest",
-      "night": "Night",
-      "graphite": "Graphite"
-    },
-    "wallpaperImage": "Custom wallpaper image",
-    "wallpaperImageHint": "Paste an image URL to use your own wallpaper. Overrides the preset above.",
     "logo": "Masjid logo",
     "logoHint": "Add your masjid's logo. It appears on the emails your masjid sends (alerts and, when an app supports it, receipts) and as the avatar on notification messages.",
     "logoSet": "Logo added",
@@ -1344,7 +1330,6 @@
       "uptime": "Uptime",
       "lastFailed": "Last one failed",
       "look": "Look and feel",
-      "wallpaperInfo": "Shown behind the sign-in page. Your apps can use it too.",
       "dashboard": "Dashboard",
       "yourDetails": "Your details",
       "password": "Password",

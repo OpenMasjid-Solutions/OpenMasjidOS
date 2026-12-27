@@ -478,7 +478,7 @@ export const DASHBOARD_SEGMENTS = [
 ] as const;
 
 /** Files the built UI serves from its root. */
-const DASHBOARD_ROOT_FILES = ['/index.html', '/favicon.svg', '/ambient.mp4'];
+const DASHBOARD_ROOT_FILES = ['/index.html', '/favicon.svg'];
 
 /**
  * The dashboard's own routes under `/api` — the ones it needs beyond tRPC: updates,

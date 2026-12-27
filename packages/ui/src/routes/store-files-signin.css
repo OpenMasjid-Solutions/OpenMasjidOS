@@ -66,7 +66,6 @@ audio.files-media { inline-size: 100%; }
 .files-drop { position: fixed; inset: var(--gap); z-index: 30; display: grid; place-content: center; justify-items: center; gap: var(--gap); border: 2px dashed var(--accent); border-radius: var(--r-md); background: var(--bg); color: var(--accent); font-weight: 600; opacity: .92; pointer-events: none; }
 
 /* ── Sign in ───────────────────────────────────────────── */
-/* The box is opaque, so its words read the same on every wallpaper. */
 .signin { display: grid; place-items: center; min-block-size: 100vh; min-block-size: 100dvh; padding: calc(var(--gap) * 3); }
 .signin__box { display: grid; gap: calc(var(--gap) * 1.75); inline-size: min(360px, 100%); padding: calc(var(--gap) * 3.5) calc(var(--gap) * 3); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-pop); }
 .signin__form { display: grid; gap: calc(var(--gap) * 1.75); }

@@ -23,10 +23,8 @@
   overflow: clip;
   background: var(--bg);
 }
-/* The shell is exactly the window, so the page behind it must not be taller and scroll too.
-   Nothing of the wallpaper shows through, so it doesn't run. */
-:is(html, body, #root):has(.c-shell) { min-block-size: 0; background: var(--bg); }
-body:has(.c-shell) .scene { display: none; }
+/* The shell is exactly the window, so the page behind it must not be taller and scroll too. */
+:is(html, body, #root):has(.c-shell) { min-block-size: 0; }
 
 .c-main {
   grid-area: main;
