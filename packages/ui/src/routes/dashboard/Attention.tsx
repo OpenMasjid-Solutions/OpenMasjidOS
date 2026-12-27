@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-/** Everything somebody should see to, worst first. Each row goes to the place where that is done. */
+/** Everything somebody should see to, worst first. Each row goes to the place where that is done, if there is one here. */
 import { memo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { ChevronRight, CircleCheck } from 'lucide-react';
 import { format } from '../../components/Clock';
 import { Button } from '../../console/Button';
 import { Card } from '../../console/Card';
+import type { Range } from '../../console/charts/math';
 import { StatusDot } from '../../console/StatusDot';
 import { reach, worstOf } from '../../lib/attention';
 import { deviceRows, needsALook, shortName } from '../../lib/device-rows';
@@ -25,7 +26,8 @@ const SLOW = { refetchInterval: 300_000 };
 interface Need {
   key: string;
   tone: 'offline' | 'attention';
-  to: string;
+  /** Null when there is nowhere here to put it right. */
+  to: string | null;
   title: string;
   body?: string | null | (string | false)[];
   /** Done right here, beside the way to the place. */
@@ -40,11 +42,13 @@ interface AttentionProps {
   topology: ReturnType<typeof useTopology>['data'];
   /** Whether the apps or the devices couldn't be asked about. */
   failed: boolean;
+  /** What the chart shows. The internet is asked about with the chart's own question, so there is only one. */
+  range: Range;
   /** The rest of the page has its answers. Asking WhatsApp's gateway can take 15 seconds, and questions asked together wait for each other. */
   ready: boolean;
 }
 
-export const Attention = memo(function Attention({ diskPercent, apps, topology, failed, ready }: AttentionProps) {
+export const Attention = memo(function Attention({ diskPercent, apps, topology, failed, range, ready }: AttentionProps) {
   const { t, i18n } = useTranslation();
   const { clock24h, timezone } = usePrefs();
   const words = useDeviceWords();
@@ -55,6 +59,7 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
   const dismiss = trpc.backups.dismissRestoreReport.useMutation({ onSuccess: () => utils.backups.restoreReport.invalidate() });
   // Messages that are silently not going out can't wait for somebody to open Settings.
   const whatsapp = trpc.whatsapp.held.useQuery(undefined, SLOW);
+  const internet = trpc.stats.internet.useQuery({ range }, { placeholderData: (was) => was });
   const backups = trpc.backups.status.useQuery(undefined, SLOW);
   const tunnel = trpc.cloudflare.status.useQuery();
   const alerts = trpc.alerts.list.useQuery(undefined, { ...SLOW, enabled: ready });
@@ -64,7 +69,7 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
   const stripe = trpc.stripe.status.useQuery(undefined, { ...SLOW, enabled: kiosks });
 
   const needs: Need[] = [];
-  const say = (key: string, tone: Need['tone'], to: string, title: string, body?: Need['body'], more?: Pick<Need, 'action' | 'device'>) =>
+  const say = (key: string, tone: Need['tone'], to: Need['to'], title: string, body?: Need['body'], more?: Pick<Need, 'action' | 'device'>) =>
     needs.push({ key, tone, to, title, body, ...more });
 
   const left = restore.data;
@@ -90,6 +95,8 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
     );
   if (diskPercent != null && diskPercent >= 80)
     say('disk', 'offline', '/apps', t('dashboard.diskWarnTitle', { percent: diskPercent }), t('dashboard.diskWarnBody'));
+  // Never measured is not "down": some networks block the check.
+  if (internet.data?.now?.up === 0) say('internet', 'offline', null, t('console.attention.internetDown'), t('console.attention.internetDownBody'));
   if (whatsapp.data?.health.down)
     say(
       'whatsapp',
@@ -122,6 +129,7 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
       t('console.attention.backupFailed'),
       [
         !!copy.lastRunAt && t('console.dashboard.backupsFailed', format(new Date(copy.lastRunAt), clock24h, timezone)),
+        copy.lastBackupName ? t('console.dashboard.backupsOlder') : t('console.dashboard.backupsNoCopy'),
         !copy.enabled && t('console.dashboard.backupsOff'),
       ],
     );
@@ -161,7 +169,7 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
   }
 
   const { shown, more } = worstOf(needs);
-  const others = [restore, whatsapp, backups, tunnel, alerts];
+  const others = [restore, internet, whatsapp, backups, tunnel, alerts];
   const unsure = failed || diskPercent === null || stripe.isError || others.some((q) => q.isError) || channels.some((c) => c.on === undefined);
   const waiting = diskPercent === undefined || others.some((q) => q.isPending) || (!failed && (!apps || !topology));
 
@@ -169,19 +177,30 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
     <Card title={t('console.attention.title')}>
       {shown.length > 0 ? (
         <ul className="dash__needs">
-          {shown.map((n) => (
-            <li key={n.key}>
-              <Link to={n.to}>
+          {shown.map((n) => {
+            const says = (
+              <>
                 <StatusDot status={n.tone} label={words.state(n.tone)} />
                 <span>
                   <strong>{n.title}</strong>
                   {[n.body].flat().map((said) => said && <span key={said}>{said}</span>)}
                 </span>
-                <ChevronRight className="c-icon flip-rtl" aria-hidden />
-              </Link>
-              {n.action}
-            </li>
-          ))}
+              </>
+            );
+            return (
+              <li key={n.key}>
+                {n.to ? (
+                  <Link className="dash__need" to={n.to}>
+                    {says}
+                    <ChevronRight className="c-icon flip-rtl" aria-hidden />
+                  </Link>
+                ) : (
+                  <div className="dash__need">{says}</div>
+                )}
+                {n.action}
+              </li>
+            );
+          })}
           {more > 0 && (
             <li>
               <Link className="c-link" to="/devices">

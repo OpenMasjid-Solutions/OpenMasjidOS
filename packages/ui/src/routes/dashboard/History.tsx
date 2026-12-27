@@ -97,9 +97,13 @@ export const History = memo(function History({ live, range, onRange }: HistoryPr
 function Uptime({ slots }: { slots: Slot[] }) {
   const { t } = useTranslation();
   const zone = usePrefs();
-  const { spans, outages, lastOff, since } = uptime(slots);
+  const { spans, outages, lastOff, offUntil, since } = uptime(slots);
   const says = [
-    lastOff === null ? t('console.dashboard.upAll') : t('console.dashboard.upOff', { count: outages, when: timeWords(lastOff, 'full', zone) }),
+    lastOff === null
+      ? t('console.dashboard.upAll')
+      : offUntil === null
+        ? t('console.dashboard.upOff', { count: outages, when: timeWords(lastOff, 'full', zone) })
+        : t('console.dashboard.upOffLeast', { count: outages, when: timeWords(lastOff, 'date', zone, Math.min(offUntil, Date.now())) }),
     since !== null && t('console.dashboard.upSince', { when: timeWords(since, 'full', zone) }),
   ];
   return <UptimeStrip spans={spans} label={says.filter(Boolean).join(' ')} />;

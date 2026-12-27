@@ -96,6 +96,7 @@ export function Dashboard() {
           apps={installed.data}
           topology={topology.data}
           failed={installed.isError || unread || topology.isError}
+          range={range}
           ready={usage.isFetched || apps?.length === 0 || installed.isError}
         />
         <div className="dash__side">

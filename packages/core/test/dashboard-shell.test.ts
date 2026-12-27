@@ -53,6 +53,22 @@ test('NO PAGE CALLS AN APP OFF WHEN DOCKER COULD NOT BE ASKED ABOUT IT', () => {
   assert.match(read('routes', 'Dashboard.tsx'), /failed=\{installed\.isError \|\| unread \|\|/, 'and the all-clear is not given');
 });
 
+test('WHAT THE STRIPS SAY OVER A WEEK OR A MONTH IS “AT LEAST”, AND A DAY WITHOUT A TIME', () => {
+  for (const card of ['Internet', 'History'])
+    assert.match(
+      read('routes', 'dashboard', `${card}.tsx`),
+      /offUntil === null\s*\? t\('console\.\w+\.upOff',[^\n]*'full'[^\n]*\n\s*: t\('console\.\w+\.upOffLeast',[^\n]*'date'/,
+      card,
+    );
+});
+
+test('“NEEDS ATTENTION” NEVER SAYS ALL IS WELL WHILE THE INTERNET IS DOWN, nor that there is an older copy when there is none', () => {
+  const src = read('routes', 'dashboard', 'Attention.tsx');
+  assert.match(src, /internet\.data\?\.now\?\.up === 0\) say\('internet', 'offline', null, /, 'and never measured is not down');
+  assert.match(src, /const others = \[[^\]]*\binternet\b/, 'nor before it has been asked');
+  assert.match(src, /copy\.lastBackupName \? t\('console\.dashboard\.backupsOlder'\) : t\('console\.dashboard\.backupsNoCopy'\)/);
+});
+
 test('FROM OUTSIDE, THE CONTROLS THAT COULD CUT THE TUNNEL ARE LOCKED', () => {
   const src = read('routes', 'settings', 'CloudflarePanel.tsx');
   // What acts, once each, and the lock on the only way to it. Save is the page's own bar,

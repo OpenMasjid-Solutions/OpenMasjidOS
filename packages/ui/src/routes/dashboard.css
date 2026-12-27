@@ -18,11 +18,11 @@
 /* ── What needs attention, and what is on the screens ──── */
 .dash__needs > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--pad); }
 .dash__needs > li + li { border-block-start: 1px solid var(--line); }
-.dash__needs a:not(.c-link) { display: flex; flex: 1; align-items: center; gap: calc(var(--gap) * 1.25); min-inline-size: min(100%, 220px); padding-block: var(--gap); color: var(--text-3); }
-.dash__needs a:not(.c-link):hover { background: var(--surface-1); }
-.dash__needs a > span:not(.c-status) { flex: 1; min-inline-size: 0; }
-.dash__needs a > span > * { display: block; overflow-wrap: anywhere; text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }
-.dash__needs a > span > span { font-size: var(--fs-small); }
+.dash__needs .dash__need { display: flex; flex: 1; align-items: center; gap: calc(var(--gap) * 1.25); min-inline-size: min(100%, 220px); padding-block: var(--gap); color: var(--text-3); }
+.dash__needs a.dash__need:hover { background: var(--surface-1); }
+.dash__need > span:not(.c-status) { flex: 1; min-inline-size: 0; }
+.dash__need > span > * { display: block; overflow-wrap: anywhere; text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }
+.dash__need > span > span { font-size: var(--fs-small); }
 .dash__needs strong { color: var(--text-1); font-weight: 500; }
 .dash__needs .c-link { padding-block: var(--gap); }
 .dash__calm { display: flex; align-items: center; gap: var(--gap); }
@@ -57,6 +57,8 @@
 .dash .c-strip { margin-block-start: calc(var(--gap) * 1.25); }
 /* What the strip says, and whose line it is. As wide as the strip (charts.css). */
 .dash__strip { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--pad); margin: calc(var(--gap) * .75) 8px 0 34px; color: var(--text-3); font-size: var(--fs-small); }
+/* The sentence is English in a right-to-left console too: its full stop stays at its end. */
+.dash__strip > span { unicode-bidi: plaintext; }
 .dash__strip > bdi { color: var(--text-1); }
 .dash__failed { display: grid; place-content: center; justify-items: center; gap: var(--pad); text-align: center; }
 

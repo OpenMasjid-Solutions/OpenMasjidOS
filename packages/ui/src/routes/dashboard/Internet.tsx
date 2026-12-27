@@ -35,9 +35,13 @@ export const Internet = memo(function Internet({ range, onRange }: { range: Rang
   const average = mean(latency);
   const speed = { id: 'latency', name: t('console.internet.speed'), color: 'var(--cat-1)' } as const;
   const lost = { name: t('console.internet.lost'), color: 'var(--bad-fill)' };
-  const { spans, outages, lastOff, since } = uptime(slots ?? []);
+  const { spans, outages, lastOff, offUntil, since } = uptime(slots ?? []);
   const says = [
-    lastOff === null ? t('console.internet.upAll') : t('console.internet.upOff', { count: outages, when: timeWords(lastOff, 'full', zone) }),
+    lastOff === null
+      ? t('console.internet.upAll')
+      : offUntil === null
+        ? t('console.internet.upOff', { count: outages, when: timeWords(lastOff, 'full', zone) })
+        : t('console.internet.upOffLeast', { count: outages, when: timeWords(lastOff, 'date', zone, Math.min(offUntil, Date.now())) }),
     since !== null && t('console.internet.upSince', { when: timeWords(since, 'full', zone) }),
   ]
     .filter(Boolean)

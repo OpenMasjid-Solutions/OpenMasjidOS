@@ -75,7 +75,22 @@ test('the uptime strip: off, off for part of it, and on, with an outage counted 
   const { spans, outages, lastOff, since } = uptime(steps(1, 0.4, 0, 0, 0.9, 1, 1, 0.5));
   assert.deepEqual(spans.map((s) => `${s.state} ${s.weight}`), ['up 1', 'partial 1', 'down 2', 'partial 1', 'up 2', 'partial 1']);
   assert.deepEqual({ outages, lastOff, since }, { outages: 2, lastOff: T0 + 7 * MIN, since: null });
-  assert.deepEqual(uptime(steps(1, 1)), { spans: [{ state: 'up', weight: 2 }], outages: 0, lastOff: null, since: null });
+  assert.deepEqual(uptime(steps(1, 1)), { spans: [{ state: 'up', weight: 2 }], outages: 0, lastOff: null, offUntil: null, since: null });
+  assert.equal(uptime([...steps(1, 0), { t: T0 + 2 * MIN, up: null }, { t: T0 + 3 * MIN, up: 0 }]).outages, 1, 'still off after a gap nobody measured is the same time');
+});
+
+test('WHERE A STEP IS HOURS LONG, THE COUNT IS "AT LEAST" AND ONLY THE DAY IS SAID, both days when it runs past midnight', () => {
+  const HOUR = 60 * MIN;
+  const every = (hours: number, ...ups: number[]) => ups.map((up, i) => ({ t: T0 + i * hours * HOUR, up }));
+  assert.equal(uptime(steps(1, 0)).offUntil, null, 'a minute is exact enough');
+  assert.equal(uptime(every(1, 1, 1)).offUntil, null, 'never off');
+  assert.equal(uptime(every(1, 1, 0.5, 1)).offUntil, T0 + 2 * HOUR - 1);
+  const { lastOff, offUntil } = uptime(every(4, 1, 0.9, 1)); // 16:00 to 20:00 UTC, two outages or ten
+  const day = (timezone: string, to = offUntil!) => timeWords(lastOff!, 'date', { clock24h: true, timezone }, to);
+  assert.equal(day('UTC'), 'Jan 5');
+  assert.match(day('Asia/Karachi'), /^Jan 5\s*–\s*6$/, '21:00 to 01:00 there');
+  assert.equal(day('Asia/Karachi', lastOff! + HOUR), 'Jan 5', 'a step still filling has not reached midnight');
+  assert.equal(day('UTC', lastOff! - HOUR), 'Jan 5', 'this browser’s clock is behind the server’s');
 });
 
 test('live figures: one place every five seconds, and a gap where nobody was looking', () => {

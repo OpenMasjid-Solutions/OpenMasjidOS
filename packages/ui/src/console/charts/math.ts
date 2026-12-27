@@ -131,8 +131,8 @@ export interface Zone {
   timezone: string;
 }
 
-/** A moment in words, no finer than the range needs. */
-export function timeWords(t: number, kind: 'time' | 'day' | 'date' | 'full', { clock24h, timezone }: Zone): string {
+/** A moment in words, no finer than the range needs. With `to`, somewhere between the two: "Dec 26", or "Dec 26 – 27" across midnight. */
+export function timeWords(t: number, kind: 'time' | 'day' | 'date' | 'full', { clock24h, timezone }: Zone, to?: number): string {
   const time: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', hour12: !clock24h };
   const options: Intl.DateTimeFormatOptions = ({
     time,
@@ -140,10 +140,11 @@ export function timeWords(t: number, kind: 'time' | 'day' | 'date' | 'full', { c
     date: { month: 'short', day: 'numeric' },
     full: { weekday: 'short', month: 'short', day: 'numeric', ...time },
   } satisfies Record<typeof kind, Intl.DateTimeFormatOptions>)[kind];
+  const say = (f: Intl.DateTimeFormat) => (to === undefined ? f.format(t) : f.formatRange(t, Math.max(t, to)));
   try {
-    return new Intl.DateTimeFormat(undefined, { ...options, timeZone: timezone || undefined }).format(t);
+    return say(new Intl.DateTimeFormat(undefined, { ...options, timeZone: timezone || undefined }));
   } catch {
-    return new Intl.DateTimeFormat(undefined, options).format(t); // a time zone this browser doesn't know
+    return say(new Intl.DateTimeFormat(undefined, options)); // a time zone this browser doesn't know
   }
 }
 
@@ -153,9 +154,16 @@ export interface UpSpan {
   weight: number;
 }
 
+/** A step this long can hide a second outage, and says the day something happened but not the time. */
+const COARSE_MS = 3_600_000;
+
 const upState = (up: number | null): UpState => (up === null ? 'unknown' : up <= 0 ? 'down' : up < 1 ? 'partial' : 'up');
 
-/** The strip under a chart, and what it says: how often it was off or partly off, when that last ended, and since when anybody was measuring. */
+/**
+ * The strip under a chart, and what it says: how often it was off or partly off, when that last ended, and
+ * since when anybody was measuring. `offUntil`: the end of that last step when steps are long, and then
+ * `outages` is the fewest there can have been.
+ */
 export function uptime(slots: readonly { t: number; up: number | null }[]) {
   const spans: UpSpan[] = [];
   let outages = 0;
@@ -171,10 +179,12 @@ export function uptime(slots: readonly { t: number; up: number | null }[]) {
     const last = spans[spans.length - 1];
     if (last?.state === state) last.weight++;
     else spans.push({ state, weight: 1 });
-    was = state;
+    // Still off after a gap nobody measured is not known to be another time.
+    if (state !== 'unknown') was = state;
   }
   const since = slots[0]?.up === null ? (slots.find((s) => s.up !== null)?.t ?? null) : null;
-  return { spans, outages, lastOff, since };
+  const step = slots.length > 1 ? slots[1]!.t - slots[0]!.t : 0;
+  return { spans, outages, lastOff, offUntil: lastOff !== null && step >= COARSE_MS ? lastOff + step - 1 : null, since };
 }
 
 const CATEGORY = ['var(--cat-1)', 'var(--cat-2)', 'var(--cat-3)', 'var(--cat-4)', 'var(--cat-5)'] as const;
