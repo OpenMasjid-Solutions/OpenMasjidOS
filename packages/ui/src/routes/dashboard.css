@@ -58,7 +58,7 @@
 /* What the strip says, and whose line it is. As wide as the strip (charts.css). */
 .dash__strip { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--pad); margin: calc(var(--gap) * .75) 8px 0 34px; color: var(--text-3); font-size: var(--fs-small); }
 /* The sentence is English in a right-to-left console too: its full stop stays at its end. */
-.dash__strip > span { unicode-bidi: plaintext; }
+.dash__strip > span { text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }
 .dash__strip > bdi { color: var(--text-1); }
 .dash__failed { display: grid; place-content: center; justify-items: center; gap: var(--pad); text-align: center; }
 
