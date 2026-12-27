@@ -129,6 +129,7 @@
 .console .st-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .st-logo { max-inline-size: 160px; max-block-size: 56px; padding: calc(var(--gap) / 2); border-radius: var(--r-sm); background: var(--on-solid); object-fit: contain; } /* most logos are drawn for white paper */
 @media (pointer: coarse) {
+  .st-swatches { gap: calc(var(--gap) * 2); } /* or one's margin would take a tap meant for the next */
   .st-swatch::after { content: ''; position: absolute; inset: -8px; }
   .st-more > summary { position: relative; }
   .st-more > summary::after { content: ''; position: absolute; inset: -13px 0; }

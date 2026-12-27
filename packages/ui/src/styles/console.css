@@ -103,8 +103,6 @@
 .c-seg button:first-child { border-start-start-radius: inherit; border-end-start-radius: inherit; }
 .c-seg button:last-child { border-start-end-radius: inherit; border-end-end-radius: inherit; }
 .c-seg button[aria-pressed='true'] { background: var(--surface-2); color: var(--accent); }
-.c-seg--lead { border-color: var(--accent); background: var(--surface-2); }
-.c-seg--lead button[aria-pressed='true'] { background: var(--surface-3); }
 .c-seg--line { inline-size: fit-content; background: none; }
 .c-seg--line button { padding-inline: calc(var(--gap) * 1.25); }
 .c-seg--line button + button { border-inline-start: 1px solid var(--line); }
@@ -308,6 +306,9 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   .c-toggle::before { content: ''; position: absolute; inset: -13px -4px; }
   .c-info { position: relative; }
   .c-info::after { content: ''; position: absolute; inset: -14px; }
+  /* A line of their own in a form is as tall as the finger needs: the next line would cover the margin. */
+  .c-row__label:has(.c-info) { align-items: center; min-block-size: 44px; }
+  .c-row__control > .c-link { display: inline-flex; align-items: center; min-block-size: 44px; }
 }
 
 /* ── List pages: page, filters, table, detail panel ────── */
@@ -450,6 +451,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .console .c-panel__title:focus-visible { outline-offset: -2px; }
 .c-panel__tabbed { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
 .c-panel__tabs { flex: none; margin: 0 var(--pad) var(--gap); }
+.c-panel__tabs button { gap: calc(var(--gap) / 2); padding-inline: calc(var(--gap) / 2); } /* three with their words, 320px wide */
 .c-panel__tabs button[aria-selected='true'] { background: var(--surface-2); color: var(--accent); }
 .c-panel__tabs .c-icon { inline-size: 20px; block-size: 20px; }
 .c-panel__body { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; align-content: start; gap: var(--gap); min-block-size: 0; overflow-y: auto; padding: 0 var(--pad) calc(var(--gap) * 2); }

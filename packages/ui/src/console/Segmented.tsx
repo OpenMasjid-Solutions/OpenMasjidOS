@@ -9,17 +9,15 @@ interface SegmentedProps<T extends string> {
   options: { value: T; label: string; icon?: LucideIcon }[];
   /** What is being chosen, for a screen reader. */
   label: string;
-  /** The page's main switch, outlined in the accent (Map / Mappings). */
-  lead?: boolean;
   /** Small and unfilled, for a range (1h / 1D / 1W). */
   line?: boolean;
   /** Show only the icons; each label becomes the button's name and tooltip. */
   iconOnly?: boolean;
 }
 
-export function Segmented<T extends string>({ value, onChange, options, label, lead, line, iconOnly }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ value, onChange, options, label, line, iconOnly }: SegmentedProps<T>) {
   return (
-    <div role="group" aria-label={label} className={cn('c-seg', lead && 'c-seg--lead', line && 'c-seg--line')}>
+    <div role="group" aria-label={label} className={cn('c-seg', line && 'c-seg--line')}>
       {options.map(({ value: v, label: name, icon: Icon }) => (
         <button
           key={v}

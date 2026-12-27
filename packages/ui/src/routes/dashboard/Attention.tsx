@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 OpenMasjid-Solutions
+/** Everything somebody should see to, worst first. Each row goes to the place where that is done. */
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { ChevronRight, CircleCheck } from 'lucide-react';
+import { format } from '../../components/Clock';
+import { Button } from '../../console/Button';
+import { Card } from '../../console/Card';
+import { StatusDot } from '../../console/StatusDot';
+import { reach, worstOf } from '../../lib/attention';
+import { deviceRows, needsALook, shortName } from '../../lib/device-rows';
+import { errorText } from '../../lib/errors';
+import { usePrefs } from '../../lib/prefs';
+import { trpc } from '../../lib/trpc';
+import type { InstalledApp } from '../../lib/types';
+import { TurnOn } from '../../topology/panels';
+import type { useTopology } from '../../topology/useTopology';
+import { useDeviceWords } from '../../topology/words';
+import { useAlertChannels } from '../settings/channels';
+
+const SLOW = { refetchInterval: 300_000 };
+
+interface Need {
+  key: string;
+  tone: 'offline' | 'attention';
+  to: string;
+  title: string;
+  body?: ReactNode;
+  /** Done right here, beside the way to the place. */
+  action?: ReactNode;
+  device?: boolean;
+}
+
+interface AttentionProps {
+  /** Undefined while it is on its way, null when nobody could tell. */
+  diskPercent: number | null | undefined;
+  apps: { data: InstalledApp[] | undefined; isError: boolean };
+  topology: ReturnType<typeof useTopology>;
+  /** The rest of the page has its answers. Asking WhatsApp's gateway can take 15 seconds, and questions asked together wait for each other. */
+  ready: boolean;
+}
+
+export function Attention({ diskPercent, apps, topology, ready }: AttentionProps) {
+  const { t, i18n } = useTranslation();
+  const { clock24h, timezone } = usePrefs();
+  const words = useDeviceWords();
+  const utils = trpc.useUtils();
+  // The restore's own window went when the server restarted, so the apps that need a look are
+  // named here until somebody says they have looked.
+  const restore = trpc.backups.restoreReport.useQuery();
+  const dismiss = trpc.backups.dismissRestoreReport.useMutation({ onSuccess: () => utils.backups.restoreReport.invalidate() });
+  // Messages that are silently not going out can't wait for somebody to open Settings.
+  const whatsapp = trpc.whatsapp.held.useQuery(undefined, SLOW);
+  const backups = trpc.backups.status.useQuery(undefined, SLOW);
+  const tunnel = trpc.cloudflare.status.useQuery();
+  const alerts = trpc.alerts.list.useQuery(undefined, { ...SLOW, enabled: ready });
+  const channels = useAlertChannels({ ...SLOW, enabled: ready });
+  const { apps: asked = [], devices = [], links = [] } = topology.data ?? {};
+  const kiosks = devices.some((d) => d.kind === 'kiosk');
+  const stripe = trpc.stripe.status.useQuery(undefined, { ...SLOW, enabled: kiosks });
+
+  const needs: Need[] = [];
+  const say = (key: string, tone: Need['tone'], to: string, title: string, body?: ReactNode, more?: Pick<Need, 'action' | 'device'>) =>
+    needs.push({ key, tone, to, title, body, ...more });
+
+  const left = restore.data;
+  if (left)
+    say(
+      'restore',
+      'offline',
+      '/apps',
+      t('dashboard.restoreReportTitle'),
+      <>
+        {left.appsWithoutData.length > 0 && <p>{t('dashboard.restoreReportNoData', { apps: left.appsWithoutData.join(', ') })}</p>}
+        {left.appsNotStarted.length > 0 && <p>{t('dashboard.restoreReportNotStarted', { apps: left.appsNotStarted.join(', ') })}</p>}
+        {left.appsNotPaused.length > 0 && <p>{t('dashboard.restoreReportNotPaused', { apps: left.appsNotPaused.join(', ') })}</p>}
+        {dismiss.isError && <p>{errorText(dismiss.error, t('errors.generic'))}</p>}
+      </>,
+      {
+        action: (
+          <Button size="sm" busy={dismiss.isPending} onClick={() => dismiss.mutate()}>
+            {t('dashboard.restoreReportDismiss')}
+          </Button>
+        ),
+      },
+    );
+  if (diskPercent != null && diskPercent >= 80)
+    say('disk', 'offline', '/apps', t('dashboard.diskWarnTitle', { percent: diskPercent }), t('dashboard.diskWarnBody'));
+  if (whatsapp.data?.health.down)
+    say(
+      'whatsapp',
+      'offline',
+      '/settings/whatsapp',
+      t('dashboard.whatsappDownTitle'),
+      whatsapp.data.total > 0 ? t('dashboard.whatsappDownBodyHeld', { count: whatsapp.data.total }) : t('dashboard.whatsappDownBody'),
+    );
+  const { nothing, lost } = reach(alerts.data ?? [], channels);
+  if (lost.length > 0) {
+    const email = channels.find((c) => c.id === 'email')!;
+    const ways = channels.filter((c) => lost.some((a) => a.channels[c.id])).map((c) => c.name);
+    say(
+      'alerts',
+      'offline',
+      email.on === false && lost.some((a) => a.channels.email) ? email.to : '/alerts',
+      nothing ? t('console.attention.noAlerts') : t('console.attention.lostAlerts', { count: lost.length }),
+      nothing
+        ? t('console.attention.noAlertsBody')
+        : t('console.attention.lostAlertsBody', { channels: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(ways) }),
+    );
+  }
+  const copy = backups.data;
+  // Said even when backups were turned off since: the newest copy is still an old one.
+  if (copy?.configured && copy.lastResult === 'error')
+    say(
+      'backup',
+      'offline',
+      '/settings/advanced',
+      t('console.attention.backupFailed'),
+      [
+        copy.lastRunAt && t('console.dashboard.backupsFailed', format(new Date(copy.lastRunAt), clock24h, timezone)),
+        !copy.enabled && t('console.dashboard.backupsOff'),
+      ]
+        .filter(Boolean)
+        .join(' '),
+    );
+  else if (copy && !copy.configured) say('backup', 'attention', '/settings/advanced', t('console.attention.backupNone'), t('console.dashboard.backupsNone'));
+  else if (copy && !copy.enabled) say('backup', 'attention', '/settings/advanced', t('console.attention.backupOff'), t('console.dashboard.backupsOff'));
+  else if (copy?.lastResult === 'never') say('backup', 'attention', '/settings/advanced', t('console.dashboard.backupsNever'), t('console.dashboard.backupsFirst'));
+  if (tunnel.data?.enabled && tunnel.data.hasToken && !tunnel.data.running)
+    say('remote', 'offline', '/settings/remote', t('console.attention.remote'), t('console.attention.remoteBody'));
+  if (stripe.data?.some((a) => !a.online)) say('stripe', 'offline', '/settings/payments', t('console.attention.stripe'), t('console.attention.stripeBody'));
+
+  for (const app of apps.data ?? [])
+    if (app.review)
+      say(`review:${app.id}`, 'attention', `/apps/${encodeURIComponent(app.id)}`, t('console.attention.held', { app: shortName(app) }), t('console.attention.heldBody'));
+  // What such an app has is not known, so none of it is in the rows under these.
+  for (const app of asked) {
+    if (app.status === 'ok') continue;
+    const mine = apps.data?.find((a) => a.id === app.id);
+    if (mine?.review) continue;
+    const to = `/apps/${encodeURIComponent(app.id)}`;
+    const name = { app: shortName(app) };
+    if (app.status === 'stopped') say(`app:${app.id}`, 'attention', to, t('console.map.appOff', name), undefined, { action: mine && <TurnOn app={mine} /> });
+    else say(`app:${app.id}`, 'attention', to, t(app.status === 'too-old' ? 'console.map.appOld' : 'console.map.appQuiet', name));
+  }
+  for (const { device, about } of deviceRows(devices, links)) {
+    if (!needsALook(about)) continue;
+    const [name, status] = [words.name(device), words.status(about)];
+    say(
+      device.key,
+      about.state === 'offline' ? 'offline' : 'attention',
+      `/topology?panel=${encodeURIComponent(device.key)}`,
+      about === device
+        ? t('console.dashboard.deviceSays', { name, status })
+        : t('console.dashboard.partSays', { name, part: words.name(about), status }),
+      words.help(about),
+      { device: true },
+    );
+  }
+
+  const { shown, more } = worstOf(needs);
+  const all = [restore, whatsapp, backups, tunnel, alerts, topology];
+  const waiting = diskPercent === undefined || (!apps.data && !apps.isError) || all.some((q) => q.isPending);
+  const failed = diskPercent === null || apps.isError || stripe.isError || all.some((q) => q.isError) || channels.some((c) => c.on === undefined);
+
+  return (
+    <Card title={t('console.attention.title')}>
+      {shown.length > 0 ? (
+        <ul className="dash__needs">
+          {shown.map((n) => (
+            <li key={n.key}>
+              <Link to={n.to}>
+                <StatusDot status={n.tone} label={words.state(n.tone)} />
+                <span>
+                  <strong>{n.title}</strong>
+                  {n.body && <span className="dash__hint">{n.body}</span>}
+                </span>
+                <ChevronRight className="c-icon flip-rtl" aria-hidden />
+              </Link>
+              {n.action}
+            </li>
+          ))}
+          {more > 0 && (
+            <li>
+              <Link className="c-link" to="/devices">
+                {t('console.attention.more', { count: more })}
+              </Link>
+            </li>
+          )}
+        </ul>
+      ) : waiting ? (
+        <span className="c-skel__bar dash__soon" aria-hidden />
+      ) : (
+        <p className="dash__calm">
+          <CircleCheck className="c-icon" aria-hidden />
+          {failed ? t('console.attention.clearSoFar') : t('console.attention.clear')}
+        </p>
+      )}
+    </Card>
+  );
+}

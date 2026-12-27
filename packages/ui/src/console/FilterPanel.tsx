@@ -11,8 +11,6 @@ import { useEscape } from './useEscape';
 interface FilterPanelProps {
   /** Which page it is, to remember whether it was left open. */
   id: string;
-  /** The page's main switch, a <Segmented lead>. */
-  lead?: ReactNode;
   search?: ComponentPropsWithoutRef<typeof SearchField>;
   /** FilterSections. */
   children: ReactNode;
@@ -37,7 +35,7 @@ function wasClosed(id: string): boolean {
 }
 
 /** The filter column. On a phone it is a sheet over the page, and always starts closed. */
-export function FilterPanel({ id, lead, search, children, links }: FilterPanelProps) {
+export function FilterPanel({ id, search, children, links }: FilterPanelProps) {
   const { t } = useTranslation();
   const phone = useSyncExternalStore(onPhoneChange, () => phoneQuery.matches);
   const [column, setColumn] = useState(() => !wasClosed(id));
@@ -74,7 +72,6 @@ export function FilterPanel({ id, lead, search, children, links }: FilterPanelPr
       />
       <div className="c-filters__body">
         <div className="c-filters__scroll">
-          {lead}
           {search && <SearchField {...search} />}
           {children}
         </div>

@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Binoculars, Cable, Cctv, ChartColumn, Download, EllipsisVertical, ExternalLink, MonitorSmartphone, Network, RotateCw, SearchX, Settings,
-  Table, Tablet, Trash2, Tv, Unplug,
+  Tablet, Trash2, Tv, Unplug,
 } from 'lucide-react';
 import { ACCENTS, applyAccent, applyTheme } from '../lib/prefs';
 import { Badge } from './Badge';
@@ -330,7 +330,6 @@ export function ConsoleKit() {
       return p;
     });
 
-  const [view, setView] = useState('map');
   const [range, setRange] = useState('day');
   const [tab, setTab] = useState('overview');
   const [search, setSearch] = useState('');
@@ -400,18 +399,6 @@ export function ConsoleKit() {
         </Box>
 
         <Box title={t('console.kit.segmented')}>
-          <Full>
-            <Segmented
-              lead
-              label={t('console.kit.view')}
-              value={view}
-              onChange={setView}
-              options={[
-                { value: 'map', label: t('console.kit.map'), icon: Network },
-                { value: 'mappings', label: t('console.kit.mappings'), icon: Table },
-              ]}
-            />
-          </Full>
           <Segmented
             line
             label={t('console.kit.range')}
