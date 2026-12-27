@@ -21,7 +21,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Input, Select } from '../console/fields';
 import { FormRow } from '../console/FormRow';
-import { COUNTRIES, DEFAULT_DIAL, digitsOnly, group, nationalPart, splitPhone, typedNumber } from '../lib/phone';
+import { COUNTRIES, DEFAULT_DIAL, digitsOnly, group, joinPhone, splitPhone, typedNumber } from '../lib/phone';
 
 interface PhoneFieldProps {
   /** E.164 digits, no `+`. Empty string when unset. */
@@ -38,28 +38,28 @@ interface PhoneFieldProps {
 export function PhoneField({ value, onChange, label, hint, error, disabled, trailing }: PhoneFieldProps) {
   const { t } = useTranslation();
   const split = useMemo(() => splitPhone(value), [value]);
-  // "Other" chosen on purpose. It has to be remembered: on an empty field the choice
-  // left nothing in the value to tell it apart from "nothing chosen", so the list
-  // snapped straight back to +1. While it holds, the whole number is typed here, code
-  // and all, even when its first digits happen to match a listed country.
-  const [other, setOther] = useState(false);
+  // The country last chosen, '' for "Other". It has to be remembered: an empty field says
+  // nothing about it, so the list snapped straight back to +1. While "Other" holds, the whole
+  // number is typed here, code and all, even when its first digits match a listed country.
+  const [picked, setPicked] = useState(DEFAULT_DIAL);
+  const other = picked === '';
   // An empty field starts on +1 rather than "choose a country", so the common case is
   // type-and-go. A number already stored under a dial code that is not in the list falls
   // to "Other", where the whole number is typed — defaulting THAT to +1 would silently
   // rewrite someone's saved number.
-  const dial = other ? '' : split.dial || (digitsOnly(value) ? '' : DEFAULT_DIAL);
+  const dial = other ? '' : split.dial || (digitsOnly(value) ? '' : picked);
   const national = other ? digitsOnly(value) : split.national;
 
   function setDial(next: string) {
-    setOther(next === '');
-    onChange(next ? `${next}${nationalPart(next, digitsOnly(national))}` : digitsOnly(national));
+    setPicked(next);
+    onChange(joinPhone(next, digitsOnly(national)));
   }
 
   function setNational(raw: string) {
     // A number typed with its "+" or "00" keeps its own country code: putting the selected
     // code in front of a +256 number made it a number in another country (lib/phone.ts).
     const { value, other: outside } = typedNumber(raw, dial);
-    if (outside !== undefined) setOther(outside);
+    setPicked(outside === undefined ? dial : outside ? '' : splitPhone(value).dial);
     onChange(value);
   }
 

@@ -44,7 +44,7 @@ const degrees = (is: string, most: number) => {
   return z.number({ message }).min(-most, message).max(most, message).nullable();
 };
 
-/** Every field may be empty, which means not filled in. */
+/** Every field may be empty, which means not filled in. One left out keeps what is stored. */
 const masjidProfile = z
   .object({
     name: line('The name', 120),
@@ -56,10 +56,8 @@ const masjidProfile = z
       .toLowerCase()
       .regex(/^([a-z]{3})?$/, 'The currency is three letters, such as USD. Please choose it from the list.'),
     email: line('The email', 254).refine((v) => v === '' || z.string().email().safeParse(v).success, 'Please enter a valid email address.'),
-    // As the account's own number (auth.updateProfile): a country code alone is an empty field.
     phone: line('The phone number', 24)
-      .transform((v) => (v.replace(/\D/g, '').length <= 3 ? '' : v))
-      .refine((v) => v === '' || toDigits(v) !== null, 'That phone number needs a country code, e.g. +1 555 010 1234.')
+      .refine((v) => v === '' || toDigits(v) !== null, "That phone number doesn't look right. Please check the country code and the number.")
       .transform((v) => toDigits(v) ?? ''),
     website: line('The website', 300)
       .transform((v) => (v === '' || v.includes('://') ? v : `https://${v}`))
@@ -67,7 +65,9 @@ const masjidProfile = z
     latitude: degrees('latitude', 90),
     longitude: degrees('longitude', 180),
   })
-  .refine((p) => (p.latitude === null) === (p.longitude === null), 'Please fill in both the latitude and the longitude, or leave both empty.');
+  .partial()
+  // They are one place, so they come together: both numbers, both empty or both left out.
+  .refine((p) => typeof p.latitude === typeof p.longitude, 'Please fill in both the latitude and the longitude, or leave both empty.');
 
 export const settingsRouter = router({
   get: protectedProcedure.query(() => getSettings()),
@@ -112,5 +112,5 @@ export const settingsRouter = router({
     .mutation(({ input }) => updateSettings(input)),
 
   /** Changes nothing in any app: they read it (GET /api/fabric/masjid) and keep their own copy. */
-  saveMasjid: protectedProcedure.input(masjidProfile).mutation(({ input }) => updateSettings({ masjid: input }).masjid),
+  saveMasjid: protectedProcedure.input(masjidProfile).mutation(({ input }) => updateSettings({ masjid: { ...getSettings().masjid, ...input } }).masjid),
 });

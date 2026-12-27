@@ -36,27 +36,27 @@ export function ProfilePane() {
 const formOf = (m: Masjid) => ({ ...m, latitude: m.latitude?.toString() ?? '', longitude: m.longitude?.toString() ?? '' });
 
 /** JSON has no NaN: words typed here would arrive as "not filled in" and be dropped. 999 has the server say what is wrong. */
-const degrees = (typed: string) => (typed.trim() === '' ? null : Number.isFinite(Number(typed)) ? Number(typed) : 999);
+const degrees = (typed?: string) => {
+  if (typed === undefined) return undefined;
+  if (typed.trim() === '') return null;
+  return Number.isFinite(Number(typed)) ? Number(typed) : 999;
+};
 
 function Profile({ masjid }: { masjid: Masjid }) {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
-  // Only what was typed is kept here: the rest follows what is saved, on another device too.
+  // Only what was typed is kept here, and sent: the rest may have been changed on another device since.
   const [typed, setTyped] = useState<Partial<ReturnType<typeof formOf>>>({});
   const saved = formOf(masjid);
   const form = { ...saved, ...typed };
-  const [wrong, setWrong] = useState<{ at: string; text: string } | null>(null);
+  const [wrong, setWrong] = useState<Record<string, string>>({});
   const keys = Object.keys(form) as (keyof typeof form)[];
   const set = (part: typeof typed) => {
     setTyped((now) => ({ ...now, ...part }));
-    setWrong(null);
+    setWrong((now) => Object.fromEntries(Object.entries(now).filter(([k]) => !(k in part))));
   };
-  const errorAt = (field: keyof typeof form) => (wrong?.at === field ? wrong.text : undefined);
-
-  // Save is at the bottom, and the box it was refused for can be off the top of a phone.
-  useEffect(() => {
-    if (wrong) document.querySelector<HTMLElement>('.settings-pane [aria-invalid]')?.focus();
-  }, [wrong]);
+  // They are one place: half of it from here and half from another device would be somewhere else.
+  const place = (part: typeof typed) => set({ latitude: form.latitude, longitude: form.longitude, ...part });
 
   const save = trpc.settings.saveMasjid.useMutation({
     onMutate: () => typed,
@@ -68,39 +68,44 @@ function Profile({ masjid }: { masjid: Masjid }) {
     },
     onError: (e) => {
       const text = errorText(e, t('errors.generic'));
+      if (e.data?.code !== 'BAD_REQUEST') return void showToast(text, { tone: 'bad' });
+      const fields = e.data.fields;
       // Refused with no field named is half a pair: say so beside the half that is empty.
-      const at = e.data?.field ?? (e.data?.code === 'BAD_REQUEST' && (form.latitude.trim() ? 'longitude' : 'latitude'));
-      if (keys.some((k) => k === at)) setWrong({ at: String(at), text });
-      else showToast(text, { tone: 'bad' });
+      setWrong(Object.keys(fields).length > 0 ? fields : { [form.latitude.trim() ? 'longitude' : 'latitude']: text });
     },
   });
+
+  // Save is at the bottom, and the box it was refused for can be off the top of a phone.
+  useEffect(() => {
+    if (save.error) document.querySelector<HTMLElement>('.settings-pane [aria-invalid]')?.focus();
+  }, [save.error]);
 
   return (
     <>
       <Notice>{t('console.profile.about')}</Notice>
 
       <Group title={t('console.profile.masjid')}>
-        <FormRow label={t('console.profile.name')} error={errorAt('name')}>
+        <FormRow label={t('console.profile.name')} error={wrong.name}>
           <Input dir="auto" autoComplete="organization" value={form.name} onChange={(e) => set({ name: e.target.value })} />
         </FormRow>
-        <FormRow label={t('console.profile.address')} error={errorAt('address')}>
+        <FormRow label={t('console.profile.address')} error={wrong.address}>
           <Input dir="auto" value={form.address} onChange={(e) => set({ address: e.target.value })} />
         </FormRow>
         <Logo />
       </Group>
 
       <Group title={t('console.profile.contact')}>
-        <FormRow label={t('console.profile.email')} error={errorAt('email')}>
+        <FormRow label={t('console.profile.email')} error={wrong.email}>
           <Input type="email" dir="ltr" value={form.email} onChange={(e) => set({ email: e.target.value })} />
         </FormRow>
-        <PhoneField value={form.phone} onChange={(phone) => set({ phone })} label={t('console.settings.phone')} error={errorAt('phone')} />
-        <FormRow label={t('console.profile.website')} error={errorAt('website')}>
+        <PhoneField value={form.phone} onChange={(phone) => set({ phone })} label={t('console.settings.phone')} error={wrong.phone} />
+        <FormRow label={t('console.profile.website')} error={wrong.website}>
           <Input type="url" dir="ltr" placeholder="https://example.org" value={form.website} onChange={(e) => set({ website: e.target.value })} />
         </FormRow>
       </Group>
 
       <Group title={t('console.profile.region')}>
-        <FormRow label={t('settings.timezone')} error={errorAt('timezone')}>
+        <FormRow label={t('settings.timezone')} error={wrong.timezone}>
           <Choice value={form.timezone} onChange={(timezone) => set({ timezone })} from={ZONES} named={zone} />
           {HERE && form.timezone !== HERE && (
             <Button kind="quiet" onClick={() => set({ timezone: HERE })}>
@@ -108,24 +113,24 @@ function Profile({ masjid }: { masjid: Masjid }) {
             </Button>
           )}
         </FormRow>
-        <FormRow label={t('console.profile.currency')} error={errorAt('currency')}>
+        <FormRow label={t('console.profile.currency')} error={wrong.currency}>
           <Choice value={form.currency} onChange={(currency) => set({ currency })} from={CURRENCIES} named={money} />
         </FormRow>
-        <FormRow label={t('console.profile.latitude')} info={t('console.profile.placeInfo')} error={errorAt('latitude')}>
-          <Input dir="ltr" placeholder="51.5074" value={form.latitude} onChange={(e) => set({ latitude: e.target.value })} />
+        <FormRow label={t('console.profile.latitude')} info={t('console.profile.placeInfo')} error={wrong.latitude}>
+          <Input dir="ltr" placeholder="51.5074" value={form.latitude} onChange={(e) => place({ latitude: e.target.value })} />
         </FormRow>
-        <FormRow label={t('console.profile.longitude')} hint={t('console.profile.placeHint')} error={errorAt('longitude')}>
-          <Input dir="ltr" placeholder="-0.1278" value={form.longitude} onChange={(e) => set({ longitude: e.target.value })} />
+        <FormRow label={t('console.profile.longitude')} hint={t('console.profile.placeHint')} error={wrong.longitude}>
+          <Input dir="ltr" placeholder="-0.1278" value={form.longitude} onChange={(e) => place({ longitude: e.target.value })} />
         </FormRow>
       </Group>
 
       <SaveBar
         dirty={keys.some((k) => form[k] !== saved[k])}
         saving={save.isPending}
-        onSave={() => save.mutate({ ...form, latitude: degrees(form.latitude), longitude: degrees(form.longitude) })}
+        onSave={() => save.mutate({ ...typed, latitude: degrees(typed.latitude), longitude: degrees(typed.longitude) })}
         onUndo={() => {
           setTyped({});
-          setWrong(null);
+          setWrong({});
         }}
       />
     </>
@@ -162,7 +167,8 @@ function Logo() {
   useEffect(() => {
     fetch('/api/public/appearance')
       .then((r) => r.json())
-      .then((a: { logo?: string }) => setLogo(a.logo ?? ''))
+      // Browsers keep the picture for five minutes, and it may have just been replaced.
+      .then((a: { logo?: string }) => setLogo(a.logo ? `${a.logo}?v=${Date.now()}` : ''))
       .catch(() => {});
   }, []);
   return (

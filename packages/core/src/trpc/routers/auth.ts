@@ -571,17 +571,16 @@ export const authRouter = router({
          * digits rather than guessing one, because guessing sends a masjid's message
          * to a stranger.
          *
-         * Three digits or fewer is a cleared field too: the phone field clears to the
-         * country's dial code alone. Anything longer that is not a whole number is
-         * refused, never stored as "no number".
+         * Anything typed that is not a whole number is refused, never stored as "no
+         * number": three digits or fewer used to count as cleared, and +92 with a 5 after
+         * it took the number away while the page said it was saved.
          */
         phone: z
           .string()
           .trim()
           .max(24)
-          .transform((v) => (v.replace(/\D/g, '').length <= 3 ? '' : v))
           .refine((v) => v === '' || toDigits(v) !== null, {
-            message: 'That phone number needs a country code, e.g. +1 555 010 1234.',
+            message: "That phone number doesn't look right. Please check the country code and the number.",
           })
           .transform((v) => toDigits(v) ?? '')
           .optional(),

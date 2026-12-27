@@ -35,6 +35,8 @@ function Account({ me }: { me: RouterOutputs['auth']['me'] }) {
   const [form, setForm] = useState(saved);
   const set = (part: Partial<typeof form>) => setForm((f) => ({ ...f, ...part }));
   const dirty = form.name !== saved.name || form.email !== saved.email || form.phone !== saved.phone;
+  /** Only what was changed here is sent: the rest may have been changed on another device since. */
+  const changed = (field: keyof typeof form) => (form[field] === saved[field] ? undefined : form[field].trim());
 
   const save = trpc.auth.updateProfile.useMutation({
     onMutate: () => form,
@@ -81,12 +83,12 @@ function Account({ me }: { me: RouterOutputs['auth']['me'] }) {
         saving={save.isPending}
         onSave={() =>
           save.mutate({
-            name: form.name.trim() || undefined,
-            email: form.email.trim() || undefined,
-            // Sent even when blank, so clearing the box actually removes the number:
+            name: changed('name') || undefined,
+            email: changed('email') || undefined,
+            // Sent even when emptied, so clearing the box actually removes the number:
             // `undefined` would mean "leave it alone" and the field would look cleared
             // while alerts kept going to the old phone.
-            phone: form.phone.trim(),
+            phone: changed('phone'),
           })
         }
         onUndo={() => setForm(saved)}

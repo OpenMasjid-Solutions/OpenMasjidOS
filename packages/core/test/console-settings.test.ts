@@ -137,6 +137,19 @@ test('WHAT IS TYPED WHILE A SAVE RUNS IS KEPT', () => {
     assert.ok(src(file).includes(refill), `${file}: the answer must not replace what was typed since`);
 });
 
+test('A FORM SENDS ONLY WHAT WAS CHANGED IN IT, so an old page puts nothing back', () => {
+  assert.match(src('ProfilePane.tsx'), /save\.mutate\(\{ \.\.\.typed, /);
+  const account = src('AccountPane.tsx');
+  for (const field of ['name', 'email', 'phone']) assert.ok(account.includes(`${field}: changed('${field}')`), field);
+});
+
+test('KEYS TYPED IN A DIALOG ARE ASKED ABOUT before Back or a reload loses them', () => {
+  // All of them lock Escape and a click outside for it: whatever does that must say so to LeaveGuard too.
+  const typing = [...files.keys()].filter((f) => /locked=\{[^}]*\btyped\b/.test(src(f)));
+  assert.deepEqual(typing.sort(), ['ScheduledBackupPanel.tsx', 'SslSection.tsx', 'StripePanel.tsx']);
+  for (const f of typing) assert.match(src(f), /useEffect\(\(\) => \(typed \? markUnsaved\(\) : undefined\), \[typed\]\);/, f);
+});
+
 test('the Save bar only offers what is still on the page', () => {
   // Both sit in a part that can go while something in it is typed and not saved.
   assert.match(src('AdvancedPane.tsx'), /dirty=\{!!backups\.data\?\.configured && retention !== undefined/);
@@ -194,6 +207,9 @@ test('the logo is only asked for when there is one', () => {
   const pane = src('AppearancePane.tsx');
   assert.match(pane, /setPresent\(!!a\.logo\)/);
   assert.match(pane, /\{present \? \(\s*<img/, 'the picture must wait until we know there is one');
+  // The route lets a browser keep it for five minutes: a new logo still looked like the old one.
+  assert.match(pane, /useState\(Date\.now\)/);
+  assert.match(src('ProfilePane.tsx'), /\$\{a\.logo\}\?v=\$\{Date\.now\(\)\}/);
 });
 
 test('the words on these pages are plain ones', () => {

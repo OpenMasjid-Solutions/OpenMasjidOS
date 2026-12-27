@@ -44,7 +44,8 @@ function BrandingPanel() {
       gone = true;
     };
   }, []);
-  const [ver, setVer] = useState(0); // cache-buster so a replace/remove reloads the preview
+  // Browsers keep the picture for five minutes: new for every visit, and for every upload.
+  const [ver, setVer] = useState(Date.now);
 
   async function upload(file: File) {
     setUploading(true);

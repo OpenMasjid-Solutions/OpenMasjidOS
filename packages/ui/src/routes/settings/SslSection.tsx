@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { trpc } from '../../lib/trpc';
 import { errorText } from '../../lib/errors';
@@ -10,6 +10,7 @@ import { TextArea } from '../../console/fields';
 import { FormRow } from '../../console/FormRow';
 import { Notice } from '../../console/Notice';
 import { showToast } from '../../console/Toast';
+import { markUnsaved } from '../../console/unsaved';
 import { Row } from './shared';
 
 export function SslSection() {
@@ -22,6 +23,8 @@ export function SslSection() {
   const [askRegenerate, setAskRegenerate] = useState(false);
   const [cert, setCert] = useState('');
   const [key, setKey] = useState('');
+  const typed = !!cert || !!key;
+  useEffect(() => (typed ? markUnsaved() : undefined), [typed]);
   // A private key is not kept in the page once its box has closed.
   function closeUpload() {
     setUploadOpen(false);
@@ -118,7 +121,7 @@ export function SslSection() {
         onClose={closeUpload}
         title={t('settings.sslUploadTitle')}
         // A click beside it must not throw away what was pasted.
-        locked={setCustom.isPending || !!cert || !!key}
+        locked={setCustom.isPending || typed}
         actions={
           <>
             <Button kind="quiet" disabled={setCustom.isPending} onClick={closeUpload}>

@@ -18,9 +18,11 @@ const t = initTRPC.context<Context>().create({
   // `[{"code":"too_small",…}]`). Surface the first issue's friendly, already-
   // localized message instead, so every form shows a clean error.
   errorFormatter({ shape, error }) {
-    const first = error.cause instanceof ZodError ? error.cause.issues[0] : undefined;
-    // `field`: the box it is about, so a form can say it there.
-    return { ...shape, message: first?.message || shape.message, data: { ...shape.data, field: first?.path[0] } };
+    const issues = error.cause instanceof ZodError ? error.cause.issues : [];
+    // What is wrong with each box, so a form can say it there.
+    const fields: Record<string, string> = {};
+    for (const { path, message } of issues) if (path.length > 0) fields[String(path[0])] ??= message;
+    return { ...shape, message: issues[0]?.message || shape.message, data: { ...shape.data, fields } };
   },
 });
 

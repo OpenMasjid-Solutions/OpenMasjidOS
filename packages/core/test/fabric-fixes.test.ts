@@ -399,7 +399,6 @@ test("THE MASJID'S DETAILS ARE CHECKED, and every one may be left empty", async 
       longitude: 180,
     },
   );
-  assert.equal((await saveMasjid({ phone: '+44' })).phone, '', 'the country picked and no number is no number');
 
   const kept = settingsStore.getSettings().masjid;
   const bad: Array<[Partial<Record<keyof typeof EMPTY, unknown>>, RegExp]> = [
@@ -412,6 +411,8 @@ test("THE MASJID'S DETAILS ARE CHECKED, and every one may be left empty", async 
     [{ currency: '£' }, /^The currency is three letters/],
     [{ email: 'office@' }, /valid email/],
     [{ phone: '0113 496 0000' }, /country code/],
+    [{ phone: '4412' }, /check the country code and the number/], // +44 was picked: it is not the code that is missing
+    [{ phone: '925' }, /check the country code and the number/], // this one was dropped, and the page said "saved"
     [{ website: 'ftp://example.org' }, /website/],
     [{ website: 'javascript:alert(1)' }, /website/],
     [{ website: 'https://someone:secret@example.org' }, /website/],
@@ -437,11 +438,35 @@ test("THE MASJID'S DETAILS ARE CHECKED, and every one may be left empty", async 
       assert.match(message, says, JSON.stringify(patch));
       assert.doesNotMatch(message, /[—–]/);
       const box = Object.keys(patch).find((k) => k !== 'latitude' || message.includes(k));
-      assert.equal(data.field, message.includes('both') ? undefined : box, JSON.stringify(patch));
+      assert.deepEqual(data.fields, message.includes('both') ? {} : { [box!]: message }, JSON.stringify(patch));
       return true;
     });
   }
   assert.deepEqual(settingsStore.getSettings().masjid, kept, 'a refused save changes nothing');
+  await saveMasjid({});
+});
+
+test('TWO WRONG BOXES ARE BOTH NAMED, and a refusal that is not about a box names none', async () => {
+  const fieldsOf = async (call: Promise<unknown>) => {
+    const error = (await call.then(() => assert.fail('it was accepted'), (e: unknown) => e)) as never;
+    const shape = { message: 'raw', code: -32600, data: { code: 'BAD_REQUEST', httpStatus: 400 } } as const;
+    return settingsRouter._def._config.errorFormatter({ error, shape, type: 'mutation', path: 'saveMasjid', input: {}, ctx: undefined }).data.fields;
+  };
+  assert.deepEqual(Object.keys(await fieldsOf(saveMasjid({ email: 'bad', latitude: 999, longitude: 0 }))).sort(), ['email', 'latitude']);
+  const signedOut = settingsRouter.createCaller({ ...(dashboardContext() as object), username: null } as never);
+  assert.deepEqual(await fieldsOf(signedOut.get()), {});
+});
+
+test('SAVING ONE FIELD OF THE PROFILE LEAVES THE OTHERS AS ANOTHER DEVICE SAVED THEM', async () => {
+  // The page sent all of it: one left open since before put the old email and number back.
+  await saveMasjid({ name: 'Masjid A', email: 'new@example.org', phone: '447700900999', latitude: 53.8, longitude: -1.5 });
+  const part = settingsRouter.createCaller(dashboardContext()).saveMasjid;
+  const now = { ...EMPTY, name: 'Masjid B', email: 'new@example.org', phone: '447700900999', latitude: 53.8, longitude: -1.5 };
+  assert.deepEqual(await part({ name: 'Masjid B' }), now, 'and the answer is all of it, for the page to show');
+  // Half of a place is no place, whatever the other half on file is.
+  for (const half of [{ latitude: 51.5 }, { longitude: 0 }, { latitude: null }, { latitude: null, longitude: 0 }])
+    await assert.rejects(part(half), /both the latitude and the longitude/, JSON.stringify(half));
+  assert.deepEqual(await part({ latitude: null, longitude: null }), { ...now, latitude: null, longitude: null });
   await saveMasjid({});
 });
 
