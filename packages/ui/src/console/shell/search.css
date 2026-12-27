@@ -12,7 +12,7 @@
     inline-size: 200px;
     block-size: var(--control-h);
     padding-inline: var(--gap);
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--control-line);
     background: var(--bg);
     color: var(--text-3);
   }

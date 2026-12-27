@@ -28,7 +28,8 @@
 .dash__calm { display: flex; align-items: center; gap: var(--gap); }
 .dash__calm > .c-icon { color: var(--ok); }
 .dash__screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--gap) calc(var(--gap) * 4); }
-.dash__screens > li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-content: start; align-items: center; gap: 0 calc(var(--gap) * 1.25); min-inline-size: 0; }
+.dash__screens > li { display: grid; grid-template-columns: auto fit-content(60%) minmax(0, 1fr); align-content: start; align-items: center; gap: 0 calc(var(--gap) * 1.25); min-inline-size: 0; }
+.dash__screens > li > button { min-inline-size: 0; }
 .dash__screens > li > .dash__name { color: var(--text-1); text-align: end; }
 .dash__screens .dash__hint { grid-column: 2 / -1; margin-block: 0; }
 
@@ -86,7 +87,6 @@
 .dash__disk > i { display: block; block-size: 100%; background: var(--cat-1); }
 
 @media (pointer: coarse) {
-  .dash :is(a.c-kv, .c-kv:has(.c-link)) { min-block-size: 44px; }
   .dash__counts > a::after { content: ''; position: absolute; inset: calc(50% - 22px) -8px; }
   .dash__counts { margin-block: calc(var(--gap) * 1.75); }
   .dash__needs a, .dash__screens button { min-block-size: 44px; }

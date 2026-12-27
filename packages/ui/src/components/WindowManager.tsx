@@ -106,7 +106,7 @@ function WindowFrame({ win, zIndex }: { win: WindowState; zIndex: number }) {
       <div className={cn('win', win.wide && 'win--wide')} style={win.fullscreen ? { width: '100%', height: '100%', maxHeight: 'none' } : undefined}>
         <header className="win-head" onPointerDown={startDrag} onDoubleClick={(e) => onButton(e) || toggleFullscreen(win.id)}>
           <h2 className="win-title">
-            {win.icon}
+            <span aria-hidden>{win.icon}</span>
             <span dir="auto">{win.title}</span>
           </h2>
           <IconButton icon={Minus} label={t('windows.minimize')} onClick={() => minimize(win.id)} />

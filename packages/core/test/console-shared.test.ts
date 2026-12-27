@@ -316,8 +316,17 @@ test('A FINGER GETS 44px ON EVERY TEXT LINK, and a switch keeps its words in', (
   assert.match(finger, /\.c-link, \.c-details summary \{ position: relative; \}/);
   assert.match(finger, /\.c-link::after, \.c-details summary::after \{[^}]*inset: calc\(50% - 22px\) min\(0px, 50% - 22px\);/);
   assert.match(finger, /\.c-cell > \.c-link \{[^}]*min-inline-size: 44px; min-block-size: 44px;/, 'a cell clips the unseen margin');
+  assert.match(finger, /\n {2}:is\(a\.c-kv, \.c-kv:has\(\.c-link\)\) \{ min-block-size: 44px; \}/, 'in a list the next row would cover the margin');
   assert.match(finger, /\.c-seg button \{ flex: 1 0 44px; \}/);
   assert.doesNotMatch(css, /\.c-seg button[^{]*\{[^}]*min-inline-size/, 'it would replace the width of the words');
+});
+
+test('A MESSAGE NEVER LIES OVER UNDO AND SAVE, and a tap on it does not keep it there', () => {
+  const toast = read('console/Toast.tsx');
+  assert.match(toast, /for \(const bar of document\.querySelectorAll\('\.c-savebar'\)\)/);
+  assert.match(toast, /\}, \[list, unsaved\]\);/, 'asked again when a message or a bar comes or goes');
+  assert.match(toast, /onPointerEnter=\{\(e\) => setHeld\(e\.pointerType === 'mouse'\)\}/);
+  assert.doesNotMatch(toast, /onMouse/, 'a tap fires those too');
 });
 
 test('a hint and an error sit where the drawings have them', () => {

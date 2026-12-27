@@ -293,7 +293,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .win-head { flex: none; display: flex; align-items: center; min-block-size: 40px; padding-inline: var(--pad) calc(var(--gap) / 2); border-block-end: 1px solid var(--line); background: var(--surface-2); cursor: grab; user-select: none; touch-action: none; }
 .win-head:active { cursor: grabbing; }
 .win-title { flex: 1; display: flex; align-items: center; gap: var(--gap); min-inline-size: 0; color: var(--text-1); font-size: var(--fs-title); font-weight: 600; }
-.win-title > svg { flex: none; }
+.win-title > [aria-hidden] { flex: none; }
 .win-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .win-head .c-iconbtn:hover:not(:disabled) { background: var(--surface-1); }
 .win-body { flex: 1; display: flex; flex-direction: column; gap: var(--pad); min-block-size: 0; overflow: auto; padding: calc(var(--gap) * 2); }
@@ -354,6 +354,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   /* A line of their own in a form is as tall as the finger needs: the next line would cover the margin. */
   .c-row__label:has(.c-info) { align-items: center; min-block-size: 44px; }
   .c-row__control > .c-link { display: inline-flex; align-items: center; min-block-size: 44px; }
+  :is(a.c-kv, .c-kv:has(.c-link)) { min-block-size: 44px; }
 }
 
 /* ── List pages: page, filters, table, detail panel ────── */
