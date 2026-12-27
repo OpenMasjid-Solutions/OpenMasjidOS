@@ -3,6 +3,10 @@
 
 # Design-system unification — prerequisites and cost
 
+> **A record of September 2026, not of how the dashboard looks now.** The console redesign has since
+> removed the wallpapers, the frosted glass, the dock, the app cards and the second typeface. How it looks
+> today: [THEMING.md](../THEMING.md).
+
 **Status:** planning. No code has been changed. Nothing here is committed to any repo.
 **Decision taken 2026-09-18:** React Bits Pro is **not** being adopted (see §1). The suite
 unifies on **shadcn/ui + Radix + Tailwind v4**, which are MIT/ISC and AGPL-compatible.

@@ -1370,7 +1370,7 @@ Every label and message uses plain, warm, non-technical language. The user is a 
   - **What is served over the tunnel is an ALLOW-LIST, not "everything that is not an app".** `isDashboardPath` claims `/`, the first segments in `DASHBOARD_SEGMENTS` (`trpc`, `assets` and the UI's
     own routes: `store`, `apps`, `files`, `settings`, `topology`, `devices`, `activity`, `alerts`, `open`,
     `design-system`), the built UI's root files (`/index.html`,
-    `/favicon.svg`, `/ambient.mp4`) and the dashboard's own API routes, `DASHBOARD_API` (`/api/update`,
+    `/favicon.svg`) and the dashboard's own API routes, `DASHBOARD_API` (`/api/update`,
     `/api/apps/update`, `/api/files`, `/api/terminal`, `/api/backup`, `/api/restore`, `/api/branding/logo`), and
     nothing else — in particular not the Fabric, `/api/auth/session`, health or readiness, and a near miss like
     `/api/backups` is not `/api/backup`. The sockets have their own, narrower list (`DASHBOARD_SOCKETS`, below). Two
