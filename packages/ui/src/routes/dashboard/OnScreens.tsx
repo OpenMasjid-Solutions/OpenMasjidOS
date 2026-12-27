@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /** What each screen shows now, and what it changes to next. */
+import { memo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../../console/Card';
@@ -13,7 +14,7 @@ import type { useTopology } from '../../topology/useTopology';
 import { useDeviceWords } from '../../topology/words';
 import { Name, usePlace } from './parts';
 
-export function OnScreens({ topology, apps }: { topology: ReturnType<typeof useTopology>['data']; apps: InstalledApp[] | undefined }) {
+export const OnScreens = memo(function OnScreens({ topology, apps }: { topology: ReturnType<typeof useTopology>['data']; apps: InstalledApp[] | undefined }) {
   const { t } = useTranslation();
   const words = useDeviceWords();
   const navigate = useNavigate();
@@ -58,4 +59,4 @@ export function OnScreens({ topology, apps }: { topology: ReturnType<typeof useT
       </ul>
     </Card>
   );
-}
+});

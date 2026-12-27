@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /** Everything somebody should see to, worst first. Each row goes to the place where that is done. */
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, CircleCheck } from 'lucide-react';
@@ -27,7 +27,7 @@ interface Need {
   tone: 'offline' | 'attention';
   to: string;
   title: string;
-  body?: ReactNode;
+  body?: string | null | (string | false)[];
   /** Done right here, beside the way to the place. */
   action?: ReactNode;
   device?: boolean;
@@ -36,13 +36,15 @@ interface Need {
 interface AttentionProps {
   /** Undefined while it is on its way, null when nobody could tell. */
   diskPercent: number | null | undefined;
-  apps: { data: InstalledApp[] | undefined; isError: boolean };
-  topology: ReturnType<typeof useTopology>;
+  apps: InstalledApp[] | undefined;
+  topology: ReturnType<typeof useTopology>['data'];
+  /** Whether the apps or the devices couldn't be asked about. */
+  failed: boolean;
   /** The rest of the page has its answers. Asking WhatsApp's gateway can take 15 seconds, and questions asked together wait for each other. */
   ready: boolean;
 }
 
-export function Attention({ diskPercent, apps, topology, ready }: AttentionProps) {
+export const Attention = memo(function Attention({ diskPercent, apps, topology, failed, ready }: AttentionProps) {
   const { t, i18n } = useTranslation();
   const { clock24h, timezone } = usePrefs();
   const words = useDeviceWords();
@@ -57,12 +59,12 @@ export function Attention({ diskPercent, apps, topology, ready }: AttentionProps
   const tunnel = trpc.cloudflare.status.useQuery();
   const alerts = trpc.alerts.list.useQuery(undefined, { ...SLOW, enabled: ready });
   const channels = useAlertChannels({ ...SLOW, enabled: ready });
-  const { apps: asked = [], devices = [], links = [] } = topology.data ?? {};
+  const { apps: asked = [], devices = [], links = [] } = topology ?? {};
   const kiosks = devices.some((d) => d.kind === 'kiosk');
   const stripe = trpc.stripe.status.useQuery(undefined, { ...SLOW, enabled: kiosks });
 
   const needs: Need[] = [];
-  const say = (key: string, tone: Need['tone'], to: string, title: string, body?: ReactNode, more?: Pick<Need, 'action' | 'device'>) =>
+  const say = (key: string, tone: Need['tone'], to: string, title: string, body?: Need['body'], more?: Pick<Need, 'action' | 'device'>) =>
     needs.push({ key, tone, to, title, body, ...more });
 
   const left = restore.data;
@@ -72,12 +74,12 @@ export function Attention({ diskPercent, apps, topology, ready }: AttentionProps
       'offline',
       '/apps',
       t('dashboard.restoreReportTitle'),
-      <>
-        {left.appsWithoutData.length > 0 && <p>{t('dashboard.restoreReportNoData', { apps: left.appsWithoutData.join(', ') })}</p>}
-        {left.appsNotStarted.length > 0 && <p>{t('dashboard.restoreReportNotStarted', { apps: left.appsNotStarted.join(', ') })}</p>}
-        {left.appsNotPaused.length > 0 && <p>{t('dashboard.restoreReportNotPaused', { apps: left.appsNotPaused.join(', ') })}</p>}
-        {dismiss.isError && <p>{errorText(dismiss.error, t('errors.generic'))}</p>}
-      </>,
+      [
+        left.appsWithoutData.length > 0 && t('dashboard.restoreReportNoData', { apps: left.appsWithoutData.join(', ') }),
+        left.appsNotStarted.length > 0 && t('dashboard.restoreReportNotStarted', { apps: left.appsNotStarted.join(', ') }),
+        left.appsNotPaused.length > 0 && t('dashboard.restoreReportNotPaused', { apps: left.appsNotPaused.join(', ') }),
+        dismiss.isError && errorText(dismiss.error, t('errors.generic')),
+      ],
       {
         action: (
           <Button size="sm" busy={dismiss.isPending} onClick={() => dismiss.mutate()}>
@@ -119,11 +121,9 @@ export function Attention({ diskPercent, apps, topology, ready }: AttentionProps
       '/settings/advanced',
       t('console.attention.backupFailed'),
       [
-        copy.lastRunAt && t('console.dashboard.backupsFailed', format(new Date(copy.lastRunAt), clock24h, timezone)),
+        !!copy.lastRunAt && t('console.dashboard.backupsFailed', format(new Date(copy.lastRunAt), clock24h, timezone)),
         !copy.enabled && t('console.dashboard.backupsOff'),
-      ]
-        .filter(Boolean)
-        .join(' '),
+      ],
     );
   else if (copy && !copy.configured) say('backup', 'attention', '/settings/advanced', t('console.attention.backupNone'), t('console.dashboard.backupsNone'));
   else if (copy && !copy.enabled) say('backup', 'attention', '/settings/advanced', t('console.attention.backupOff'), t('console.dashboard.backupsOff'));
@@ -132,13 +132,13 @@ export function Attention({ diskPercent, apps, topology, ready }: AttentionProps
     say('remote', 'offline', '/settings/remote', t('console.attention.remote'), t('console.attention.remoteBody'));
   if (stripe.data?.some((a) => !a.online)) say('stripe', 'offline', '/settings/payments', t('console.attention.stripe'), t('console.attention.stripeBody'));
 
-  for (const app of apps.data ?? [])
+  for (const app of apps ?? [])
     if (app.review)
       say(`review:${app.id}`, 'attention', `/apps/${encodeURIComponent(app.id)}`, t('console.attention.held', { app: shortName(app) }), t('console.attention.heldBody'));
   // What such an app has is not known, so none of it is in the rows under these.
   for (const app of asked) {
     if (app.status === 'ok') continue;
-    const mine = apps.data?.find((a) => a.id === app.id);
+    const mine = apps?.find((a) => a.id === app.id);
     if (mine?.review) continue;
     const to = `/apps/${encodeURIComponent(app.id)}`;
     const name = { app: shortName(app) };
@@ -161,9 +161,9 @@ export function Attention({ diskPercent, apps, topology, ready }: AttentionProps
   }
 
   const { shown, more } = worstOf(needs);
-  const all = [restore, whatsapp, backups, tunnel, alerts, topology];
-  const waiting = diskPercent === undefined || (!apps.data && !apps.isError) || all.some((q) => q.isPending);
-  const failed = diskPercent === null || apps.isError || stripe.isError || all.some((q) => q.isError) || channels.some((c) => c.on === undefined);
+  const others = [restore, whatsapp, backups, tunnel, alerts];
+  const unsure = failed || diskPercent === null || stripe.isError || others.some((q) => q.isError) || channels.some((c) => c.on === undefined);
+  const waiting = diskPercent === undefined || others.some((q) => q.isPending) || (!failed && (!apps || !topology));
 
   return (
     <Card title={t('console.attention.title')}>
@@ -175,7 +175,7 @@ export function Attention({ diskPercent, apps, topology, ready }: AttentionProps
                 <StatusDot status={n.tone} label={words.state(n.tone)} />
                 <span>
                   <strong>{n.title}</strong>
-                  {n.body && <span className="dash__hint">{n.body}</span>}
+                  {[n.body].flat().map((said) => said && <span key={said}>{said}</span>)}
                 </span>
                 <ChevronRight className="c-icon flip-rtl" aria-hidden />
               </Link>
@@ -195,9 +195,9 @@ export function Attention({ diskPercent, apps, topology, ready }: AttentionProps
       ) : (
         <p className="dash__calm">
           <CircleCheck className="c-icon" aria-hidden />
-          {failed ? t('console.attention.clearSoFar') : t('console.attention.clear')}
+          {unsure ? t('console.attention.clearSoFar') : t('console.attention.clear')}
         </p>
       )}
     </Card>
   );
-}
+});

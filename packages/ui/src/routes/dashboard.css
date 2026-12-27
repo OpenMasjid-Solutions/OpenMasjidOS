@@ -1,20 +1,36 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 /* Copyright (C) 2026 OpenMasjid-Solutions */
 .dash { display: grid; grid-template: auto 1fr / 280px minmax(0, 1fr); gap: var(--gap); align-items: start; }
-/* First in the page, above the chart. The column beside them runs past both rows. */
-.dash__notices { grid-column: 2; }
+/* "Needs attention": first in the page, above the charts. The column beside it runs past both rows. */
+.dash > .c-card { grid-column: 2; }
 .dash__side { grid-area: 1 / 1 / span 2; }
 .dash__main { grid-column: 2; }
-.dash__notices, .dash__side, .dash__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+.dash__side, .dash__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 .dash h2 { color: var(--text-1); }
 .dash__soon { display: inline-block; inline-size: 64px; vertical-align: middle; }
 .dash__rule { margin-block: var(--gap); border: 0; border-block-start: 1px solid var(--line); }
-.dash__rule--wide { margin-block: var(--pad); }
 .dash__hint { margin-block: 2px var(--gap); color: var(--text-4); font-size: var(--fs-small); text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }
 .dash__about { color: var(--text-4); font-size: var(--fs-small); }
 .dash__name { display: block; overflow: hidden; min-inline-size: 0; text-overflow: ellipsis; white-space: nowrap; }
 .dash button.c-link { white-space: nowrap; }
 .dash .c-kv__value:has(> .c-link) { flex: none; }
+
+/* ── What needs attention, and what is on the screens ──── */
+.dash__needs > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--pad); }
+.dash__needs > li + li { border-block-start: 1px solid var(--line); }
+.dash__needs a:not(.c-link) { display: flex; flex: 1; align-items: center; gap: calc(var(--gap) * 1.25); min-inline-size: min(100%, 220px); padding-block: var(--gap); color: var(--text-3); }
+.dash__needs a:not(.c-link):hover { background: var(--surface-1); }
+.dash__needs a > span:not(.c-status) { flex: 1; min-inline-size: 0; }
+.dash__needs a > span > * { display: block; overflow-wrap: anywhere; text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }
+.dash__needs a > span > span { font-size: var(--fs-small); }
+.dash__needs strong { color: var(--text-1); font-weight: 500; }
+.dash__needs .c-link { padding-block: var(--gap); }
+.dash__calm { display: flex; align-items: center; gap: var(--gap); }
+.dash__calm > .c-icon { color: var(--ok); }
+.dash__screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--gap) calc(var(--gap) * 4); }
+.dash__screens > li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-content: start; align-items: center; gap: 0 calc(var(--gap) * 1.25); min-inline-size: 0; }
+.dash__screens > li > .dash__name { color: var(--text-1); text-align: end; }
+.dash__screens .dash__hint { grid-column: 2 / -1; margin-block: 0; }
 
 /* ── This server ───────────────────────────────────────── */
 .dash__head { display: flex; align-items: center; gap: var(--gap); }
@@ -57,11 +73,6 @@
 .dash__fleet h2 { margin-block-end: var(--gap); color: var(--text-3); }
 .dash__tiles { display: flex; flex-wrap: wrap; gap: calc(var(--gap) / 2); }
 .dash__health { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--gap) calc(var(--gap) * 2.5); }
-.dash__warning { display: flex; align-items: center; gap: var(--gap); color: var(--warn); }
-.dash__warning > span { flex: 1; min-inline-size: 0; text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }
-/* As tall as the line it is on. */
-.dash__warning > :is(.c-iconbtn, .c-btn) { margin-block: calc(var(--gap) * -.75); }
-.dash__warning > .c-iconbtn { margin-inline-end: calc(var(--gap) * -.75); color: inherit; }
 
 /* ── What is using what ────────────────────────────────── */
 .dash__pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--gap); }
@@ -76,8 +87,9 @@
   .dash :is(a.c-kv, .c-kv:has(.c-link)) { min-block-size: 44px; }
   .dash__counts > a::after { content: ''; position: absolute; inset: calc(50% - 22px) -8px; }
   .dash__counts { margin-block: calc(var(--gap) * 1.75); }
+  .dash__needs a, .dash__screens button { min-block-size: 44px; }
 }
 @media (max-width: 899.98px) {
   .dash { grid-template: none / minmax(0, 1fr); }
-  .dash__notices, .dash__side, .dash__main { grid-area: auto; }
+  .dash > .c-card, .dash__side, .dash__main { grid-area: auto; }
 }

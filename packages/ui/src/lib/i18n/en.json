@@ -139,8 +139,7 @@
     "whatsappDownTitle": "WhatsApp needs linking again",
     "whatsappDownBody": "Your phone was signed out of WhatsApp, so messages are not going out. They are being held safely until you link it again.",
     "whatsappDownBodyHeld_one": "Your phone was signed out of WhatsApp, so messages are not going out. {{count}} is being held safely until you link it again.",
-    "whatsappDownBodyHeld_other": "Your phone was signed out of WhatsApp, so messages are not going out. {{count}} are being held safely until you link it again.",
-    "whatsappDownAction": "Link phone again"
+    "whatsappDownBodyHeld_other": "Your phone was signed out of WhatsApp, so messages are not going out. {{count}} are being held safely until you link it again."
   },
   "actions": {
     "open": "Open",
@@ -1490,12 +1489,10 @@
       "onScreens": "On screens now",
       "seeAll": "See all",
       "backupsNone": "Keep a copy of your settings and app data somewhere safe.",
-      "backupsSetUp": "Set up backups",
       "backupsOff": "Backups are set up, but turned off. No new copies are being made.",
       "backupsFailed": "The backup on {{date}} at {{time}} didn't finish. Your newest copy is older than that.",
       "backupsNever": "No backup yet",
       "backupsFirst": "The first one will run by itself, or you can start it now.",
-      "backupsOpen": "Go to backups",
       "chart": "What the chart shows",
       "system": "System",
       "range": "How far back",
@@ -1524,7 +1521,6 @@
       "screensOn": "Screens on",
       "kiosksOn": "Kiosks on",
       "readersConnected": "Readers connected",
-      "seeDevice": "See {{name}}",
       "deviceSays": "{{name}}: {{status}}.",
       "partSays": "{{name}}, {{part}}: {{status}}.",
       "app": "App",
