@@ -92,10 +92,11 @@ export function parseDisputeList(body: unknown): Dispute[] {
 // Stripe quotes amounts in the currency's smallest unit. Most currencies have two
 // decimal places, but not all — and dividing by 100 regardless would misreport a
 // Gulf masjid's KWD by 10x and a JPY amount by 100x. Getting money wrong in an alert
-// about money is not a detail.
+// about money is not a detail. UGX and ISK have no smaller coin and are still not in the
+// list: Stripe takes them in hundredths that always end in 00.
 const ZERO_DECIMAL = new Set([
   'bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga',
-  'pyg', 'rwf', 'ugx', 'vnd', 'vuv', 'xaf', 'xof', 'xpf',
+  'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf',
 ]);
 const THREE_DECIMAL = new Set(['bhd', 'jod', 'kwd', 'omr', 'tnd']);
 
