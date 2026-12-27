@@ -374,6 +374,22 @@ manifest: its own title and text name donors and families, and are not. A sign-i
 "outside", never who, what was typed, or an address. Sign-ins are watched through two of tRPC's own
 options (`activity/sign-ins.ts`), so the sign-in code knows nothing of the log.
 
+## Is the internet working? Measured with connections, not pings
+`stats/internet.ts` opens a TCP connection to `1.1.1.1:443` and `8.8.8.8:443` every 15 seconds and times
+the answer. A real ping needs a raw socket (`cap_net_raw`), which would be one more privilege for a number
+that a connection gives just as well.
+
+- **Two addresses, so that one being down or blocked is not an outage**: the internet is down in a round
+  neither answered. An address silent for a whole minute while the other answers is left out of the loss.
+- A minute is kept as counts and a sum, not as averages, so an hour or a day adds up exactly. It is in the
+  same file and the same steps as the machine's own history (above).
+- **Not asked is not lost.** After the machine slept, or its clock jumped, or the core was too busy, there is
+  no figure for that minute. If neither address has ever answered, the page says it cannot measure rather
+  than showing an outage: a network may simply not allow it.
+- **The provider's name comes from RIPEstat**, because it is documented, needs no account and answers over
+  HTTPS: our address, the network it is in, that network's holder. Once a day. The address never leaves the
+  function that asked (CLAUDE.md §15).
+
 ## Asking the apps, on the platform's own behalf
 The dashboard shows three things only an app knows: its devices, what is on its screens, and what was
 given through it. `fabric/ask.ts` is the one way to ask, and `topology/` and `giving/` are what they do

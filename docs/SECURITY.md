@@ -27,6 +27,22 @@ assumptions and the knobs for hardening a more exposed deployment.
 - **Apps run at arm's length** as separate containers and are not trusted with
   platform internals. The compose consent gate (below) vets every app's compose.
 
+## What the machine asks the internet by itself
+
+Nothing about the masjid is sent anywhere, and there is no account and no usage reporting.
+What it does ask for, unprompted:
+
+- **The app list, new versions and what changed**, from this project's own files on GitHub.
+- **Whether the internet works, and how quickly**: a connection is opened to `1.1.1.1`
+  (Cloudflare) and `8.8.8.8` (Google) four times a minute and closed as soon as it is
+  answered. No name is looked up and nothing is sent.
+- **The internet provider's name**, once a day, from RIPEstat, the public service of the
+  internet registry RIPE NCC. Finding whose network the masjid is on takes its public
+  address, so that service sees it, as every website does. OpenMasjidOS does not keep it,
+  show it or write it in the log: only the provider's name comes out.
+- What you set up yourself, such as Stripe's list of disputes, your mail provider, the Cloudflare
+  tunnel, an off-site backup.
+
 ## Transport (HTTPS)
 
 - The dashboard is **HTTPS-forced**: it serves TLS on 443 and a plain-HTTP front
