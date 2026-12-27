@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { forwardRef, useEffect, useImperativeHandle, useRef, type ButtonHTMLAttributes } from 'react';
+import { forwardRef, useImperativeHandle, useRef, type ButtonHTMLAttributes } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { holdFocus, trailOf, useHeld } from './focus';
@@ -24,10 +24,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   const off = disabled || busy;
   const held = useHeld(el, !!disabled);
   const marked = busy || held;
-  // It may be gone when the work is done, such as "Try again" once there is something to show.
-  useEffect(() => {
-    if (busy && el.current === document.activeElement) holdFocus(trailOf(el.current));
-  }, [busy]);
   return (
     <button
       ref={el}
@@ -38,7 +34,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       aria-busy={busy || undefined}
       // The mouse, Enter, Space and submitting the form it belongs to all come through here.
       onClick={(e) => {
-        if (!off) return onClick?.(e);
+        if (!off) {
+          // It may be gone once it has done its work, such as "Clear filters" and "Try again".
+          if (el.current === document.activeElement) holdFocus(trailOf(el.current));
+          return onClick?.(e);
+        }
         e.preventDefault();
         e.stopPropagation();
       }}

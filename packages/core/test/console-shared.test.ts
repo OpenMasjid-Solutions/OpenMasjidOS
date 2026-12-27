@@ -161,7 +161,7 @@ test('A HALF-TYPED BOX IS NOT THROWN AWAY BY ESCAPE', () => {
 });
 
 test('the panel, the filters and the dialogs all go by it', () => {
-  for (const file of ['DetailPanel.tsx', 'FilterPanel.tsx']) assert.match(read(`console/${file}`), /useEscape\(/, file);
+  for (const file of ['DetailPanel.tsx', 'FilterPanel.tsx', 'shell/UpdatesPanel.tsx']) assert.match(read(`console/${file}`), /useEscape\(/, file);
   assert.match(read('console/Dialog.tsx'), /onEscapeKeyDown=\{\(e\) => \{\s*e\.stopPropagation\(\);\s*if \(keepsOpen\(e\)\) e\.preventDefault\(\);/);
 });
 
@@ -216,38 +216,38 @@ test('and not once somebody has moved on by themselves', () => {
   assert.equal(page.activeElement, action);
 });
 
-test('A BUTTON THAT GOES BECAUSE IT WAS PRESSED leaves the focus on what it filled: “Clear filters”, “Try again”', () => {
-  const React = req('react') as { createElement: (...a: unknown[]) => unknown };
-  Object.assign(globalThis, { React });
-  const { EmptyState } = req(path.join(UI, 'console', 'EmptyState.tsx')) as { EmptyState: (props: object) => { props: { children: unknown[] } } };
-  const drawn = EmptyState({ icon: 'svg', title: 'Nothing matches', children: '', action: 'Clear filters' });
-  const acts = drawn.props.children.find((c) => (c as { props?: { onFocus?: unknown } } | undefined)?.props?.onFocus) as { props: { onFocus: Listener } };
-  const { content } = listPage();
-  const empty = new El('.c-empty', content, false);
-  const box = new El('.c-empty__acts', empty, false);
-  const clear = new El('button', box);
-  clear.focus();
-  acts.props.onFocus({ target: clear, currentTarget: box });
-  empty.remove();
-  assert.equal(page.activeElement, content);
-});
-
 /* ── A button that is working ───────────────────────────── */
 
-test('A BUSY BUTTON KEEPS THE FOCUS AND STILL CANNOT RUN TWICE', () => {
+interface Drawn {
+  ref: { current: El };
+  props: { onClick: (e: object) => void };
+}
+function draw(props: object): { drawn: Drawn; html: string } {
   const React = req('react') as { createElement: (...a: unknown[]) => unknown };
   const { renderToStaticMarkup } = req('react-dom/server') as { renderToStaticMarkup: (el: unknown) => string };
   Object.assign(globalThis, { React }); // tsx turns the JSX of a file outside its tsconfig into React.createElement
-  const { Button } = req(path.join(UI, 'console', 'Button.tsx')) as {
-    Button: { render: (props: object, ref: null) => { props: { onClick: (e: object) => void } } };
-  };
+  const { Button } = req(path.join(UI, 'console', 'Button.tsx')) as { Button: { render: (props: object, ref: null) => Drawn } };
+  let drawn!: Drawn;
+  const html = renderToStaticMarkup(React.createElement(() => (drawn = Button.render({ children: 'Save', ...props }, null))));
+  return { drawn, html };
+}
+
+test('A BUTTON THAT GOES BECAUSE IT WAS PRESSED leaves the focus nearby: “Clear filters”, “Try again”, “Remove”', () => {
+  const { content } = listPage();
+  const empty = new El('.c-empty', content, false);
+  const clear = new El('button', empty);
+  const { drawn } = draw({ onClick: () => empty.remove() });
+  drawn.ref.current = clear;
+  clear.focus();
+  drawn.props.onClick({});
+  assert.equal(page.activeElement, content);
+});
+
+test('A BUSY BUTTON KEEPS THE FOCUS AND STILL CANNOT RUN TWICE', () => {
   const press = (props: object) => {
     let ran = 0;
     let stopped = 0;
-    let drawn!: ReturnType<typeof Button.render>;
-    const html = renderToStaticMarkup(
-      React.createElement(() => (drawn = Button.render({ children: 'Save', onClick: () => ran++, ...props }, null))),
-    );
+    const { drawn, html } = draw({ onClick: () => ran++, ...props });
     drawn.props.onClick({ preventDefault: () => stopped++, stopPropagation: () => stopped++ });
     return { ran, stopped, off: / disabled=""/.test(html), marked: / aria-disabled="true"/.test(html) };
   };
