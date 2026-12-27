@@ -270,6 +270,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 /* The name keeps its place when "Loading…" comes in under it. */
 .c-boot { display: grid; grid-template-rows: 1fr auto 1fr; justify-items: center; gap: var(--gap); min-block-size: 100vh; min-block-size: 100dvh; color: var(--text-3); font: var(--fs-body)/1.5 var(--font); }
 .c-boot b { grid-row: 2; color: var(--text-1); font-size: var(--fs-page); font-weight: 600; }
+.c-boot span { grid-row: 3; }
 .c-skel { display: grid; }
 .c-skel__row { display: flex; align-items: center; block-size: var(--row-h); }
 .c-skel__bar {
