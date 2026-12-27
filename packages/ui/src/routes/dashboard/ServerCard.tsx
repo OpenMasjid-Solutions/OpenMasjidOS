@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Cloud, LayoutGrid, Network, Server, Settings, Store } from 'lucide-react';
 import { Card } from '../../console/Card';
-import { stepsPath, type Value } from '../../console/charts/math';
+import { stepsPath, type Range, type Value } from '../../console/charts/math';
 import { OpenUpdates, useUpdates } from '../../console/shell/UpdatesPanel';
 import { Tag } from '../../console/Tag';
 import { Tip } from '../../console/Tip';
@@ -18,7 +18,7 @@ import { trpc } from '../../lib/trpc';
 import type { InstalledApp, StatsSnapshot } from '../../lib/types';
 import type { Device, DeviceKind } from '../../topology/devices';
 import { KIND_ICON } from '../../topology/words';
-import { Fact, LinkButton } from './parts';
+import { Fact, LinkButton, useMs } from './parts';
 
 interface ServerCardProps {
   stats: StatsSnapshot | null | undefined;
@@ -27,15 +27,19 @@ interface ServerCardProps {
   running: number | undefined;
   devices: Device[] | undefined;
   diskLow: boolean;
+  range: Range;
 }
 
-export function ServerCard({ stats, cpu, apps, running, devices = [], diskLow }: ServerCardProps) {
+export function ServerCard({ stats, cpu, apps, running, devices = [], diskLow, range }: ServerCardProps) {
   const { t } = useTranslation();
   const openUpdates = useContext(OpenUpdates);
   const { core, apps: appUpdates, appsUnsure, appsPending } = useUpdates();
   const info = trpc.system.info.useQuery();
   const tunnel = trpc.cloudflare.status.useQuery(undefined, { refetchInterval: 60_000 });
   const cf = tunnel.data;
+  // The chart's own question, for what it says about now. While another range is on its way, "now" is still what it was.
+  const internet = trpc.stats.internet.useQuery({ range }, { placeholderData: (was) => was });
+  const ms = useMs();
 
   const of = (...kinds: DeviceKind[]) => devices.filter((d) => kinds.includes(d.kind));
   const [screens, kiosks, sources] = [of('screen'), of('kiosk'), of('camera', 'encoder')];
@@ -103,6 +107,16 @@ export function ServerCard({ stats, cpu, apps, running, devices = [], diskLow }:
         : cf.enabled
           ? [t('console.settings.notConnecting'), 'offline']
           : [t('console.settings.off')];
+  const line = internet.data?.now;
+  const [online, onlineTone]: [string | null | undefined, Status?] = !internet.data
+    ? [internet.isError ? null : undefined]
+    : line?.up == null
+      ? [t('console.dashboard.notMeasured')]
+      : line.up <= 0
+        ? [t('console.internet.down'), 'offline']
+        : line.up < 1
+          ? [t('console.internet.unsteady'), 'attention']
+          : [t('console.internet.working'), 'ok'];
   const cores = stats?.cpuCores ? t('console.dashboard.cores', { count: stats.cpuCores }) : undefined;
   const processor = cores && stats?.cpuSpeedGHz ? t('console.dashboard.coresSpeed', { cores, speed: stats.cpuSpeedGHz.toFixed(1) }) : cores;
   const graph = stepsPath(cpu, 254, 40);
@@ -153,6 +167,10 @@ export function ServerCard({ stats, cpu, apps, running, devices = [], diskLow }:
         label={t('console.dashboard.temperature')}
         value={stats && (stats.cpuTempC === null ? null : t('console.dashboard.degrees', { n: stats.cpuTempC }))}
       />
+      <hr className="dash__rule" />
+      {internet.error?.data?.code !== 'NOT_FOUND' && <Fact label={t('console.internet.title')} value={online} tone={onlineTone} />}
+      {internet.data?.isp && <Fact label={t('console.internet.provider')} value={internet.data.isp} />}
+      {line?.latency != null && <Fact label={t('console.internet.speed')} value={ms(line.latency)} />}
       <hr className="dash__rule" />
       <Fact
         label={

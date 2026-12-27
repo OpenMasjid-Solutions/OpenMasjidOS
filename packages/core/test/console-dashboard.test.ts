@@ -13,6 +13,7 @@ const {
   appColours,
   arcs,
   barPath,
+  emptyNetSlot,
   emptySlot,
   fillRange,
   LIVE,
@@ -62,6 +63,10 @@ test('TIME BEFORE THE FIRST RECORD IS IN THE CHART AS NOT KNOWN, never as off', 
   ]);
   assert.deepEqual({ outages, lastOff, since }, { outages: 1, lastOff: T0 + 2 * MIN, since: T0 });
   assert.deepEqual(fillRange({ stepSec: 60, points: [] }, '1h', emptySlot), []);
+  // The internet's chart says the same of its own: nothing measured is not "nothing lost" and not "not working".
+  const net = fillRange({ stepSec: 60, points: [{ t: T0, latency: 20, loss: 0, up: 1 }] }, '1h', emptyNetSlot);
+  assert.deepEqual(net[58], { t: T0 - MIN, latency: null, loss: null, up: null });
+  assert.equal(uptime(net).outages, 0);
 });
 
 test('the uptime strip: off, off for part of it, and on, with an outage counted once however long', () => {

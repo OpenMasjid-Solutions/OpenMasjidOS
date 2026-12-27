@@ -34,11 +34,14 @@
 
 /* ── Chart ─────────────────────────────────────────────── */
 .dash__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); margin-block-end: var(--gap); }
-.dash__bar > .c-seg:first-child { margin-inline-end: auto; }
+.dash__bar > :is(.c-seg, h2):first-child { margin-inline-end: auto; }
 .dash__keys { display: flex; gap: var(--gap); }
 .dash__keys .c-check > span { display: flex; }
 .dash__bar > h2 { font-weight: 600; }
 .dash .c-strip { margin-block-start: calc(var(--gap) * 1.25); }
+/* What the strip says, and whose line it is. As wide as the strip (charts.css). */
+.dash__strip { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--pad); margin: calc(var(--gap) * .75) 8px 0 34px; color: var(--text-3); font-size: var(--fs-small); }
+.dash__strip > bdi { color: var(--text-1); }
 .dash__failed { display: grid; place-content: center; justify-items: center; gap: var(--pad); text-align: center; }
 
 /* ── Tiles and health ──────────────────────────────────── */

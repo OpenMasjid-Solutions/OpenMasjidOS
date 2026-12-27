@@ -13,6 +13,7 @@ import { TechnicalDetails } from '../../console/Notice';
 import { Segmented } from '../../console/Segmented';
 import { Skeleton } from '../../console/Skeleton';
 import type { Status } from '../../console/types';
+import { cn } from '../../lib/cn';
 import { errorText } from '../../lib/errors';
 import { usePrefs } from '../../lib/prefs';
 import type { InstalledApp, RouterOutputs } from '../../lib/types';
@@ -83,12 +84,30 @@ export function Failed({ title, body, query }: FailedProps) {
 }
 
 /** As tall as the chart that is coming. */
-export function ChartSoon() {
+export function ChartSoon({ short }: { short?: boolean }) {
   return (
-    <div className="c-chart">
-      <Skeleton rows={8} />
+    <div className={cn('c-chart', short && 'c-chart--short')}>
+      <Skeleton rows={short ? 5 : 8} />
     </div>
   );
+}
+
+export function ChartFailed({ query, short }: { query: Asked; short?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <div className={cn('c-chart dash__failed', short && 'c-chart--short')}>
+      <p>{t('console.dashboard.chartFailed')}</p>
+      <Button busy={query.isFetching} onClick={() => void query.refetch()}>
+        {t('common.tryAgain')}
+      </Button>
+    </div>
+  );
+}
+
+/** "24 ms", and "2.4 ms" where a whole one would say too little. */
+export function useMs() {
+  const { t } = useTranslation();
+  return (n: number) => t('console.internet.value', { n: n < 10 ? n : Math.round(n) });
 }
 
 export const Swatch = ({ color }: { color: string }) => <i className="dash__swatch" style={{ background: color }} aria-hidden />;

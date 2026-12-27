@@ -26,6 +26,7 @@ import { useTopology } from '../topology/useTopology';
 import { useDeviceWords } from '../topology/words';
 import { Health, Tiles } from './dashboard/Fleet';
 import { History } from './dashboard/History';
+import { Internet } from './dashboard/Internet';
 import { Failed, LinkButton, Name, usePlace } from './dashboard/parts';
 import { ServerCard } from './dashboard/ServerCard';
 import { AppUse, StorageUse } from './dashboard/Use';
@@ -97,11 +98,12 @@ export function Dashboard() {
       <div className="dash">
         <Notices diskFull={diskLow ? diskPercent : null} />
         <div className="dash__side">
-          <ServerCard stats={stats} cpu={cpu} apps={apps ?? (installed.isError ? null : undefined)} running={running} devices={topology.data?.devices} diskLow={diskLow} />
+          <ServerCard stats={stats} cpu={cpu} apps={apps ?? (installed.isError ? null : undefined)} running={running} devices={topology.data?.devices} diskLow={diskLow} range={range} />
           <OnScreens topology={topology.data} />
           <Backups />
         </div>
         <div className="dash__main">
+          <Internet range={range} onRange={setRange} />
           <History live={recorded || hour.isPending ? null : { samples, asked: first }} range={range} onRange={setRange} />
           {apps ? (
             apps.length > 0 ? (

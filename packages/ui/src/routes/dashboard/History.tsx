@@ -3,7 +3,6 @@
 /** The processor, the memory and the storage over time. */
 import { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../console/Button';
 import { Card } from '../../console/Card';
 import { Legend } from '../../console/charts/Chart';
 import { LineChart } from '../../console/charts/LineChart';
@@ -13,7 +12,7 @@ import { Checkbox } from '../../console/fields';
 import { Segmented } from '../../console/Segmented';
 import { usePrefs } from '../../lib/prefs';
 import { trpc } from '../../lib/trpc';
-import { ChartSoon, RangePicker, useChartTimes, type Asked } from './parts';
+import { ChartFailed, ChartSoon, RangePicker, useChartTimes, type Asked } from './parts';
 
 interface HistoryProps {
   /** What this page has seen for itself, from a server that keeps no history. */
@@ -87,12 +86,7 @@ export const History = memo(function History({ live, range, onRange }: HistoryPr
           {!live && <Uptime slots={slots} />}
         </>
       ) : asked.isError ? (
-        <div className="c-chart dash__failed">
-          <p>{t('console.dashboard.chartFailed')}</p>
-          <Button busy={asked.isFetching} onClick={() => void asked.refetch()}>
-            {t('common.tryAgain')}
-          </Button>
-        </div>
+        <ChartFailed query={asked} />
       ) : (
         <ChartSoon />
       )}
