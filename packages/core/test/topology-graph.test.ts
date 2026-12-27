@@ -336,3 +336,10 @@ test('A SCREEN\'S NEXT CHANGE, IN WORDS: when, what and why, and never a guess',
   // The id is the app's own: another app's device with the same id is not it.
   assert.equal(words.nextChange({ ...main, app: { ...main.app, id: 'signs' }, next: { at, contentId: 'enc-lec', why: 'schedule' } }, devices, []), `${time}. On a schedule`);
 });
+
+test('THE MAP MEASURES ITS NODES AGAINST WHAT WAS DRAWN, or an Arabic name can take the page down', () => {
+  // Inside the updater `was` stays the old one while another update waits, and the layout effect never ends.
+  const map = fs.readFileSync(ui('topology', 'TopologyMap.tsx'), 'utf8');
+  assert.match(map, /if \(now\.some\(\(\[id, h\]\) => heights\[id\] !== h\)\) setHeights\(/);
+  assert.equal(map.split('setHeights(').length, 2, 'the only place it is set');
+});

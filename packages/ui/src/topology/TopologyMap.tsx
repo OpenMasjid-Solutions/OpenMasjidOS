@@ -207,7 +207,8 @@ export function TopologyMap({ graph, nodes, showNow, showNext, spotlight, instal
   const [heights, setHeights] = useState<Record<string, number>>({});
   const measure = () => {
     const now = [...view.stage.current!.querySelectorAll<HTMLElement>('[data-node]')].map((el) => [el.dataset.node!, el.offsetHeight] as const);
-    setHeights((was) => (now.every(([id, h]) => was[id] === h) ? was : { ...was, ...Object.fromEntries(now) }));
+    // Against what was drawn, never against `was`: with another update waiting, `was` is still the old one each time and this never ends.
+    if (now.some(([id, h]) => heights[id] !== h)) setHeights((was) => ({ ...was, ...Object.fromEntries(now) }));
   };
   useLayoutEffect(measure);
   useEffect(() => {
