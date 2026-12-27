@@ -573,8 +573,9 @@ async function main() {
   // (gated by the granular alert toggles). No-op until email/webhook is set up.
   startAlertMonitor();
 
-  // One sample of the machine and of the internet a minute, for the dashboard's charts.
-  startStatsHistory(startInternetChecks());
+  // One sample of the machine a minute, for the dashboard's chart, and whether the internet works.
+  startStatsHistory();
+  startInternetChecks();
 
   // Watch for a new core version + newer versions of installed apps, and raise the
   // core-update / app-update alerts the moment one is detected (gated by the matrix).

@@ -18,7 +18,6 @@ import { Attention } from './dashboard/Attention';
 import { Health, Tiles } from './dashboard/Fleet';
 import { Giving } from './dashboard/Giving';
 import { History } from './dashboard/History';
-import { Internet } from './dashboard/Internet';
 import { OnScreens } from './dashboard/OnScreens';
 import { Failed, LinkButton } from './dashboard/parts';
 import { ServerCard } from './dashboard/ServerCard';
@@ -96,15 +95,13 @@ export function Dashboard() {
           apps={installed.data}
           topology={topology.data}
           failed={installed.isError || unread || topology.isError}
-          range={range}
           ready={usage.isFetched || apps?.length === 0 || installed.isError}
         />
         <div className="dash__side">
-          <ServerCard stats={stats} cpu={cpu} apps={apps ?? (installed.isError ? null : undefined)} running={running} devices={topology.data?.devices} diskLow={diskLow} range={range} />
+          <ServerCard stats={stats} cpu={cpu} apps={apps ?? (installed.isError ? null : undefined)} running={running} devices={topology.data?.devices} diskLow={diskLow} />
         </div>
         <div className="dash__main">
           <OnScreens topology={topology.data} asking={topology.isPending} apps={installed.data} />
-          <Internet range={range} onRange={setRange} />
           <History live={recorded || hour.isPending ? null : { samples, asked: first }} range={range} onRange={setRange} />
           <Giving ready={installed.isFetched} />
           {apps ? (

@@ -174,7 +174,7 @@ test('IT STAYS THE SAME SIZE FOR EVER', () => {
     const h = fresh();
     for (let t = T0; t < T0 + 40 * DAY; t += MINUTE) {
       clock.mock.mockImplementation(() => t - T0);
-      h.recordStats(snap({ memUsed: 33.3 }), t, [1234, 7, 1, 8, 4, 4]);
+      h.recordStats(snap({ memUsed: 33.3 }), t);
       mock.timers.tick(MINUTE);
     }
     const now = T0 + 40 * DAY - 1;
@@ -239,6 +239,7 @@ test('A DAMAGED OR FOREIGN FILE NEVER STOPS THE START, AND IS NOT BELIEVED', () 
     return start().getHistory('1h', T0 + 30_000).points;
   };
   assert.deepEqual(read(file({})), [{ t: T0, cpu: 20, mem: 40, disk: 60, up: 1 }], 'a sound file is read');
+  assert.deepEqual(read(file({ steps: { '1h': [[...good, 160, 8, 0, 8, 4, 4]] } })), [{ t: T0, cpu: 20, mem: 40, disk: 60, up: 1 }], 'one that also held the internet too');
   for (const text of [
     '', '{"first":1', 'null', '[]', '"x"', '{}',
     file({ first: '1' }), file({ first: m + 1 }), file({ first: -1 }), file({ steps: null }), file({ steps: { '1h': {} } }),
@@ -246,7 +247,7 @@ test('A DAMAGED OR FOREIGN FILE NEVER STOPS THE START, AND IS NOT BELIEVED', () 
   ]) assert.deepEqual(read(text), [], text.slice(0, 60));
   for (const bad of [
     null, 'x', [], [m, 1], [...good, 1], [m, 0, 0, 0, 0, 0, 0, 0], [m, 2, 0, 0, 0, 0, 0, 0], [m, 1, 2000, 1, 0, 0, 0, 0],
-    [...good, 0, 0, 1, 1, 1], [...good, 70_000, 1, 0, 1, 1, 1], [...good, 0, 0, 2, 1, 1, 1], [...good, 0, 0, 1, 1, 2, 1], [...good, 0, 0, 1, 1, null, 1],
+    [...good, 0, 0, 1, 1, 1],
     [m, 1, 1, 0, 0, 0, 0, 0], [m, 1, -5, 1, 0, 0, 0, 0], [m, 1, 1.5, 1, 0, 0, 0, 0], [m + 0.5, 1, 0, 0, 0, 0, 0, 0], ['1', 1, 0, 0, 0, 0, 0, 0],
   ]) {
     const points = read(file({ first: m - 1, steps: { '1h': [[m - 1, 1, 100, 1, 0, 0, 0, 0], bad] } }));

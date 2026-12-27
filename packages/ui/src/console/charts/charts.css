@@ -11,9 +11,7 @@
 .c-chart text { fill: var(--text-4); font-size: var(--fs-micro); }
 .c-chart__grid { stroke: var(--grid-line); }
 .c-chart__zero { stroke: var(--line-strong); }
-.c-chart__average { stroke: var(--text-3); stroke-width: 1.5; stroke-dasharray: 5 4; }
 /* Over a line, and read all the same. */
-.c-chart text.c-chart__on { fill: var(--text-2); stroke: var(--bg); stroke-width: 4; paint-order: stroke; }
 .c-chart__cross { stroke: var(--text-4); }
 .c-chart__step { fill: var(--surface-1); }
 .c-chart__mark { stroke: var(--bg); stroke-width: 2; }

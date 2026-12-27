@@ -888,24 +888,9 @@
     },
     "internet": {
       "title": "Internet",
-      "chart": "How quickly the internet answered, and what got lost",
-      "ms": "ms",
-      "value": "{{n, number(style: unit; unit: millisecond; maximumFractionDigits: 1)}}",
-      "speed": "Response time",
-      "average": "Average",
-      "lost": "Lost",
       "working": "Working",
-      "down": "Not working",
-      "partly": "Not working for part of this time",
-      "unsteady": "On and off",
-      "provider": "Provider",
-      "upAll": "The internet worked every time it was checked.",
-      "upOff_one": "The internet stopped working once, on {{when}}.",
-      "upOff_other": "The internet stopped working {{count}} times, most recently on {{when}}.",
-      "upOffLeast_one": "The internet stopped working at least once, most recently on {{when}}.",
-      "upOffLeast_other": "The internet stopped working at least {{count}} times, most recently on {{when}}.",
-      "upSince": "Not measured before {{when}}.",
-      "none": "There is nothing to show yet. The first measurement comes a minute or two after the server starts. If this doesn't change, your network may be blocking the check."
+      "workingIn": "Working · {{n}} ms",
+      "offline": "Offline"
     },
     "giving": {
       "title": "Money coming in",

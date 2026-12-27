@@ -135,11 +135,8 @@ export function ChartFailed({ query, short }: { query: Asked; short?: boolean })
   );
 }
 
-/** "24 ms", and "2.4 ms" where a whole one would say too little. */
-export function useMs() {
-  const { t } = useTranslation();
-  return (n: number) => t('console.internet.value', { n: n < 10 ? n : Math.round(n) });
-}
+/** How often two blocks ask whether the internet works: as often as the server looks. */
+export const INTERNET = { refetchInterval: 15_000 };
 
 export const Swatch = ({ color }: { color: string }) => <i className="dash__swatch" style={{ background: color }} aria-hidden />;
 

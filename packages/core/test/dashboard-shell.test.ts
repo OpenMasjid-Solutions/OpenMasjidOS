@@ -53,18 +53,24 @@ test('NO PAGE CALLS AN APP OFF WHEN DOCKER COULD NOT BE ASKED ABOUT IT', () => {
   assert.match(read('routes', 'Dashboard.tsx'), /failed=\{installed\.isError \|\| unread \|\|/, 'and the all-clear is not given');
 });
 
-test('WHAT THE STRIPS SAY OVER A WEEK OR A MONTH IS “AT LEAST”, AND A DAY WITHOUT A TIME', () => {
-  for (const card of ['Internet', 'History'])
-    assert.match(
-      read('routes', 'dashboard', `${card}.tsx`),
-      /offUntil === null\s*\? t\('console\.\w+\.upOff',[^\n]*'full'[^\n]*\n\s*: t\('console\.\w+\.upOffLeast',[^\n]*'date'/,
-      card,
-    );
+test('WHAT THE STRIP SAYS OVER A WEEK OR A MONTH IS “AT LEAST”, AND A DAY WITHOUT A TIME', () => {
+  assert.match(
+    read('routes', 'dashboard', 'History.tsx'),
+    /offUntil === null\s*\? t\('console\.\w+\.upOff',[^\n]*'full'[^\n]*\n\s*: t\('console\.\w+\.upOffLeast',[^\n]*'date'/,
+  );
+});
+
+test('THE DASHBOARD IS ABOUT THE SERVER: its chart comes first, and the internet is one line at the side', () => {
+  assert.match(read('routes', 'Dashboard.tsx'), /<OnScreens [^\n]*\n\s*<History [^\n]*\n\s*<Giving /);
+  const card = read('routes', 'dashboard', 'ServerCard.tsx');
+  assert.equal(card.match(/<Fact label=\{t\('console\.internet\./g)?.length, 1);
+  // A time is only ever one that was measured.
+  assert.match(card, /line\.ms === null \? t\('console\.internet\.working'\) : t\('console\.internet\.workingIn', \{ n: Math\.max\(1, Math\.round\(line\.ms\)\) \}\)/);
 });
 
 test('“NEEDS ATTENTION” NEVER SAYS ALL IS WELL WHILE THE INTERNET IS DOWN, nor that there is an older copy when there is none', () => {
   const src = read('routes', 'dashboard', 'Attention.tsx');
-  assert.match(src, /internet\.data\?\.now\?\.up === 0\) say\('internet', 'offline', null, /, 'and never measured is not down');
+  assert.match(src, /internet\.data\?\.state === 'offline'\) say\('internet', 'offline', null, /, 'and never measured is not down');
   assert.match(src, /const others = \[[^\]]*\binternet\b/, 'nor before it has been asked');
   assert.match(src, /copy\.lastBackupName \? t\('console\.dashboard\.backupsOlder'\) : t\('console\.dashboard\.backupsNoCopy'\)/);
   // The rows come together, and what is asked after them goes under them: nobody presses a row that has just moved.

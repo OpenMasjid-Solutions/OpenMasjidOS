@@ -47,8 +47,6 @@ interface ChartProps extends ChartWords {
   labels: { at: number; words: string }[];
   /** Each step is a stretch with room of its own (a bar), not a point on a line. */
   bars?: boolean;
-  /** Room kept between the plot and the times. */
-  foot?: number;
   read: (index: number) => Read[];
   children: (plot: Plot) => ReactNode;
 }
@@ -57,7 +55,7 @@ interface ChartProps extends ChartWords {
 const PLOT = { start: 34, end: 8, top: 8, bottom: 22 };
 
 /** One axis, the times under it, and the readout. Hover, touch, or focus and the arrow keys read out one step. */
-export function Chart({ count, ticks, tick, labels, label, caption, at, note, short, bars, foot = 0, read, children }: ChartProps) {
+export function Chart({ count, ticks, tick, labels, label, caption, at, note, short, bars, read, children }: ChartProps) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [picked, setPicked] = useState<number | null>(null);
@@ -72,7 +70,7 @@ export function Chart({ count, ticks, tick, labels, label, caption, at, note, sh
 
   const last = count - 1;
   const top = caption ? PLOT.top + 14 : PLOT.top;
-  const bottom = Math.max(top + 1, size.h - PLOT.bottom - foot);
+  const bottom = Math.max(top + 1, size.h - PLOT.bottom);
   const width = Math.max(1, size.w - PLOT.start - PLOT.end);
   const right = PLOT.start + width;
   const step = width / Math.max(1, bars ? count : last);

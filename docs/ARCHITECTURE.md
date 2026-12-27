@@ -382,16 +382,16 @@ options (`activity/sign-ins.ts`), so the sign-in code knows nothing of the log.
 the answer. A real ping needs a raw socket (`cap_net_raw`), which would be one more privilege for a number
 that a connection gives just as well.
 
-- **Two addresses, so that one being down or blocked is not an outage**: the internet is down in a round
-  neither answered. An address silent for a whole minute while the other answers is left out of the loss.
-- A minute is kept as counts and a sum, not as averages, so an hour or a day adds up exactly. It is in the
-  same file and the same steps as the machine's own history (above).
-- **Not asked is not lost.** After the machine slept, or its clock jumped, or the core was too busy, there is
-  no figure for that minute. If neither address has ever answered, the page says it cannot measure rather
-  than showing an outage: a network may simply not allow it.
-- **The provider's name comes from RIPEstat**, because it is documented, needs no account and answers over
-  HTTPS: our address, the network it is in, that network's holder. Once a day. The address never leaves the
-  function that asked (CLAUDE.md §15).
+- **Only the latest answer is kept, in memory.** The dashboard is about the server, so the internet is one
+  line there and a row in Needs attention. There is no history of it, and nobody is asked who provides it.
+- **Two addresses, so that one being down or blocked is not an outage.** It is offline once neither has
+  answered twice running, so one lost packet does not put a warning on the page.
+- **Not asked is not offline.** A core too busy to look says nothing about the internet. If neither address
+  has ever answered on this machine, the page says "not measured": a network may simply block the check.
+  That one of them once did is an empty file in `.records/`, so an outage is still called one after a
+  power cut.
+- An older `stats-history.json` may hold six figures about the internet at the end of each step. They are
+  dropped as it is read.
 
 ## Asking the apps, on the platform's own behalf
 The dashboard shows three things only an app knows: its devices, what is on its screens, and what was

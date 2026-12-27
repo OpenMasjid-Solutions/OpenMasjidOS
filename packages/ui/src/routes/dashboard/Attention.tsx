@@ -8,7 +8,6 @@ import { ChevronRight, CircleCheck } from 'lucide-react';
 import { format } from '../../components/Clock';
 import { Button } from '../../console/Button';
 import { Card } from '../../console/Card';
-import type { Range } from '../../console/charts/math';
 import { StatusDot } from '../../console/StatusDot';
 import { reach, worstOf } from '../../lib/attention';
 import { deviceRows, needsALook, shortName } from '../../lib/device-rows';
@@ -20,7 +19,7 @@ import { TurnOn } from '../../topology/panels';
 import type { useTopology } from '../../topology/useTopology';
 import { useDeviceWords } from '../../topology/words';
 import { useAlertChannels } from '../settings/channels';
-import { useRoom } from './parts';
+import { INTERNET, useRoom } from './parts';
 
 const SLOW = { refetchInterval: 300_000 };
 
@@ -45,13 +44,11 @@ interface AttentionProps {
   topology: ReturnType<typeof useTopology>['data'];
   /** Whether the apps or the devices couldn't be asked about. */
   failed: boolean;
-  /** What the chart shows. The internet is asked about with the chart's own question, so there is only one. */
-  range: Range;
   /** The rest of the page has its answers. Asking WhatsApp's gateway can take 15 seconds, and questions asked together wait for each other. */
   ready: boolean;
 }
 
-export const Attention = memo(function Attention({ diskPercent, apps, topology, failed, range, ready }: AttentionProps) {
+export const Attention = memo(function Attention({ diskPercent, apps, topology, failed, ready }: AttentionProps) {
   const { t, i18n } = useTranslation();
   const { clock24h, timezone } = usePrefs();
   const words = useDeviceWords();
@@ -62,7 +59,7 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
   const dismiss = trpc.backups.dismissRestoreReport.useMutation({ onSuccess: () => utils.backups.restoreReport.invalidate() });
   // Messages that are silently not going out can't wait for somebody to open Settings.
   const whatsapp = trpc.whatsapp.held.useQuery(undefined, SLOW);
-  const internet = trpc.stats.internet.useQuery({ range }, { placeholderData: (was) => was });
+  const internet = trpc.stats.internet.useQuery(undefined, INTERNET);
   const backups = trpc.backups.status.useQuery(undefined, SLOW);
   const tunnel = trpc.cloudflare.status.useQuery();
   const alerts = trpc.alerts.list.useQuery(undefined, { ...SLOW, enabled: ready });
@@ -99,7 +96,7 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
   if (diskPercent != null && diskPercent >= 80)
     say('disk', 'offline', '/apps', t('dashboard.diskWarnTitle', { percent: diskPercent }), t('dashboard.diskWarnBody'));
   // Never measured is not "down": some networks block the check.
-  if (internet.data?.now?.up === 0) say('internet', 'offline', null, t('console.attention.internetDown'), t('console.attention.internetDownBody'));
+  if (internet.data?.state === 'offline') say('internet', 'offline', null, t('console.attention.internetDown'), t('console.attention.internetDownBody'));
   if (whatsapp.data?.health.down)
     say(
       'whatsapp',

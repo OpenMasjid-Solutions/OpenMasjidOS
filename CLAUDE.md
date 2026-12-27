@@ -91,7 +91,7 @@ AGPL is strong copyleft with a **network clause (Section 13)**: anyone who runs 
   - **Sets a hostname and mDNS** so the dashboard is reachable at **`openmasjidos.local`** (plus the raw IP as a fallback). **⚠️ NOT YET IMPLEMENTED** — still wanted, not shipped. Today the dashboard is reached at `https://<server-ip>`, and the `.local` name only appears as a certificate SAN so it will work if mDNS is ever added.
 - **Web UI authentication.** The dashboard is always behind a login. The **first time** the dashboard is opened, the user creates the **admin account**. Sessions use HTTP-only cookies — always `Secure` on the remote dashboard, deliberately not by default on the LAN, so plain-HTTP apps keep single sign-on (§9). No part of the UI is reachable unauthenticated except the login/first-run screen.
 - **Core backend (daemon):** a type-safe **tRPC** API (over HTTP, with WebSocket subscriptions for live data). Manages container lifecycle via the Docker Engine API.
-- **Dashboard home with live system stats:** the server's health at a glance — CPU, memory, storage and temperature, live and over time — beside its internet connection, what is on the screens, what needs attention and what the giving apps took in (§12).
+- **Dashboard home with live system stats:** the server's health at a glance — CPU, memory, storage and temperature, live and over time — beside whether its internet works, what is on the screens, what needs attention and what the giving apps took in (§12).
 - **App management:** install / start / stop / restart / remove / update apps; view status and logs.
 - **File explorer:** a page to browse, upload, download, rename, and delete files under the data dir (sandboxed server-side — no path-traversal or symlink escape).
 - **App Store client:** fetches the catalog from `OpenMasjidAPPS`, renders listings, handles one-click install.
@@ -685,7 +685,9 @@ one did still exists, in its new place: before removing anything, check that its
 - **Top bar:** the OpenMasjid mark and `OpenMasjidOS` at the far left (home), a house and **Home**, a tab
   per app that has a web page, **the masjid's name in the middle** (from Settings → Masjid profile), the
   search, waiting updates as a badge, and the account menu. The middle stays EMPTY until a name is set,
-  and the name goes before it would touch a tab: "OpenMasjid" once stood there three times over.
+  and the name never touches a tab: from 1200px it is in the middle of the bar, and on a narrower one (or with
+  many tabs) it moves into what is free between the tabs and the search, cut with "…", and goes only when
+  80px are not free (`fitTabs`). "OpenMasjid" once stood there three times over.
 - **Our own apps are drawn as plain symbols, from ONE map**: Display a screen with a clock, Donations a
   card, Companion a phone with a clock, Kiosk a card being tapped, Students a book. A logo made for a
   store page cannot be read at 20px. **The App Store keeps the real logos.** WhatsApp's app
@@ -701,7 +703,7 @@ one did still exists, in its new place: before removing anything, check that its
 
 **Dashboard, block by block** (`routes/dashboard/`, one file each). The rail at its side says what this
 server is and how it is now: name, address, uptime, version, temperature, processor and memory, apps,
-remote access, whether the internet works, how quickly, and who provides it. Beside it, in this order:
+remote access, and whether the internet works. Beside it, in this order:
 
 1. **Needs attention:** only problems somebody can fix, worst first, and each row opens the exact place to
    fix it. The rows come together once the first answers are in; the two that are known later (alerts, Stripe)
@@ -710,14 +712,16 @@ remote access, whether the internet works, how quickly, and who provides it. Bes
    and leaving it out made the list say that nothing needed attention while the masjid was offline.
 2. **On screens now:** what each screen shows and its next change. No next change is promised while the
    screen's app is off or doesn't answer.
-3. **Internet** (`stats/internet.ts`): how quickly an answer comes back, how much is lost, and a bar of
-   when the line was up. Over a week or a month one step is hours long, so the bar says "at least" and the
-   day, never a time or an exact count (`uptime` in `console/charts/math.ts`; the server's own bar too). The core opens a connection to two well-known addresses, as an ordinary
-   program does, because a real ping needs a privilege the container does not have.
-4. **CPU, memory and storage** over an hour to a month (`stats.history`).
-5. **Money coming in** (`giving.stats`, §15): shown only when an app that takes donations is installed,
+3. **CPU, memory and storage** over an hour to a month (`stats.history`). Over a week or a month one step is
+   hours long, so the bar of when the server was on says "at least" and the day, never a time or an exact
+   count (`uptime` in `console/charts/math.ts`).
+4. **Money coming in** (`giving.stats`, §15): shown only when an app that takes donations is installed,
    with a **Test mode** tag whenever one of them is on test keys. Two currencies are two figures.
-6. The tiles, health bars and donuts.
+5. The tiles, health bars and donuts.
+
+**It is a server's dashboard, not a network's** (Hasan's direction). The internet is ONE line in the rail
+(`stats/internet.ts`: "Working · 43 ms", or "Offline") and a row in Needs attention when it is down. No
+graph of it, no response-time row and no provider's name: do not bring those back.
 
 Rules that hold for all of it:
 
@@ -1773,7 +1777,7 @@ Every label and message uses plain, warm, non-technical language. The user is a 
   - **Some answers are for the platform alone** (`PLATFORM_ONLY`: `topology`, `giving-stats`, `giving`): they name every room and say what was given, and a manifest's grants need nobody's yes, so the broker refuses them to every app whatever it declares. The platform asks for them itself (`fabric/ask.ts`: by capability, straight to the published port, as `omos:platform`, 3 s each and side by side). A log line there holds an app id and a reason code, never what the app said.
 - **A LINK INTO AN APP ONLY NAVIGATES, AND WHERE IT MAY GO IS AN ALLOW-LIST** (`isAppTarget`, `apps/paths.ts`; the copy in `ui/src/lib/app-url.ts` is held to it by `test/jump-links.test.ts`). `/open/<app>?to=<place>` is a page of the dashboard, behind the sign-in, that anybody can put in front of an admin. So `to` is a single leading `/`, plain names and maybe a query, by the characters it MAY hold: a list of bad ones always misses a spelling (`//`, `\`, a scheme, `..`, `#`, a `%` in the path). The one-use ticket carries the place, checked when the ticket is MADE (`mintAppTicket`), so `/_omos/open` takes none from its own address: a `to` read there would be an open redirect on the public internet. Nothing at the end of such a link may act by itself (`docs/APP_MANIFEST_SPEC.md`).
   - **From outside, `/open` ASKS and never goes by itself** (`openStep` → `'ask'`). There it signs the browser in to that app, on the origin every app shares, so when it went as the page loaded, any app's page could send the admin to `/open/<another>` and then act in that app as them, a private one included. A review did it with a real browser. No app page can press the button: the dashboard cannot be framed and cuts itself off from its opener. Buttons inside the dashboard go straight there, because somebody pressed one. `test/jump-links.test.ts` (*FROM OUTSIDE A LINK OPENS NO APP UNTIL SOMEBODY PRESSES THE BUTTON*).
-- **THE MASJID'S PUBLIC ADDRESS IS NEVER KEPT, RETURNED OR LOGGED** (`stats/internet.ts`). The Internet block times connections to `1.1.1.1` and `8.8.8.8` (nothing is sent), and once a day asks RIPEstat, the internet registry's public API, whose network the masjid is on. That takes the address, which stays inside one function: only the provider's name comes out, and the reason it failed is not logged either, because an error can quote the request. RIPEstat is told which software asks (`sourceapp`), never which masjid. And **what could not be asked is not an outage**: a sleeping machine, a clock put right, a core too busy to look all count for nothing.
+- **NOBODY OUTSIDE IS ASKED ANYTHING ABOUT THE MASJID'S NETWORK** (`stats/internet.ts`). The internet check times connections to `1.1.1.1` and `8.8.8.8`; nothing is sent. The lookup of the provider's name, which needed the masjid's public address, is gone at Hasan's direction, and `test/internet.test.ts` fails if any such service is named in the core again. And **what could not be asked is not an outage**: a core too busy to look, or with no socket to spare, counts for nothing, and a network that has never let the check through is "not measured", never "offline".
 - **An app reads only the Stripe accounts the ADMIN gave it** (`AppMeta.stripeAccounts`, v0.51.3-dev). The `stripe` capability alone used to be enough to read EVERY configured account's `secretKey` and `webhookSecret` — the account id came straight from the query string and `/api/fabric/stripe/accounts` listed the ids to ask for. Both routes answer for the app's own accounts now. The binding is the admin's (the install window; Settings → Payments, per account), never the manifest's: an author cannot know a masjid's accounts, and trust is not something the subject gets to assert. The app-facing contract did not change; only the set of accounts an app gets an answer for did. Rules, each of which would reopen it:
   - **Resolve, THEN compare the id** (`stripeAccountsOf` in `api/fabric.ts`). `getAccountFull` accepts a label, so a check against the raw query string is bypassed by asking by label. An omitted `account` means the app's own first account, never `accounts[0]`. "Not yours" and "no such account" are the same 404, so names cannot be probed.
   - **An id always beats a label, and an ambiguous label matches nothing** (`store/stripe.ts` `getAccountFull`). It took whichever account came first, so renaming one account to another's id redirected live payments.

@@ -13,12 +13,10 @@ const {
   appColours,
   arcs,
   barPath,
-  emptyNetSlot,
   emptySlot,
   fillRange,
   LIVE,
   linePath,
-  mean,
   niceTicks,
   liveSlots,
   OTHER,
@@ -65,10 +63,6 @@ test('TIME BEFORE THE FIRST RECORD IS IN THE CHART AS NOT KNOWN, never as off', 
   ]);
   assert.deepEqual({ outages, lastOff, since }, { outages: 1, lastOff: T0 + 2 * MIN, since: T0 });
   assert.deepEqual(fillRange({ stepSec: 60, points: [] }, '1h', emptySlot), []);
-  // The internet's chart says the same of its own: nothing measured is not "nothing lost" and not "not working".
-  const net = fillRange({ stepSec: 60, points: [{ t: T0, latency: 20, loss: 0, up: 1 }] }, '1h', emptyNetSlot);
-  assert.deepEqual(net[58], { t: T0 - MIN, latency: null, loss: null, up: null });
-  assert.equal(uptime(net).outages, 0);
 });
 
 test('the uptime strip: off, off for part of it, and on, with an outage counted once however long', () => {
@@ -129,11 +123,6 @@ test('THE NUMBERS AT THE SIDE ARE ROUND, REACH THE HIGHEST VALUE, AND GO BELOW Z
 test('a bar starts at zero and is rounded at its end only, up or down', () => {
   assert.match(barPath(10, 8, 100, 40), /^M10\.0 100\.0V44\.0Q10\.0 40\.0 .*V100\.0Z$/);
   assert.match(barPath(10, 8, 100, 130), /^M10\.0 100\.0V126\.0Q10\.0 130\.0 .*V100\.0Z$/);
-});
-
-test('an average is of what was measured, and of nothing it is nothing', () => {
-  assert.equal(mean([10, null, 20]), 15);
-  assert.equal(mean([null, null]), null);
 });
 
 test('MONEY IS WHOLE MINOR UNITS, and how many of those make one is the currency’s own', () => {

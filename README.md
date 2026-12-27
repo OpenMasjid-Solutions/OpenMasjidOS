@@ -119,8 +119,8 @@ May Allah reward everyone who made it possible.
 
 ## A look inside
 
-<p align="center"><img src="docs/screenshots/01-dashboard.png" alt="OpenMasjidOS dashboard: server health, internet, what needs attention and what is on the screens" width="100%"></p>
-<p align="center"><sub>The dashboard for an example masjid: how the server and its internet are doing, what needs attention, and what is on the screens.</sub></p>
+<p align="center"><img src="docs/screenshots/01-dashboard.png" alt="OpenMasjidOS dashboard: server health, what needs attention and what is on the screens" width="100%"></p>
+<p align="center"><sub>The dashboard for an example masjid: how the server is doing, what needs attention, and what is on the screens.</sub></p>
 
 <table>
   <tr>
@@ -171,7 +171,7 @@ Everything lives behind a login on a single, polished dashboard.
 
 ### Staying informed
 
-- **Live system status** — CPU, memory, storage and temperature, live and over the last month, and whether your internet connection is up and how quick it is.
+- **Live system status** — CPU, memory, storage and temperature, live and over the last month, and whether your internet is working.
 - **A map of your devices** — every screen, camera, timetable, kiosk and card reader your apps look after, what is showing where, and which one needs a hand. Click one to go straight to it in its app.
 - **What needs attention** — a short list on the dashboard of things you can actually fix, each opening the right place.
 - **Money coming in** — if you run an app that takes donations, its totals for the day and the month, clearly marked when it is only test money. Totals only: no names, no single gifts.

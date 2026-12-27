@@ -36,10 +36,6 @@ What it does ask for, unprompted:
 - **Whether the internet works, and how quickly**: a connection is opened to `1.1.1.1`
   (Cloudflare) and `8.8.8.8` (Google) four times a minute and closed as soon as it is
   answered. No name is looked up and nothing is sent.
-- **The internet provider's name**, once a day, from RIPEstat, the public service of the
-  internet registry RIPE NCC. Finding whose network the masjid is on takes its public
-  address, so that service sees it, as every website does. OpenMasjidOS does not keep it,
-  show it or write it in the log: only the provider's name comes out.
 - What you set up yourself, such as Stripe's list of disputes, your mail provider, the Cloudflare
   tunnel, an off-site backup.
 

@@ -25,10 +25,8 @@ export const statsRouter = router({
     .input(z.object({ range: z.enum(HISTORY_RANGES) }))
     .query(({ input }) => getHistory(input.range)),
 
-  /** The internet connection over the same stretches of time. */
-  internet: protectedProcedure
-    .input(z.object({ range: z.enum(HISTORY_RANGES) }))
-    .query(({ input }) => getInternet(input.range)),
+  /** Whether the internet works just now, and how quickly it answers. */
+  internet: protectedProcedure.query(() => getInternet()),
 
   stream: protectedProcedure.subscription(async function* (opts) {
     yield await collectStats();

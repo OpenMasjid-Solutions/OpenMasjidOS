@@ -15,10 +15,6 @@ export type Value = number | null;
 export type Slot = Omit<RouterOutputs['stats']['history']['points'][number], 'up'> & { up: number | null };
 export const emptySlot = (t: number): Slot => ({ t, cpu: null, mem: null, disk: null, up: null });
 
-/** The same, of the internet. */
-export type NetSlot = RouterOutputs['stats']['internet']['points'][number];
-export const emptyNetSlot = (t: number): NetSlot => ({ t, latency: null, loss: null, up: null });
-
 /** [first, last] of each unbroken stretch of values. */
 export function runs(points: readonly Value[]): [number, number][] {
   const out: [number, number][] = [];
@@ -223,12 +219,6 @@ export function shares<T extends { id: string }>(apps: readonly T[], value: (app
 }
 
 export const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
-
-/** Of the values there are. Null when there are none. */
-export function mean(values: readonly Value[]): Value {
-  const known = values.filter((v) => v !== null);
-  return known.length ? sum(known) / known.length : null;
-}
 
 /** Where each part of a ring starts and how long it is, with 2px between them. A tiny part still shows. */
 export function arcs(values: readonly number[], round: number): { length: number; offset: number }[] {
