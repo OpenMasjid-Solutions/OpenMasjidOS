@@ -106,6 +106,8 @@ export function useDeviceWords() {
     nextChange,
     /** The same, and from a Display too old to say, what this screen's schedules do next. */
     nextOrScheduled(d: Device, devices: Device[], links: DeviceLink[]): string | null {
+      // Nothing changes by itself while its app is off, and what one that doesn't answer will do is a guess.
+      if (d.app.status !== 'ok') return null;
       const said = nextChange(d, devices);
       if (said) return said;
       const { next } = mapping(links, d.key, weekTime(timezone));

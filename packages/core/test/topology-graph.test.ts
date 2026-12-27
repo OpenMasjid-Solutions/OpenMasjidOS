@@ -309,14 +309,14 @@ test('A SCREEN\'S NEXT CHANGE, IN WORDS: when, what and why, and never a guess',
   React.useSyncExternalStore = (_: unknown, get: () => unknown) => get(); // the look settings have no server side
   req(ui('lib', 'i18n', 'index.ts'));
   type Device = ReturnType<typeof flatten>['devices'][number];
-  type Words = { nextChange: (d: Device, all: Device[]) => string | null };
+  type Words = Record<'nextChange' | 'nextOrScheduled', (d: Device, all: Device[], links: []) => string | null>;
   const { useDeviceWords } = req(ui('topology', 'words.ts')) as { useDeviceWords: () => Words };
   let words!: Words;
   renderToStaticMarkup(React.createElement(() => ((words = useDeviceWords()), null)));
 
   const { devices } = flatten(topologyFixture.apps);
   const main = devices.find((d) => d.key === 'display:tv-main')!;
-  const says = (next: typeof main.next) => words.nextChange({ ...main, next }, devices)?.replace(/[\u2068\u2069]/g, '') ?? null;
+  const says = (next: typeof main.next) => words.nextChange({ ...main, next }, devices, [])?.replace(/[\u2068\u2069]/g, '') ?? null;
   const at = Date.now() + 2 * 3_600_000;
   const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', hour12: true }).format(at);
 
@@ -329,6 +329,10 @@ test('A SCREEN\'S NEXT CHANGE, IN WORDS: when, what and why, and never a guess',
   assert.equal(says(null), 'Nothing planned this week');
   assert.equal(says(undefined), null, "an older Display doesn't say");
   assert.equal(says({ at: Date.now() - 1000, contentId: null, why: 'default' }), null, 'one that has passed is an old answer, not the next one');
+  const planned = { ...main, next: { at, contentId: null, why: 'default' as const } };
+  assert.ok(words.nextOrScheduled(planned, devices, []));
+  for (const status of ['stopped', 'unreachable', 'too-old'] as const)
+    assert.equal(words.nextOrScheduled({ ...planned, app: { ...main.app, status } }, devices, []), null, `nothing is promised while its app is ${status}`);
   // The id is the app's own: another app's device with the same id is not it.
-  assert.equal(words.nextChange({ ...main, app: { ...main.app, id: 'signs' }, next: { at, contentId: 'enc-lec', why: 'schedule' } }, devices), `${time}. On a schedule`);
+  assert.equal(words.nextChange({ ...main, app: { ...main.app, id: 'signs' }, next: { at, contentId: 'enc-lec', why: 'schedule' } }, devices, []), `${time}. On a schedule`);
 });
