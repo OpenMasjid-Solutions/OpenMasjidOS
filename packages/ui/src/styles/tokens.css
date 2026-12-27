@@ -15,23 +15,24 @@
 
   /* Surfaces, darkest to lightest */
   --bg: #131416;            /* page, rail, tables, bordered cards */
-  --surface-1: #1c1e21;     /* inputs, panel cards, idle chips */
-  --surface-2: #282b2f;     /* top bar, active tab, tags, tiles */
-  --surface-3: #30343a;     /* active segment inside a segmented control */
-  --row-hover: #1a1c1f;
+  --surface-1: #1d2023;     /* inputs, panel cards, idle chips */
+  --surface-2: #2a2d32;     /* top bar, active tab, tags, tiles */
+  --surface-3: #3a3f45;     /* active segment inside a segmented control */
+  --row-hover: #1b1e21;
   --row-selected: color-mix(in srgb, var(--accent) 11%, var(--bg));
 
-  /* Lines */
-  --line: #232528;          /* card borders, table rules, dividers */
-  --line-strong: #42474d;   /* outlined inputs, checkbox-adjacent boxes */
-  --control-line: #737c87;  /* checkbox and radio outline */
-  --grid-line: #2a2e32;     /* chart grid */
+  /* Lines. The first two part one thing from the next, so they are quiet but plainly there;
+     the third is the edge of something you can use, and is 3:1 on every surface. */
+  --line: #3b4046;          /* card borders, table rules, dividers */
+  --line-strong: #565d65;   /* under a table's head, round what floats, map tiles */
+  --control-line: #7f8892;  /* inputs, quiet buttons, checkboxes */
+  --grid-line: #33383d;     /* chart grid */
 
   /* Text */
   --text-1: #f9fafa;        /* headings, table headers, values that matter */
   --text-2: #dee0e3;        /* body, table cells */
   --text-3: #b7bcc2;        /* secondary values, units */
-  --text-4: #8a929c;        /* hints, timestamps, offline rows */
+  --text-4: #949ca6;        /* hints, timestamps, offline rows */
   --text-disabled: #5d646d;
 
   /* Status. Plain is for text and dots, -fill for thin bars and lines,
@@ -57,19 +58,19 @@
 [data-theme="light"] {
   color-scheme: light;
   --bg: #ffffff;
-  --surface-1: #f4f5f6;
-  --surface-2: #e9ebee;
+  --surface-1: #f3f4f6;
+  --surface-2: #e5e8eb;
   --surface-3: #ffffff;
-  --row-hover: #f7f8f9;
+  --row-hover: #f4f6f8;
   --row-selected: color-mix(in srgb, var(--accent) 9%, var(--bg));
-  --line: #e4e6e9;
-  --line-strong: #c3c8ce;
-  --control-line: #8a929c;
-  --grid-line: #eceef0;
+  --line: #ced3d9;
+  --line-strong: #a9b0b9;
+  --control-line: #7a828c;
+  --grid-line: #dfe2e6;
   --text-1: #14171a;
   --text-2: #2b3036;
   --text-3: #50565e;
-  --text-4: #666d76;
+  --text-4: #5f666f;
   --text-disabled: #a2a8b0;
   --ok: #167a3a;       --ok-fill: #2fa252;
   --warn: #9a5b00;     --warn-fill: #e79613;

@@ -50,7 +50,7 @@
 .c-btn:hover:not(:disabled, [aria-disabled='true']) { background: var(--accent-soft); }
 .c-btn--solid { background: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
 .c-btn--solid:hover:not(:disabled, [aria-disabled='true']) { background: var(--accent-fill); filter: brightness(1.08); }
-.c-btn--quiet { border-color: var(--line-strong); color: var(--text-2); }
+.c-btn--quiet { border-color: var(--control-line); color: var(--text-2); }
 .c-btn--quiet:hover:not(:disabled, [aria-disabled='true']) { background: var(--surface-1); }
 .c-btn--danger { border-color: var(--bad); color: var(--bad); }
 .c-btn--danger:hover:not(:disabled, [aria-disabled='true']) { background: color-mix(in srgb, var(--bad-fill) 12%, var(--bg)); }
@@ -88,7 +88,7 @@
 .c-iconbtn:disabled { color: var(--text-disabled); cursor: default; }
 
 /* ── Segmented control ─────────────────────────────────── */
-.c-seg { display: flex; block-size: var(--control-h); border-radius: var(--r-sm); background: var(--surface-1); }
+.c-seg { display: flex; block-size: var(--control-h); border: 1px solid var(--control-line); border-radius: var(--r-sm); background: var(--surface-1); }
 .c-seg button {
   position: relative;
   flex: 1;
@@ -103,9 +103,9 @@
 .c-seg button:first-child { border-start-start-radius: inherit; border-end-start-radius: inherit; }
 .c-seg button:last-child { border-start-end-radius: inherit; border-end-end-radius: inherit; }
 .c-seg button[aria-pressed='true'] { background: var(--surface-2); color: var(--accent); }
-.c-seg--lead { border: 1px solid var(--accent); background: var(--surface-2); }
+.c-seg--lead { border-color: var(--accent); background: var(--surface-2); }
 .c-seg--lead button[aria-pressed='true'] { background: var(--surface-3); }
-.c-seg--line { inline-size: fit-content; border: 1px solid var(--line); background: none; }
+.c-seg--line { inline-size: fit-content; background: none; }
 .c-seg--line button { padding-inline: calc(var(--gap) * 1.25); }
 .c-seg--line button + button { border-inline-start: 1px solid var(--line); }
 .c-seg--line button[aria-pressed='true'] { background: none; }
@@ -115,7 +115,7 @@
   inline-size: 100%;
   block-size: var(--control-h);
   padding-inline: calc(var(--gap) * 1.25);
-  border: 1px solid transparent;
+  border: 1px solid var(--control-line);
   border-radius: var(--r-sm);
   background: var(--surface-1);
   color: var(--text-1);
@@ -212,9 +212,8 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-card { min-inline-size: 0; padding: var(--pad); border: 1px solid var(--line); border-radius: var(--r-sm); }
 .c-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); min-block-size: 24px; margin-block-end: var(--gap); }
 .c-card__title { color: var(--text-1); font-weight: 600; }
-.c-card--panel { padding: var(--pad) calc(var(--gap) * 2); border: 0; border-radius: var(--r-md); background: var(--surface-1); }
-.c-card--panel .c-input { border-color: var(--line); background: var(--bg); }
-.c-card--panel .c-input[aria-invalid='true'] { border-color: var(--bad); }
+.c-card--panel { padding: var(--pad) calc(var(--gap) * 2); border-radius: var(--r-md); background: var(--surface-1); }
+.c-card--panel .c-input { background: var(--bg); }
 
 .c-kv { display: flex; align-items: center; justify-content: space-between; gap: var(--pad); min-block-size: 28px; color: var(--text-1); }
 .c-card--panel .c-kv { min-block-size: 32px; }
@@ -224,7 +223,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-kv__value--offline { color: var(--bad); }
 .c-kv__value--idle, .c-kv__value--unknown { color: var(--text-4); }
 
-.c-notice { display: flex; align-items: center; gap: var(--gap); padding: var(--gap) var(--pad); border-radius: var(--r-sm); background: var(--surface-1); color: var(--text-2); }
+.c-notice { display: flex; align-items: center; gap: var(--gap); padding: var(--gap) var(--pad); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-1); color: var(--text-2); }
 .c-notice > .c-icon { color: var(--accent); }
 .c-notice--warn > .c-icon { color: var(--warn); }
 .c-notice--bad > .c-icon { color: var(--bad); }
@@ -234,8 +233,9 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-details pre { margin: 0; color: var(--text-2); font: var(--fs-small)/1.6 var(--mono); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ── Menu, tooltip, dialog, toast ──────────────────────── */
-/* Stacking follows app.css: dialogs 250, toasts 260, menus 300. */
-.c-menu { z-index: 300; min-inline-size: 200px; padding: calc(var(--gap) * .75); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow-pop); }
+/* Stacking follows app.css: dialogs 250, toasts 260, menus 300. What floats has the stronger
+   edge: in dark mode a shadow alone does not part it from what is under it. */
+.c-menu { z-index: 300; min-inline-size: 200px; padding: calc(var(--gap) * .75); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow-pop); }
 .c-menu__item { display: flex; align-items: center; gap: calc(var(--gap) * 1.25); min-block-size: 32px; padding-inline: calc(var(--gap) * 1.25); border-radius: var(--r-sm); cursor: pointer; user-select: none; }
 .c-menu__item[data-highlighted] { background: var(--surface-2); outline: none; }
 /* Arrow keys move a real focus ring as well as the tint: the tint alone is 1.2 to 1. */
@@ -244,16 +244,16 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-menu__item[data-disabled] { color: var(--text-disabled); cursor: default; }
 .c-menu__rule { block-size: 1px; margin-block: calc(var(--gap) * .75); background: var(--line); }
 
-.c-tip { z-index: 300; max-inline-size: 280px; padding: calc(var(--gap) * .75) calc(var(--gap) * 1.25); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-1); font-size: var(--fs-small); box-shadow: var(--shadow-pop); }
+.c-tip { z-index: 300; max-inline-size: 280px; padding: calc(var(--gap) * .75) calc(var(--gap) * 1.25); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-1); font-size: var(--fs-small); box-shadow: var(--shadow-pop); }
 
 .c-scrim { position: fixed; inset: 0; z-index: 250; display: grid; place-items: center; padding: calc(var(--gap) * 2); overflow-y: auto; background: var(--scrim); }
-.c-dialog { inline-size: min(440px, 100%); padding: calc(var(--gap) * 2.5); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow-pop); }
+.c-dialog { inline-size: min(440px, 100%); padding: calc(var(--gap) * 2.5); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow-pop); }
 .c-dialog:focus { outline: none; }
 .c-dialog__title { margin-block-end: var(--gap); color: var(--text-1); font-size: var(--fs-app); font-weight: 600; }
 .c-dialog__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--gap); margin-block-start: calc(var(--gap) * 2.5); }
 
 .c-toasts { position: fixed; inset-block-end: calc(var(--gap) * 2.5); inset-inline-end: calc(var(--gap) * 2.5); z-index: 260; display: grid; gap: var(--gap); max-inline-size: calc(100vw - var(--gap) * 5); }
-.c-toast { display: flex; align-items: center; gap: calc(var(--gap) * 1.25); padding: calc(var(--gap) * 1.25) calc(var(--gap) * 1.75); border-radius: var(--r-md); background: var(--surface-2); color: var(--text-1); box-shadow: var(--shadow-pop); }
+.c-toast { display: flex; align-items: center; gap: calc(var(--gap) * 1.25); padding: calc(var(--gap) * 1.25) calc(var(--gap) * 1.75); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface-2); color: var(--text-1); box-shadow: var(--shadow-pop); }
 .c-toast > .c-icon { color: var(--ok); }
 .c-toast--bad > .c-icon { color: var(--bad); }
 
@@ -355,7 +355,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   z-index: 5;
   inline-size: 22px;
   block-size: 34px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   background: var(--bg);
 }
 .c-filters[data-open='false'] .c-filters__handle { inset-inline-end: -24px; }
@@ -380,7 +380,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   padding: 0;
   padding-inline-end: var(--pad);
   background: var(--bg);
-  box-shadow: inset 0 -1px var(--line); /* a border would scroll away under the header */
+  box-shadow: inset 0 -1px var(--line-strong); /* a border would scroll away under the header */
   color: var(--text-1);
   font-weight: 600;
   text-align: start;
@@ -437,7 +437,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-pager .c-iconbtn[aria-disabled='true'] { background: none; color: var(--text-disabled); cursor: default; }
 
 /* Detail panel */
-.c-panel { position: absolute; inset-block: 0; inset-inline-end: 0; z-index: 20; display: flex; flex-direction: column; inline-size: min(var(--panel-w), 100%); background: var(--bg); }
+.c-panel { position: absolute; inset-block: 0; inset-inline-end: 0; z-index: 20; display: flex; flex-direction: column; inline-size: min(var(--panel-w), 100%); border-inline-start: 1px solid var(--line-strong); background: var(--bg); }
 /* The shadow falls on the content, so it turns round with the page. */
 .c-panel::before { content: ''; position: absolute; inset: 0; z-index: -1; box-shadow: var(--shadow-panel); pointer-events: none; }
 [dir='rtl'] .c-panel::before { transform: scaleX(-1); }
@@ -463,12 +463,12 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   .c-filters[data-open='false'] { margin: 0; }
   .c-filters__body { position: absolute; inset-block: 0; inset-inline-start: 0; z-index: 15; inline-size: 100%; transition: inset-inline-start var(--t-panel) var(--ease); }
   .c-filters[data-open='false'] .c-filters__body { inset-inline-start: -100%; transition: inset-inline-start var(--t-panel) var(--ease), visibility 0s var(--t-panel); }
-  .c-filters__handle, .c-filters[data-open='false'] .c-filters__handle { inset-block: auto var(--pad); inset-inline: var(--pad) auto; z-index: 16; inline-size: 44px; block-size: 44px; border-color: var(--line-strong); border-radius: var(--r-md); background: var(--surface-2); color: var(--text-1); }
+  .c-filters__handle, .c-filters[data-open='false'] .c-filters__handle { inset-block: auto var(--pad); inset-inline: var(--pad) auto; z-index: 16; inline-size: 44px; block-size: 44px; border-radius: var(--r-md); background: var(--surface-2); color: var(--text-1); }
   .c-filters__handle .c-icon { inline-size: 16px; block-size: 16px; }
   /* Nothing may hide under that button: not the links, the pager or the last row. */
   .c-filters__links { min-block-size: calc(44px + var(--pad) * 2); align-content: center; padding-inline-start: calc(44px + var(--pad) * 2); }
   .c-filters ~ .c-page__content:not(.c-page__content--flush) { padding-block-end: calc(44px + var(--pad) * 2); }
-  .c-panel { inline-size: 100%; }
+  .c-panel { inline-size: 100%; border: 0; }
   /* What the sheet or the panel covers is out of reach too, once it has slid over it. A panel
      on its way out is inert, and the focus is already going back to its row. */
   .c-filters[data-open='true'] ~ .c-page__content,
