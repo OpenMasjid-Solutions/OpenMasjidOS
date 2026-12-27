@@ -913,6 +913,12 @@
     "checkAbove": "If an app had trouble starting again, the reason is in the messages above."
   },
   "console": {
+    "open": {},
+    "internet": {},
+    "giving": {},
+    "attention": {},
+    "profile": {},
+    "find": {},
     "undo": "Undo",
     "undoChanges": "Undo changes",
     "technicalDetails": "Technical details",

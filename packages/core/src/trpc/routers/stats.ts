@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { router, protectedProcedure } from '../trpc';
 import { collectStats } from '../../stats/collector';
 import { HISTORY_RANGES, getHistory } from '../../stats/history';
+import { getInternet } from '../../stats/internet';
 
 const CADENCE_MS = 2000;
 
@@ -23,6 +24,11 @@ export const statsRouter = router({
   history: protectedProcedure
     .input(z.object({ range: z.enum(HISTORY_RANGES) }))
     .query(({ input }) => getHistory(input.range)),
+
+  /** The internet connection over the same stretches of time. */
+  internet: protectedProcedure
+    .input(z.object({ range: z.enum(HISTORY_RANGES) }))
+    .query(({ input }) => getInternet(input.range)),
 
   stream: protectedProcedure.subscription(async function* (opts) {
     yield await collectStats();

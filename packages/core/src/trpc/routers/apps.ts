@@ -19,6 +19,7 @@ import {
   checkCatalogUpdate,
   AppNeedsReviewError,
 } from '../../apps/manager';
+import { isAppTarget } from '../../apps/paths';
 import { getAppUsage } from '../../stats/usage';
 import { APP_OPEN_PATH, mintAppTicket } from '../../system/app-access';
 import { appHostname, remoteAdminEnabled } from '../../system/remote-admin';
@@ -68,7 +69,7 @@ export const appsRouter = router({
    * reaches an app through the same port the masjid's network does. On the masjid's
    * network an app is opened at its own port and needs none of this.
    */
-  openRemote: protectedProcedure.input(idInput).mutation(async ({ input, ctx }) => {
+  openRemote: protectedProcedure.input(idInput.extend({ to: z.string().refine(isAppTarget).optional() })).mutation(async ({ input, ctx }) => {
     // The remote dashboard — a request the front door handed over — and nothing that
     // merely LOOKS remote: a reverse proxy on the masjid's own network sends
     // `X-Forwarded-Proto: https` too, and its admin opens apps at their own ports.
@@ -86,7 +87,7 @@ export const appsRouter = router({
     if (!app || app.openPort == null) {
       throw new TRPCError({ code: 'NOT_FOUND', message: 'That app has no page to open.' });
     }
-    const ticket = mintAppTicket(ctx.sessionToken ?? '', input.id);
+    const ticket = mintAppTicket(ctx.sessionToken ?? '', input.id, input.to);
     if (!ticket) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Please sign in to continue.' });
     return { url: `https://${host}${APP_OPEN_PATH}?t=${encodeURIComponent(ticket)}` };
   }),

@@ -39,6 +39,19 @@ export interface OpenableApp {
  *  is only a choice. `cf` is `cloudflare.status`; not known yet is not "no". */
 export const sharesOnline = (cf?: { enabled: boolean; domain: string }) => !cf || (cf.enabled && !!cf.domain);
 
+/**
+ * May a link ask for this place inside an app? The server's own rule (core apps/paths.ts
+ * `isAppTarget`), copied because this bundle takes no server code: test/jump-links.test.ts
+ * holds the two together.
+ */
+export function isAppTarget(to: string): boolean {
+  return (
+    to.length <= 1024 &&
+    /^\/(?:[\w~-][\w.~-]*(?:\/[\w~-][\w.~-]*)*\/?)?(?:\?[\x21-\x7e]*)?$/.test(to) &&
+    !/[\\#]|\/\//.test(to)
+  );
+}
+
 export interface Viewpoint {
   /** This dashboard is the remote one (auth.me → remote, which follows the front
    *  door's hand-over, not a header). */

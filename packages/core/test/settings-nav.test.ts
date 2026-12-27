@@ -23,10 +23,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const UI = path.join(__dirname, '..', '..', 'ui', 'src');
-// The shell: the section table, the gates, the Advanced pane and the dialogs.
+// The shell: the gates and the dialogs.
 const settings = fs.readFileSync(path.join(UI, 'routes', 'Settings.tsx'), 'utf8');
 // The panels the shell renders, one file each.
 const PANES = path.join(UI, 'routes', 'settings');
+const sections = fs.readFileSync(path.join(PANES, 'sections.ts'), 'utf8');
 const whatsapp = fs.readFileSync(path.join(PANES, 'WhatsAppPanel.tsx'), 'utf8');
 const en = JSON.parse(fs.readFileSync(path.join(UI, 'lib', 'i18n', 'en.json'), 'utf8')) as {
   settings: { nav?: Record<string, string>; whatsappTab?: Record<string, string> };
@@ -43,7 +44,7 @@ function tsxFiles(dir: string): string[] {
 
 /** The ids declared in the SECTIONS table, read from the source itself. */
 function sectionIds(): string[] {
-  const block = settings.slice(settings.indexOf('const SECTIONS = ['), settings.indexOf('] as const;'));
+  const block = sections.slice(sections.indexOf('const SECTIONS = ['), sections.indexOf('] as const;'));
   return [...block.matchAll(/id:\s*'([a-z]+)'/g)].map((m) => m[1]!);
 }
 

@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 OpenMasjid-Solutions
+/**
+ * Links to a place inside an app (`/open/<app>?to=…`). A link may only choose a place in the
+ * app it names: never another host, another app, or a scheme. The dashboard and the server
+ * each check, so the two copies of the rule are held together here.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const req = createRequire(__filename);
+const core = req('../src/apps/paths') as typeof import('../src/apps/paths');
+const ui = req(path.join(__dirname, '..', '..', 'ui', 'src', 'lib', 'app-url.ts')) as typeof import('../../ui/src/lib/app-url');
+
+/** Every kind of place the apps publish. */
+const GOOD = [
+  '/',
+  '/?screen=tv-main',
+  '/?screen=tv-main&open=change',
+  '/?source=cam%20one&open=show',
+  '/?page=settings&section=advanced',
+  '/?go=kiosks&item=k1&open=flash',
+  '/?go=settings/school/wording&open=family:12',
+  '/admin?go=donations/large-gifts',
+  '/admin/times?focus=contact',
+  '/admin/',
+  '/?q=a..b',
+];
+
+const BAD = [
+  '',
+  'screen=1',
+  'https://example.org/',
+  'javascript:alert(1)',
+  '//example.org',
+  '/\\example.org',
+  '/a//example.org',
+  '/?next=https://example.org', // an address whole in a query has to be encoded
+  '/#/settings',
+  '/?a=1#omos=x',
+  '/..',
+  '/../donations/',
+  '/a/../../donations',
+  '/./x',
+  '/.env',
+  '/%2e%2e/donations',
+  '/%2E./x',
+  '/a%2f..%2fdonations',
+  '/%5cexample.org',
+  '/a b',
+  '/?a=1 2',
+  '/?a=\n1',
+  '/\r\nset-cookie: a=1',
+  '/?a=\u0000',
+  '/?name=مسجد', // must arrive encoded: this goes in a header
+  `/?a=${'x'.repeat(1100)}`,
+];
+
+test('A LINK CAN ONLY CHOOSE A PLACE INSIDE THE APP IT NAMES', () => {
+  for (const to of GOOD) assert.equal(core.isAppTarget(to), true, `refused ${JSON.stringify(to)}`);
+  for (const to of BAD) assert.equal(core.isAppTarget(to), false, `accepted ${JSON.stringify(to)}`);
+});
+
+test("the dashboard's copy of the rule is the server's", () => {
+  const rule = (fn: (to: string) => boolean) => fn.toString().replace(/\s+/g, '');
+  assert.equal(rule(ui.isAppTarget), rule(core.isAppTarget));
+});
+
+test('whatever a good link is put after, the browser ends up inside that app', () => {
+  for (const to of GOOD) {
+    for (const base of ['http://10.0.0.31:8085', 'https://apps.example.org/display']) {
+      const at = new URL(base + to);
+      assert.equal(at.origin, new URL(base).origin, to);
+      assert.ok(at.pathname.startsWith(new URL(base).pathname), to);
+      assert.equal(at.hash, '', to);
+    }
+  }
+});
+
+test('a long path of names is checked at once', () => {
+  const started = performance.now();
+  core.isAppTarget('/' + 'a/'.repeat(500) + '!');
+  core.isAppTarget('/' + 'a'.repeat(1000) + '!');
+  assert.ok(performance.now() - started < 100);
+});

@@ -25,6 +25,7 @@ import { alertsRouter } from './routers/alerts';
 import { commandsRouter } from './routers/commands';
 import { topologyRouter } from './routers/topology';
 import { activityRouter } from './routers/activity';
+import { givingRouter } from './routers/giving';
 
 export const appRouter = router({
   auth: authRouter,
@@ -46,6 +47,7 @@ export const appRouter = router({
   commands: commandsRouter,
   topology: topologyRouter,
   activity: activityRouter,
+  giving: givingRouter,
 });
 
 export type AppRouter = typeof appRouter;

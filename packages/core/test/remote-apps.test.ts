@@ -565,7 +565,7 @@ test('A TICKET IS ONE-USE, SHORT-LIVED, AND ONLY FOR A REMOTE SESSION', () => {
   assert.ok(t1 && t1.length >= 40);
   assert.equal(access.redeemAppTicket(t1)?.appId, 'private');
   assert.equal(access.redeemAppTicket(t1), null, 'spent');
-  const t2 = access.mintAppTicket(remote.token, 'private', 1_000)!;
+  const t2 = access.mintAppTicket(remote.token, 'private', '/', 1_000)!;
   assert.equal(access.redeemAppTicket(t2, 1_000 + access.TICKET_TTL_MS + 1), null, 'expired');
 });
 
@@ -588,6 +588,21 @@ test('OPEN SETS THE APP\'S TOKEN ON THE APPS\' HOSTNAME, FOR ITS PATH ONLY, AND 
   const again = await front.inject({ method: 'GET', url: `/_omos/open?t=${ticket}`, headers: TO_APPS });
   assert.equal(again.statusCode, 410);
   assert.equal(again.headers['set-cookie'], undefined);
+  await front.close();
+});
+
+test('OPEN GOES TO THE PLACE THE TICKET WAS MADE FOR, and the address cannot change it', async () => {
+  setRemoteAdmin(true);
+  const front = await frontDoor();
+  const remote = remoteSession();
+  const to = '/?screen=tv-main&open=change';
+  const ticket = access.mintAppTicket(remote.token, 'private', to)!;
+  const res = await front.inject({ method: 'GET', url: `/_omos/open?t=${ticket}&to=${encodeURIComponent('/?screen=other')}`, headers: TO_APPS });
+  assert.equal(res.statusCode, 303);
+  assert.equal(res.headers.location, `/private${to}`);
+  for (const bad of ['//example.org', '/../donations/', 'https://example.org', '/x#y']) {
+    assert.equal(access.mintAppTicket(remote.token, 'private', bad), null, bad);
+  }
   await front.close();
 });
 

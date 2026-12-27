@@ -29,6 +29,7 @@ export const RESERVED_PATH_SEGMENTS: ReadonlySet<string> = new Set([
   'devices',
   'activity',
   'alerts',
+  'open',
   'design-system',
 ]);
 
@@ -46,4 +47,20 @@ export function isReservedPathSegment(seg: string): boolean {
  */
 export function isAppPathShape(seg: string): boolean {
   return /^[a-z0-9][a-z0-9-]{0,79}$/.test(seg);
+}
+
+/**
+ * May a link ask for this place inside an app (`/open/<app>?to=…`)? A path of plain names
+ * and maybe a query, so whatever it is put after, the result is still inside that app: no
+ * second host, no scheme, no climbing out, no fragment (that carries the appearance).
+ *
+ * packages/ui/src/lib/app-url.ts keeps a copy, because the dashboard bundle takes no server
+ * code; test/jump-links.test.ts holds the two together.
+ */
+export function isAppTarget(to: string): boolean {
+  return (
+    to.length <= 1024 &&
+    /^\/(?:[\w~-][\w.~-]*(?:\/[\w~-][\w.~-]*)*\/?)?(?:\?[\x21-\x7e]*)?$/.test(to) &&
+    !/[\\#]|\/\//.test(to)
+  );
 }

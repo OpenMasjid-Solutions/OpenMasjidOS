@@ -618,6 +618,7 @@ test('the types are the ones in the contract', () => {
       version?: string;
       serial?: string;
       rotation?: '0' | '90' | '180' | '270';
+      next?: { at: number; contentId: string | null; why: 'default' | 'schedule' | 'override'; ruleName?: string } | null;
     }[];
     links: {
       from: string;
@@ -636,6 +637,23 @@ test('the types are the ones in the contract', () => {
   const link: Same<Contract['links'][number], AppTopologyV1['links'][number]> = true;
   const v: Same<Contract['v'], AppTopologyV1['v']> = true;
   assert.ok(device && link && v);
+});
+
+test("A SCREEN'S NEXT CHANGE is kept as it was said, and a broken one costs only itself", () => {
+  const read = (next: unknown, kind = 'screen') => {
+    const r = readSnapshot({ v: 1, devices: [{ id: 'a', kind, name: 'Hall', state: 'ok', next }], links: [] });
+    assert.ok(r && r !== 'too-old');
+    return r.snapshot.devices[0]!;
+  };
+  const at = Date.UTC(2026, 11, 25, 19);
+  assert.deepEqual(read({ at, contentId: 'cam', why: 'schedule', ruleName: 'Jumuah', extra: 1 }).next, { at, contentId: 'cam', why: 'schedule', ruleName: 'Jumuah' });
+  assert.deepEqual(read({ at, contentId: null, why: 'default' }).next, { at, contentId: null, why: 'default' }, 'null: it turns off');
+  assert.equal(read(null).next, null, 'null: nothing planned');
+  for (const bad of [undefined, { at: 'soon', contentId: 'cam', why: 'default' }, { at }, 'later', { at, contentId: 'cam', why: 'magic' }]) {
+    assert.equal(read(bad).next, undefined, JSON.stringify(bad));
+    assert.equal(read(bad).name, 'Hall');
+  }
+  assert.equal('next' in read({ at, contentId: 'cam', why: 'schedule' }, 'camera'), false, 'only a screen has one');
 });
 
 test('the fixture is what the core would really answer, and has one of everything', () => {

@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 OpenMasjid-Solutions
+/** The list of Settings sections, for the page itself and for the search in the top bar. */
+import { useTranslation } from 'react-i18next';
+import {
+  Binoculars,
+  CreditCard,
+  Globe,
+  KeyRound,
+  Mail,
+  MessageCircle,
+  Palette,
+  SlidersHorizontal,
+  type LucideIcon,
+} from 'lucide-react';
+
+/**
+ * The sections of Settings, in nav order. Each has its own address, so anything in the
+ * product can link straight to the setting it means. `group` draws the lines between them.
+ */
+export const SECTIONS = [
+  { id: 'overview', icon: Binoculars, group: 0 },
+  { id: 'appearance', icon: Palette, group: 1 },
+  { id: 'account', icon: KeyRound, group: 1 },
+  { id: 'email', icon: Mail, group: 2 },
+  { id: 'whatsapp', icon: MessageCircle, group: 2 },
+  { id: 'payments', icon: CreditCard, group: 3 },
+  { id: 'remote', icon: Globe, group: 3 },
+  { id: 'advanced', icon: SlidersHorizontal, group: 4 },
+] as const;
+
+export type SectionId = (typeof SECTIONS)[number]['id'];
+
+export interface SettingsSection {
+  id: string;
+  to: string;
+  icon: LucideIcon;
+  group: number;
+  label: string;
+  /** What is inside, so a search for "certificate" finds This server's Advanced, here and in the search in the top bar. */
+  inside: string[];
+}
+
+/** Written out rather than built as `settings.nav.${id}`: i18n-keys.test.ts can only check a key it can read. */
+export function useSettingsSections(): SettingsSection[] {
+  const { t } = useTranslation();
+  const words: Record<SectionId, { label: string; inside: string[] }> = {
+    overview: { label: t('settings.nav.overview'), inside: [] },
+    appearance: {
+      label: t('settings.nav.appearance'),
+      inside: [
+        t('settings.theme'),
+        t('settings.accent'),
+        t('settings.dashboardName'),
+        t('settings.showClock'),
+        t('settings.clockFormat'),
+        t('settings.timezone'),
+        t('settings.logo'),
+      ],
+    },
+    account: {
+      label: t('settings.nav.account'),
+      inside: [
+        t('settings.accountName'),
+        t('settings.accountEmail'),
+        t('settings.accountPhone'),
+        t('settings.changePassword'),
+        t('settings.twoFactor.title'),
+        t('settings.twoFactor.appTitle'),
+        t('settings.twoFactor.backupTitle'),
+        t('settings.twoFactor.emailTitle'),
+      ],
+    },
+    email: {
+      label: t('settings.nav.email'),
+      inside: [
+        t('settings.emailProvider'),
+        t('settings.emailFrom'),
+        t('settings.emailFromName'),
+        t('settings.emailSmtpHost'),
+        t('settings.emailResendKey'),
+        t('settings.emailTest'),
+      ],
+    },
+    whatsapp: {
+      label: t('settings.nav.whatsapp'),
+      inside: [
+        t('settings.whatsappLink'),
+        t('settings.whatsappKey'),
+        t('settings.whatsappSession'),
+        t('settings.whatsappUrl'),
+        t('settings.whatsappTest'),
+        t('settings.whatsappGroups'),
+        t('settings.commands'),
+      ],
+    },
+    payments: {
+      label: t('settings.nav.payments'),
+      inside: [
+        t('settings.payments'),
+        t('settings.stripePublishable'),
+        t('settings.stripeSecret'),
+        t('settings.stripeWebhook'),
+        t('settings.stripeApps'),
+      ],
+    },
+    remote: {
+      label: t('settings.nav.remote'),
+      inside: [
+        t('settings.remoteAccess'),
+        t('settings.cfToken'),
+        t('settings.cfDomain'),
+        t('settings.cfRemoteAdmin'),
+        t('settings.cfColShared'),
+        t('console.settings.blocked'),
+      ],
+    },
+    advanced: {
+      label: t('settings.nav.advanced'),
+      inside: [
+        t('settings.updates'),
+        t('settings.channel'),
+        t('settings.address'),
+        t('settings.reconnect'),
+        t('console.settings.certificate'),
+        t('settings.ssh'),
+        t('settings.customApps'),
+        t('settings.webTerminal'),
+        t('settings.rootTerminal'),
+        t('settings.backup'),
+        t('settings.offsiteBackups'),
+        t('settings.storage'),
+        t('settings.freeSpace'),
+        t('settings.reboot'),
+        t('settings.sourceCode'),
+        t('settings.version'),
+      ],
+    },
+  };
+  return SECTIONS.map((s) => ({ ...s, to: `/settings/${s.id}`, ...words[s.id] }));
+}

@@ -85,6 +85,25 @@ export interface CloudflareConfig {
   remoteAdmin: boolean;
 }
 
+/**
+ * Who the masjid is. Apps read it once as their starting values (GET /api/fabric/masjid) and
+ * keep their own copy. Prayer times and how they are worked out stay with the apps.
+ * Empty, or null, means not filled in.
+ */
+export interface MasjidProfile {
+  name: string;
+  address: string;
+  /** IANA, such as "Europe/London". */
+  timezone: string;
+  /** Three letters, lower case, such as "gbp". */
+  currency: string;
+  email: string;
+  phone: string;
+  website: string;
+  latitude: number | null;
+  longitude: number | null;
+}
+
 export interface PlatformSettings {
   /** Gates the App Store "3rd Party App" button (CLAUDE.md §11). */
   allowCustomApps: boolean;
@@ -105,6 +124,7 @@ export interface PlatformSettings {
   backups: BackupConfig;
   /** Cloudflare Tunnel remote access (non-secret; token lives in cloudflare/.env). */
   cloudflare: CloudflareConfig;
+  masjid: MasjidProfile;
 }
 
 const SETTINGS_PATH = path.join(CONFIG_DIR, 'settings.json');
@@ -130,6 +150,17 @@ const DEFAULTS: PlatformSettings = {
     lastBackupName: '',
   },
   cloudflare: { enabled: false, domain: '', remoteAdmin: false },
+  masjid: {
+    name: '',
+    address: '',
+    timezone: '',
+    currency: '',
+    email: '',
+    phone: '',
+    website: '',
+    latitude: null,
+    longitude: null,
+  },
 };
 
 /** Merge persisted settings over defaults so a settings.json written by an older
@@ -148,6 +179,7 @@ function withDefaults(s: Partial<PlatformSettings>): PlatformSettings {
     notifications: { ...DEFAULTS.notifications, ...(s.notifications ?? {}) },
     backups: { ...DEFAULTS.backups, ...(s.backups ?? {}) },
     cloudflare: { ...DEFAULTS.cloudflare, ...(s.cloudflare ?? {}) },
+    masjid: { ...DEFAULTS.masjid, ...(s.masjid ?? {}) },
   };
 }
 

@@ -31,6 +31,7 @@ const Topology = lazy(() => import('./routes/Topology').then((m) => ({ default: 
 const Devices = lazy(() => import('./routes/Devices').then((m) => ({ default: m.Devices })));
 const Apps = lazy(() => import('./routes/Apps').then((m) => ({ default: m.Apps })));
 const ToAppPanel = lazy(() => import('./routes/Apps').then((m) => ({ default: m.ToAppPanel })));
+const OpenApp = lazy(() => import('./routes/OpenApp').then((m) => ({ default: m.OpenApp })));
 const Activity = lazy(() => import('./routes/Activity').then((m) => ({ default: m.Activity })));
 const Alerts = lazy(() => import('./routes/Alerts').then((m) => ({ default: m.Alerts })));
 // The primitive gallery. Lazy like every other non-Dashboard route, so it costs
@@ -86,7 +87,7 @@ export function Root() {
   // one-use address the platform hands out (lib/apps.ts says why).
   setRemoteSession(data.remote === true, data.appOrigin ?? null);
   setRemoteOpener(
-    async (id) => (await utils.client.apps.openRemote.mutate({ id })).url,
+    async (id, to) => (await utils.client.apps.openRemote.mutate({ id, to })).url,
     // Our own server's message only when it IS one (it carries a tRPC code). Anything
     // else is the transport's — "Unable to transform response from server" for a
     // closed door, a JSON parse error for Cloudflare's 502 page while the core
@@ -116,6 +117,7 @@ export function Root() {
             <Route path="/devices" element={<Devices />} />
             <Route path="/apps" element={<Apps />} />
             <Route path="/apps/:id" element={<ToAppPanel />} />
+            <Route path="/open/:id" element={<OpenApp />} />
             <Route path="/activity" element={<Activity />} />
             <Route path="/alerts" element={<Alerts />} />
             <Route path="/files" element={<Files />} />

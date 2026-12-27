@@ -17,7 +17,7 @@
  *  2. opens `https://<apps' hostname>/_omos/open?t=<ticket>` in a new tab;
  *  3. here, on the apps' hostname, the ticket is spent and the browser is given
  *     that app's ACCESS TOKEN as a cookie scoped to the app's own path — then sent
- *     on to the app.
+ *     on to the app, at the place in it that was asked for.
  *
  * The access token (auth/sessions.ts `appAccessToken`) opens that app and nothing
  * else: the ingress lets it through to an app that is not shared online, and the
@@ -39,6 +39,7 @@ import {
   sessionExpiresAt,
 } from '../auth/sessions';
 import { getAppPath } from '../apps/manager';
+import { isAppTarget } from '../apps/paths';
 import { remoteAdminEnabled } from './remote-admin';
 import { isViaTunnel } from './via-tunnel';
 import { NO_STORE_HEADERS, refuseOverTunnel } from './tunnel-refusals';
@@ -53,14 +54,21 @@ const MAX_TICKETS = 200;
 interface Ticket {
   sessionToken: string;
   appId: string;
+  /** Where in the app to land (`isAppTarget`). */
+  to: string;
   expiresAt: number;
 }
 
 const tickets = new Map<string, Ticket>();
 
-/** A one-use ticket to open `appId`, for a live remote session — or null. */
-export function mintAppTicket(sessionToken: string, appId: string, now: number = Date.now()): string | null {
-  if (!isRemoteSession(sessionToken)) return null;
+/** A one-use ticket to open `appId` at `to`, for a live remote session — or null. */
+export function mintAppTicket(
+  sessionToken: string,
+  appId: string,
+  to = '/',
+  now: number = Date.now(),
+): string | null {
+  if (!isAppTarget(to) || !isRemoteSession(sessionToken)) return null;
   for (const [id, t] of tickets) if (t.expiresAt <= now) tickets.delete(id);
   // Bounded: tickets are minted by a signed-in admin, but a loop in a page should not
   // be able to grow this without limit. The oldest goes first.
@@ -70,7 +78,7 @@ export function mintAppTicket(sessionToken: string, appId: string, now: number =
     tickets.delete(oldest);
   }
   const id = crypto.randomBytes(32).toString('base64url');
-  tickets.set(id, { sessionToken, appId, expiresAt: now + TICKET_TTL_MS });
+  tickets.set(id, { sessionToken, appId, to, expiresAt: now + TICKET_TTL_MS });
   return id;
 }
 
@@ -173,6 +181,6 @@ export function registerAppOpen(front: FastifyInstance): void {
       'set-cookie',
       `${COOKIE_NAME}=${token}; Path=/${seg}; Max-Age=${maxAge}; Secure; HttpOnly; SameSite=Lax`,
     );
-    return reply.code(303).redirect(`/${seg}/`);
+    return reply.code(303).redirect(`/${seg}${ticket.to}`);
   });
 }
