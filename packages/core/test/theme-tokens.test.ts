@@ -120,8 +120,8 @@ test('A BOX STANDS APART FROM THE PAGE, AND THE EDGE OF A CONTROL IS 3:1', () =>
     ['--line', ['--surface-1'], 1.35],
     ['--line-strong', ['--bg', '--surface-1'], 1.9],
     // What WCAG asks of the edge of something you can use, and of what shows it is chosen or focused.
-    ['--control-line', ['--bg', '--surface-1', '--surface-2'], 3],
-    ['--accent', ['--bg', '--surface-1', '--surface-2'], 3],
+    ['--control-line', ['--bg', '--surface-1', '--surface-2', '--surface-3'], 3],
+    ['--accent', ['--bg', '--surface-1', '--surface-2', '--surface-3'], 3],
   ];
   const faint: string[] = [];
   for (const theme of THEMES) {

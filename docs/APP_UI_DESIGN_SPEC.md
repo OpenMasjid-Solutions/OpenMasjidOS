@@ -97,7 +97,7 @@ component.** They are the dashboard's own values (`packages/ui/src/styles/tokens
 
   --line: #3b4046;           /* round a card or a table, and between rows */
   --line-strong: #565d65;    /* under a table's head, round what floats */
-  --control-line: #7f8892;   /* the edge of a field, a quiet button, a checkbox: 3:1 */
+  --control-line: #818a94;   /* the edge of a field, a quiet button, a checkbox: 3:1 */
 
   --text-1: #f9fafa;         /* headings and figures */
   --text-2: #dee0e3;         /* body */

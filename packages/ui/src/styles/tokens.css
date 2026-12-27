@@ -24,7 +24,7 @@
      the third is the edge of something you can use, and is 3:1 on every surface. */
   --line: #3b4046;          /* card borders, table rules, dividers */
   --line-strong: #565d65;   /* under a table's head, round what floats, map tiles */
-  --control-line: #7f8892;  /* inputs, quiet buttons, checkboxes */
+  --control-line: #818a94;  /* inputs, quiet buttons, checkboxes */
   --grid-line: #33383d;     /* chart grid */
 
   /* Text */

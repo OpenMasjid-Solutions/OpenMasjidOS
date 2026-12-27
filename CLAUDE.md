@@ -1146,7 +1146,7 @@ at from running their polling queries.
 - **Alerts are a page of their own** (`/alerts`, in the rail), so they are not in this list.
   `/settings/alerts` goes there, because emails and apps already point at it.
 - **Unsaved text is asked about before it is lost** (`console/LeaveGuard.tsx`), in every pane with a Save
-  bar and on the page for pasting a compose file.
+  bar and on the page for pasting a compose file. Signing out asks too (`AccountMenu`).
 - **Adding a section is three things or none:** an entry in `SECTIONS`, a `show('<id>')`
   gate, and a `settings.nav.<id>` string. The test enforces all three in both directions,
   so a removed section cannot leave a dead label behind either.
