@@ -28,6 +28,8 @@ const HOST_CGROUP = process.env.HOST_CGROUP ?? '/host/sys/fs/cgroup';
 
 export interface StatsSnapshot {
   cpuPercent: number;
+  /** Set when the processor could not be read: `cpuPercent` is then only a placeholder 0. */
+  cpuUnread?: true;
   cpuCores: number;
   cpuSpeedGHz: number;
   memUsed: number;
@@ -411,12 +413,13 @@ function pickDisk(
   };
 }
 
-/** Prefer the host /proc/stat delta; systeminformation only when that has no answer. */
-async function cpuPercentNow(): Promise<number> {
+/** Prefer the host /proc/stat delta; systeminformation only when that has no answer, as on
+ *  the first read after a start (it then measures over half a second). Null: neither could. */
+async function cpuPercentNow(): Promise<number | null> {
   const host = readHostCpuPercent();
   if (host != null) return host;
   const load = await si.currentLoad().catch(() => null);
-  return load ? Math.max(0, Math.min(100, Math.round(load.currentLoad))) : 0;
+  return Number.isFinite(load?.currentLoad) ? Math.max(0, Math.min(100, Math.round(load!.currentLoad))) : null;
 }
 
 /** How long a card waits on a slow source before showing that source's last answer. */
@@ -471,7 +474,8 @@ async function collectOnce(): Promise<StatsSnapshot> {
   const cpuTempC = typeof tempMain === 'number' && tempMain > 0 ? Math.round(tempMain) : null;
 
   return {
-    cpuPercent,
+    cpuPercent: cpuPercent ?? 0,
+    ...(cpuPercent === null && { cpuUnread: true as const }),
     cpuCores: cpu.cores,
     cpuSpeedGHz: cpu.speedGHz,
     memUsed: memory.used,

@@ -63,6 +63,7 @@ import { trackHandedOverSocket } from './system/remote-sockets';
 import { registerAppOpen } from './system/app-access';
 import { adoptLegacyEmailBinding } from './auth/twofactor';
 import { startAlertMonitor } from './system/alert-monitor';
+import { startStatsHistory } from './stats/history';
 import { startUpdateMonitor } from './system/update-monitor';
 import { startAddressMonitor } from './system/address-monitor';
 import { startStripeMonitor } from './system/stripe-monitor';
@@ -560,6 +561,9 @@ async function main() {
   // Watch installed apps and email/webhook the admin when one goes offline
   // (gated by the granular alert toggles). No-op until email/webhook is set up.
   startAlertMonitor();
+
+  // One sample of the machine a minute, for the dashboard's chart.
+  startStatsHistory();
 
   // Watch for a new core version + newer versions of installed apps, and raise the
   // core-update / app-update alerts the moment one is detected (gated by the matrix).
