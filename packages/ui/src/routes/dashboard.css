@@ -8,6 +8,10 @@
 .dash__side, .dash__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 .dash h2 { color: var(--text-1); }
 .dash__soon { display: inline-block; inline-size: 64px; vertical-align: middle; }
+/* Its grey rows share out the room that is kept (parts.tsx). */
+.dash__room { display: grid; }
+.dash__room .c-skel { grid-auto-rows: 1fr; }
+.dash__room .c-skel__row { block-size: auto; }
 .dash__rule { margin-block: var(--gap); border: 0; border-block-start: 1px solid var(--line); }
 .dash__hint { margin-block: 2px var(--gap); color: var(--text-4); font-size: var(--fs-small); text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }
 .dash__about { color: var(--text-4); font-size: var(--fs-small); }

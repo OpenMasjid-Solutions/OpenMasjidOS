@@ -67,6 +67,10 @@ test('“NEEDS ATTENTION” NEVER SAYS ALL IS WELL WHILE THE INTERNET IS DOWN, n
   assert.match(src, /internet\.data\?\.now\?\.up === 0\) say\('internet', 'offline', null, /, 'and never measured is not down');
   assert.match(src, /const others = \[[^\]]*\binternet\b/, 'nor before it has been asked');
   assert.match(src, /copy\.lastBackupName \? t\('console\.dashboard\.backupsOlder'\) : t\('console\.dashboard\.backupsNoCopy'\)/);
+  // The rows come together, and what is asked after them goes under them: nobody presses a row that has just moved.
+  assert.match(src, /shown\.length > 0 && !waiting \? \(/);
+  for (const late of ['alerts', 'stripe']) assert.match(src, new RegExp(`say\\(\\s*'${late}',[^;]*\\{ late: true \\}`), late);
+  assert.match(src, /const asking = waiting \|\| alerts\.isPending \|\| \(kiosks && stripe\.isPending\);/, 'and all is not well before they are in');
   assert.match(src, /n\.key === 'backup' \? \{ find: t\('settings\.offsiteBackups'\) \}/, 'and the backup rows go to the backups, not to the top of Advanced');
 });
 

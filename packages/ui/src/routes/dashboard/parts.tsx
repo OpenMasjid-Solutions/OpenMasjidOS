@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /** Small pieces the dashboard's blocks share. */
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { TriangleAlert, type LucideIcon } from 'lucide-react';
@@ -81,6 +81,36 @@ export function Failed({ title, body, query }: FailedProps) {
       {body}
     </EmptyState>
   );
+}
+
+/**
+ * Room for a block whose height nobody knows until its answers are in: as much as it took on this
+ * device last time, so what is under it stays put. `first` is for a device that never saw it.
+ */
+export function useRoom(name: string, asking: boolean, first = 0) {
+  const key = `omos-height-${name}`;
+  const block = useRef<HTMLElement | null>(null);
+  const [height] = useState(() => {
+    try {
+      return Number(localStorage.getItem(key) ?? first);
+    } catch {
+      return first;
+    }
+  });
+  useEffect(() => {
+    if (asking) return;
+    try {
+      localStorage.setItem(key, String(block.current?.offsetHeight ?? 0));
+    } catch {
+      /* private browsing: it moves once every time */
+    }
+  });
+  return {
+    height,
+    ref: (el: HTMLElement | null) => void (block.current = el),
+    style: asking ? { minBlockSize: height } : undefined,
+    skeleton: <Skeleton rows={Math.max(1, Math.round(height / 52))} />,
+  };
 }
 
 /** As tall as the chart that is coming. */

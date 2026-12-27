@@ -12,16 +12,25 @@ import type { InstalledApp } from '../../lib/types';
 import { deviceTarget } from '../../topology/links';
 import type { useTopology } from '../../topology/useTopology';
 import { useDeviceWords } from '../../topology/words';
-import { Name, usePlace } from './parts';
+import { Name, usePlace, useRoom } from './parts';
 
-export const OnScreens = memo(function OnScreens({ topology, apps }: { topology: ReturnType<typeof useTopology>['data']; apps: InstalledApp[] | undefined }) {
+interface OnScreensProps {
+  topology: ReturnType<typeof useTopology>['data'];
+  /** The answer is on its way. */
+  asking: boolean;
+  apps: InstalledApp[] | undefined;
+}
+
+export const OnScreens = memo(function OnScreens({ topology, asking, apps }: OnScreensProps) {
   const { t } = useTranslation();
   const words = useDeviceWords();
   const navigate = useNavigate();
   const { devices, links } = topology ?? { devices: [], links: [] };
   const place = usePlace(devices);
   const screens = devices.filter((d) => d.kind === 'screen');
-  if (screens.length === 0) return null;
+  const room = useRoom('screens', !topology);
+  // Only where there were screens last time: a masjid without any is not shown a card that goes away.
+  if (topology ? screens.length === 0 : !asking || !room.height) return null;
   return (
     <Card
       title={t('console.dashboard.onScreens')}
@@ -31,7 +40,12 @@ export const OnScreens = memo(function OnScreens({ topology, apps }: { topology:
         </Link>
       }
     >
-      <ul className="dash__screens">
+      {!topology && (
+        <div className="dash__room" style={room.style}>
+          {room.skeleton}
+        </div>
+      )}
+      <ul ref={room.ref} className="dash__screens">
         {screens.map((s) => {
           const from = links.find((l) => l.type === 'shows' && l.to === s.key)?.from;
           const lit = s.state === 'ok' || s.state === 'attention';

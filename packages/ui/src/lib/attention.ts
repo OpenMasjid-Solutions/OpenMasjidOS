@@ -27,9 +27,13 @@ export function reach<A extends { channels: Record<Way['id'], boolean> }, W exte
 
 const AT_MOST = 6;
 
-/** Worst first. Past six, only devices are left out: they have a page that lists them all. */
-export function worstOf<R extends { tone: 'offline' | 'attention'; device?: boolean }>(rows: readonly R[]): { shown: R[]; more: number } {
-  const sorted = [...rows.filter((r) => r.tone === 'offline'), ...rows.filter((r) => r.tone === 'attention')];
+/**
+ * Worst first, then what is only known a while later: put in above the others it would move the one being pressed.
+ * Past six, only devices are left out: they have a page that lists them all.
+ */
+export function worstOf<R extends { tone: 'offline' | 'attention'; device?: boolean; late?: boolean }>(rows: readonly R[]): { shown: R[]; more: number } {
+  const soon = rows.filter((r) => !r.late);
+  const sorted = [...soon.filter((r) => r.tone === 'offline'), ...soon.filter((r) => r.tone === 'attention'), ...rows.filter((r) => r.late)];
   let more = 0;
   for (let i = sorted.length - 1; i >= 0 && sorted.length > AT_MOST; i--) {
     if (!sorted[i]!.device) continue;

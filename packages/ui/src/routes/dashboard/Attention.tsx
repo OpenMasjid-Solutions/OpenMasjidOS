@@ -20,6 +20,7 @@ import { TurnOn } from '../../topology/panels';
 import type { useTopology } from '../../topology/useTopology';
 import { useDeviceWords } from '../../topology/words';
 import { useAlertChannels } from '../settings/channels';
+import { useRoom } from './parts';
 
 const SLOW = { refetchInterval: 300_000 };
 
@@ -33,6 +34,8 @@ interface Need {
   /** Done right here, beside the way to the place. */
   action?: ReactNode;
   device?: boolean;
+  /** Its answer comes after the others. */
+  late?: boolean;
 }
 
 interface AttentionProps {
@@ -69,7 +72,7 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
   const stripe = trpc.stripe.status.useQuery(undefined, { ...SLOW, enabled: kiosks });
 
   const needs: Need[] = [];
-  const say = (key: string, tone: Need['tone'], to: Need['to'], title: string, body?: Need['body'], more?: Pick<Need, 'action' | 'device'>) =>
+  const say = (key: string, tone: Need['tone'], to: Need['to'], title: string, body?: Need['body'], more?: Pick<Need, 'action' | 'device' | 'late'>) =>
     needs.push({ key, tone, to, title, body, ...more });
 
   const left = restore.data;
@@ -117,6 +120,7 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
       nothing
         ? t('console.attention.noAlertsBody')
         : t('console.attention.lostAlertsBody', { channels: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(ways) }),
+      { late: true },
     );
   }
   const copy = backups.data;
@@ -138,7 +142,7 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
   else if (copy?.lastResult === 'never') say('backup', 'attention', '/settings/advanced', t('console.dashboard.backupsNever'), t('console.dashboard.backupsFirst'));
   if (tunnel.data?.enabled && tunnel.data.hasToken && !tunnel.data.running)
     say('remote', 'offline', '/settings/remote', t('console.attention.remote'), t('console.attention.remoteBody'));
-  if (stripe.data?.some((a) => !a.online)) say('stripe', 'offline', '/settings/payments', t('console.attention.stripe'), t('console.attention.stripeBody'));
+  if (stripe.data?.some((a) => !a.online)) say('stripe', 'offline', '/settings/payments', t('console.attention.stripe'), t('console.attention.stripeBody'), { late: true });
 
   for (const app of apps ?? [])
     if (app.review)
@@ -169,54 +173,58 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
   }
 
   const { shown, more } = worstOf(needs);
-  const others = [restore, internet, whatsapp, backups, tunnel, alerts];
-  const unsure = failed || diskPercent === null || stripe.isError || others.some((q) => q.isError) || channels.some((c) => c.on === undefined);
+  const others = [restore, internet, whatsapp, backups, tunnel];
+  const unsure = failed || diskPercent === null || [...others, alerts, stripe].some((q) => q.isError) || channels.some((c) => c.on === undefined);
   const waiting = diskPercent === undefined || others.some((q) => q.isPending) || (!failed && (!apps || !topology));
+  const asking = waiting || alerts.isPending || (kiosks && stripe.isPending);
+  const room = useRoom('needs', asking, 104); // two rows: a new masjid has no alerts and no backup
 
   return (
     <Card title={t('console.attention.title')}>
-      {shown.length > 0 ? (
-        <ul className="dash__needs">
-          {shown.map((n) => {
-            const says = (
-              <>
-                <StatusDot status={n.tone} label={words.state(n.tone)} />
-                <span>
-                  <strong>{n.title}</strong>
-                  {[n.body].flat().map((said) => said && <span key={said}>{said}</span>)}
-                </span>
-              </>
-            );
-            return (
-              <li key={n.key}>
-                {n.to ? (
-                  <Link className="dash__need" to={n.to} state={n.key === 'backup' ? { find: t('settings.offsiteBackups') } : undefined}>
-                    {says}
-                    <ChevronRight className="c-icon flip-rtl" aria-hidden />
-                  </Link>
-                ) : (
-                  <div className="dash__need">{says}</div>
-                )}
-                {n.action}
+      <div ref={room.ref} className="dash__room" style={room.style}>
+        {shown.length > 0 && !waiting ? (
+          <ul className="dash__needs">
+            {shown.map((n) => {
+              const says = (
+                <>
+                  <StatusDot status={n.tone} label={words.state(n.tone)} />
+                  <span>
+                    <strong>{n.title}</strong>
+                    {[n.body].flat().map((said) => said && <span key={said}>{said}</span>)}
+                  </span>
+                </>
+              );
+              return (
+                <li key={n.key}>
+                  {n.to ? (
+                    <Link className="dash__need" to={n.to} state={n.key === 'backup' ? { find: t('settings.offsiteBackups') } : undefined}>
+                      {says}
+                      <ChevronRight className="c-icon flip-rtl" aria-hidden />
+                    </Link>
+                  ) : (
+                    <div className="dash__need">{says}</div>
+                  )}
+                  {n.action}
+                </li>
+              );
+            })}
+            {more > 0 && (
+              <li>
+                <Link className="c-link" to="/devices">
+                  {t('console.attention.more', { count: more })}
+                </Link>
               </li>
-            );
-          })}
-          {more > 0 && (
-            <li>
-              <Link className="c-link" to="/devices">
-                {t('console.attention.more', { count: more })}
-              </Link>
-            </li>
-          )}
-        </ul>
-      ) : waiting ? (
-        <span className="c-skel__bar dash__soon" aria-hidden />
-      ) : (
-        <p className="dash__calm">
-          {!unsure && <CircleCheck className="c-icon" aria-hidden />}
-          {unsure ? t('console.attention.clearSoFar') : t('console.attention.clear')}
-        </p>
-      )}
+            )}
+          </ul>
+        ) : asking ? (
+          room.skeleton
+        ) : (
+          <p className="dash__calm">
+            {!unsure && <CircleCheck className="c-icon" aria-hidden />}
+            {unsure ? t('console.attention.clearSoFar') : t('console.attention.clear')}
+          </p>
+        )}
+      </div>
     </Card>
   );
 });

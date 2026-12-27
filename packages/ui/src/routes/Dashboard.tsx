@@ -103,7 +103,7 @@ export function Dashboard() {
           <ServerCard stats={stats} cpu={cpu} apps={apps ?? (installed.isError ? null : undefined)} running={running} devices={topology.data?.devices} diskLow={diskLow} range={range} />
         </div>
         <div className="dash__main">
-          <OnScreens topology={topology.data} apps={installed.data} />
+          <OnScreens topology={topology.data} asking={topology.isPending} apps={installed.data} />
           <Internet range={range} onRange={setRange} />
           <History live={recorded || hour.isPending ? null : { samples, asked: first }} range={range} onRange={setRange} />
           <Giving ready={installed.isFetched} />

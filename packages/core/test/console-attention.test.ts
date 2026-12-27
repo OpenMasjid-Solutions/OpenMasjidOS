@@ -40,4 +40,6 @@ test('WORST FIRST, AND ONLY DEVICES ARE EVER LEFT OUT, because only they have a 
   const many = Array.from({ length: 8 }, (_, i) => row(`n${i}`, 'offline'));
   assert.deepEqual([worstOf(many).shown.length, worstOf(many).more], [8, 0]);
   assert.deepEqual(worstOf([]), { shown: [], more: 0 });
+  const late = { ...row('alerts', 'offline'), late: true };
+  assert.deepEqual(worstOf([late, row('backup', 'attention'), row('disk', 'offline')]).shown.map((r) => r.id), ['disk', 'backup', 'alerts'], 'what is known later never moves a row that is there');
 });
