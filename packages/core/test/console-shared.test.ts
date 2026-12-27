@@ -334,13 +334,14 @@ test('A LONG NAME IS CUT AT ITS END, whichever way it and the page read', () => 
   const [, selectors, rule] = /\n(\.c-table__fit > \[dir='auto'\][^{]*)\{([^}]*)\}/.exec(css) ?? [];
   assert.deepEqual(selectors?.trim().split(', '), [
     ".c-table__fit > [dir='auto']",
-    '.c-table__fit .c-cell bdi',
+    ':where(.c-table__fit) .c-cell bdi', // any heavier and it beats the rule below
     '.c-panel__title bdi',
     '.c-masjid bdi',
   ]);
   for (const line of ['-webkit-line-clamp: 1', 'inline-size: fit-content', 'text-align: start', 'white-space: normal', 'word-break: break-all'])
     assert.ok(rule?.includes(`${line};`), line);
   assert.match(read('console/DetailPanel.tsx'), /<bdi>\{title\}<\/bdi>/);
+  assert.match(read('routes/activity.css'), /\n\.c-cell bdi > bdi \{ display: inline; \}/, 'a sentence with names in it is one line');
   // What a device or an app says of itself is not a name: "Battery 1…" would be another number.
   for (const page of ['Apps', 'Devices']) assert.match(read(`routes/${page}.tsx`), /<span className="apps-attention">\s*<bdi>/);
   assert.match(read('console/DataTable.tsx'), /dir=\{typeof content === 'string' \? 'auto' : undefined\}/);

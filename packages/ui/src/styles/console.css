@@ -401,8 +401,9 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 /* A name too long for its line: the line is broken first and put in reading order after, so what is
    left is its start and the "…" its end, whichever way it and the page read. No wider than its words,
    and the "…" beside them: pushed to the far side, its last dot would be cut off.
-   In a name with both directions the "…" can cover a letter or two where they meet. */
-.c-table__fit > [dir='auto'], .c-table__fit .c-cell bdi, .c-panel__title bdi, .c-masjid bdi {
+   In a name with both directions the "…" can cover a letter or two where they meet.
+   :where, so that a page's own rule for its cells still wins. */
+.c-table__fit > [dir='auto'], :where(.c-table__fit) .c-cell bdi, .c-panel__title bdi, .c-masjid bdi {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
