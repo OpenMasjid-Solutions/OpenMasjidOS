@@ -14,6 +14,9 @@
 /* A time without its end is no time: on a phone the event gives way. */
 .c-table__fit:has(> div > .act-when) { inline-size: max-content; }
 
+/* A long sentence is cut as one, not each name in it. */
+.c-cell bdi > bdi { display: inline; }
+
 /* It reads in its own direction, on the page's side. */
 .act-says { margin-block-end: calc(var(--gap) * 1.25); text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }
 .act-level { display: inline-flex; align-items: center; gap: var(--gap); }
