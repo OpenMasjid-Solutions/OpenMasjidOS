@@ -190,7 +190,7 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
             return (
               <li key={n.key}>
                 {n.to ? (
-                  <Link className="dash__need" to={n.to}>
+                  <Link className="dash__need" to={n.to} state={n.key === 'backup' ? { find: t('settings.offsiteBackups') } : undefined}>
                     {says}
                     <ChevronRight className="c-icon flip-rtl" aria-hidden />
                   </Link>
