@@ -132,7 +132,7 @@ test('WHAT IS TYPED WHILE A SAVE RUNS IS KEPT', () => {
     ['AccountPane.tsx', 'setForm((now) => (now === pressed ? detailsOf(stored) : now))'],
     ['WhatsAppPanel.tsx', 'setForm((now) => (now === pressed.form ? boxesOf(r) : now))'],
     ['WhatsAppPanel.tsx', "setApiKey((now) => (now === pressed.apiKey ? '' : now))"],
-    ['ProfilePane.tsx', 'setForm((f) => (f === pressed ? formOf(now) : f))'],
+    ['ProfilePane.tsx', 'setTyped((now) => (now === pressed ? {} : now))'],
   ] as const)
     assert.ok(src(file).includes(refill), `${file}: the answer must not replace what was typed since`);
 });

@@ -30,7 +30,7 @@ const CURRENCIES = (Intl.supportedValuesOf?.('currency') ?? [])
 /** Who the masjid is, for the top of the dashboard and as the apps' starting values. Nothing about prayer times. */
 export function ProfilePane() {
   const settings = trpc.settings.get.useQuery();
-  return <Loaded query={settings}>{(data) => <Profile stored={data.masjid} />}</Loaded>;
+  return <Loaded query={settings}>{(data) => <Profile masjid={data.masjid} />}</Loaded>;
 }
 
 const formOf = (m: Masjid) => ({ ...m, latitude: m.latitude?.toString() ?? '', longitude: m.longitude?.toString() ?? '' });
@@ -38,15 +38,17 @@ const formOf = (m: Masjid) => ({ ...m, latitude: m.latitude?.toString() ?? '', l
 /** JSON has no NaN: words typed here would arrive as "not filled in" and be dropped. 999 has the server say what is wrong. */
 const degrees = (typed: string) => (typed.trim() === '' ? null : Number.isFinite(Number(typed)) ? Number(typed) : 999);
 
-function Profile({ stored }: { stored: Masjid }) {
+function Profile({ masjid }: { masjid: Masjid }) {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
-  const [saved, setSaved] = useState(() => formOf(stored));
-  const [form, setForm] = useState(saved);
+  // Only what was typed is kept here: the rest follows what is saved, on another device too.
+  const [typed, setTyped] = useState<Partial<ReturnType<typeof formOf>>>({});
+  const saved = formOf(masjid);
+  const form = { ...saved, ...typed };
   const [wrong, setWrong] = useState<{ at: string; text: string } | null>(null);
   const keys = Object.keys(form) as (keyof typeof form)[];
-  const set = (part: Partial<typeof form>) => {
-    setForm((f) => ({ ...f, ...part }));
+  const set = (part: typeof typed) => {
+    setTyped((now) => ({ ...now, ...part }));
     setWrong(null);
   };
   const errorAt = (field: keyof typeof form) => (wrong?.at === field ? wrong.text : undefined);
@@ -57,12 +59,11 @@ function Profile({ stored }: { stored: Masjid }) {
   }, [wrong]);
 
   const save = trpc.settings.saveMasjid.useMutation({
-    onMutate: () => form,
-    onSuccess: (now, _sent, pressed) => {
-      // What the server stored, not what was typed: it puts https:// before a website.
-      setSaved(formOf(now));
-      setForm((f) => (f === pressed ? formOf(now) : f));
-      void utils.settings.get.invalidate(); // the name at the top of the page comes from here
+    onMutate: () => typed,
+    onSuccess: (stored, _sent, pressed) => {
+      // The top bar has the name from here. What was typed since Save was pressed stays.
+      utils.settings.get.setData(undefined, (all) => all && { ...all, masjid: stored });
+      setTyped((now) => (now === pressed ? {} : now));
       showToast(t('common.saved'));
     },
     onError: (e) => {
@@ -122,7 +123,10 @@ function Profile({ stored }: { stored: Masjid }) {
         dirty={keys.some((k) => form[k] !== saved[k])}
         saving={save.isPending}
         onSave={() => save.mutate({ ...form, latitude: degrees(form.latitude), longitude: degrees(form.longitude) })}
-        onUndo={() => set(saved)}
+        onUndo={() => {
+          setTyped({});
+          setWrong(null);
+        }}
       />
     </>
   );

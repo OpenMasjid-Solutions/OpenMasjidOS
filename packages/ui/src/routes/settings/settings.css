@@ -162,7 +162,7 @@
 .st-qr { inline-size: min(232px, 100%); margin-block: var(--pad); }
 .st-codes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); padding: var(--pad); border-radius: var(--r-sm); background: var(--surface-1); }
 .st-phone { display: flex; flex-wrap: wrap; gap: var(--pad); inline-size: 100%; max-inline-size: 320px; }
-.st-phone select.c-input { flex: 0 1 130px; min-inline-size: 0; }
+.st-phone select.c-input { flex: 0 1 140px; min-inline-size: 0; }
 .st-phone > input.c-input { flex: 1 1 140px; min-inline-size: 0; }
 .st-pairing { color: var(--text-1); font: 600 var(--fs-page)/1.4 var(--mono); letter-spacing: .2em; }
 
