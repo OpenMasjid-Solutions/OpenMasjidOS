@@ -36,13 +36,13 @@ import { trpc } from './trpc';
 import type { InstalledApp, RouterOutputs } from './types';
 import type { AppUpdateEnding } from './update-endings';
 
-const TAG: Record<InstalledApp['kind'], { cls: string; key: string }> = {
-  catalog: { cls: 'tag--official', key: 'tags.official' },
-  community: { cls: 'tag--community', key: 'tags.community' },
-  custom: { cls: 'tag--custom', key: 'tags.custom' },
+const TAG: Record<InstalledApp['kind'], { key: string }> = {
+  catalog: { key: 'tags.official' },
+  community: { key: 'tags.community' },
+  custom: { key: 'tags.custom' },
 };
-/** Where an app came from. `cls` is the old dashboard's tag. An app's record is read from its
- *  folder as it is, so it can name a kind nobody knows. */
+/** Where an app came from. An app's record is read from its folder as it is, so it can name a
+ *  kind nobody knows. */
 export const tagOf = ({ kind }: InstalledApp) => TAG[kind] ?? TAG.custom;
 
 export type UpdateCheck = RouterOutputs['apps']['checkUpdate'];

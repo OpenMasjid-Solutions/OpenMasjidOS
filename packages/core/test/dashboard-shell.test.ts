@@ -10,10 +10,9 @@ import path from 'node:path';
 const UI = path.join(__dirname, '..', '..', 'ui', 'src');
 const read = (...p: string[]) => fs.readFileSync(path.join(UI, ...p), 'utf8');
 
-test('an older page keeps its width and its room at the end, and no bar is drawn over it', () => {
+test('what stands in for a page has room round it, and no bar is drawn over a page', () => {
   const css = read('console', 'shell', 'shell.css');
-  assert.match(css, /\.c-shell \{[^}]*--dock-clearance:\s*calc\(/, 'an undefined variable drops the padding silently');
-  assert.match(css, /\.c-main > :not\(\.c-page\) \{[^}]*max-inline-size[^}]*var\(--dock-clearance\)/);
+  assert.match(css, /\.c-main > :not\(\.c-page\) \{[^}]*padding:/);
   // The rail is a place in the grid: beside the page, and on a phone a row under it.
   assert.match(css, /grid-template: 'top' [^;]*'main' minmax\(0, 1fr\) 'rail' var\(--phonebar-h\)/);
   const rail = [...css.matchAll(/\.c-rail \{([^}]*)\}/g)].map((m) => m[1]).join();

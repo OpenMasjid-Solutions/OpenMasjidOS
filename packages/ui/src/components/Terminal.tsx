@@ -20,11 +20,12 @@ export function Terminal({ wsPath }: { wsPath: string }) {
     const el = ref.current;
     if (!el) return;
 
+    const css = getComputedStyle(el);
     const term = new XTerm({
-      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+      fontFamily: css.getPropertyValue('--mono'),
       fontSize: 13,
       cursorBlink: true,
-      theme: { background: '#02060f', foreground: '#E0F2FE' },
+      theme: { background: css.getPropertyValue('--bg'), foreground: css.getPropertyValue('--text-1') },
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -84,17 +85,11 @@ export function Terminal({ wsPath }: { wsPath: string }) {
     };
   }, [wsPath]);
 
-  // Fills whatever it is put in, rather than a hardcoded 60vh. A window can be
+  // Fills the window it is put in, rather than a hardcoded 60vh. A window can be
   // resized and maximised, and 60vh was right for neither end: in a maximised
-  // shell it left a band of empty glass under the terminal, and on a short
+  // shell it left an empty band under the terminal, and on a short
   // laptop viewport it overflowed `.win-body` and produced a scrollbar around a
   // pane that already scrolls itself. `min-height` keeps it usable if a parent
   // ever gives it no definite height.
-  return (
-    <div
-      ref={ref}
-      className="glass-inset"
-      style={{ width: '100%', height: '100%', minHeight: '18rem', padding: '0.5rem' }}
-    />
-  );
+  return <div ref={ref} className="c-term" data-theme="dark" />;
 }

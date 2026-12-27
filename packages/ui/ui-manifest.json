@@ -25,7 +25,6 @@
     "@fontsource-variable/space-grotesk",
     "../index.css",
     "./tokens.css",
-    "./glass.css",
     "./app.css"
   ],
   "theme": {
@@ -87,9 +86,9 @@
   "gateBudgets": {
     "_comment": "Each is the current measured count. Ratchets: exceeding one is a regression, going under asks you to lower it here so the win cannot be spent again.",
     "physicalTailwindUtilities": 0,
-    "physicalCssProperties": 4,
-    "rawHexOutsideTokens": 9,
-    "fontStacksOutsideTokens": 3,
-    "keyframes": 5
+    "physicalCssProperties": 3,
+    "rawHexOutsideTokens": 0,
+    "fontStacksOutsideTokens": 0,
+    "keyframes": 3
   }
 }

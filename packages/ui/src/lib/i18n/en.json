@@ -53,7 +53,6 @@
     "breadcrumbs": "Folders"
   },
   "windows": {
-    "controls": "Window controls",
     "minimize": "Minimize",
     "fullscreen": "Fullscreen"
   },
@@ -866,9 +865,8 @@
     "progress": "Updating {{name}} — {{current}} of {{total}}…",
     "done_one": "{{count}} app updated.",
     "done_other": "All {{count}} apps updated.",
-    "partial": "{{updated}} of {{total}} apps updated. The messages above say what happened to the others.",
-    "nothing": "Everything is already up to date.",
-    "checkAbove": "If an app had trouble starting again, the reason is in the messages above."
+    "partial": "{{updated}} of {{total}} apps updated. The messages below say what happened to the others.",
+    "nothing": "Everything is already up to date."
   },
   "console": {
     "open": {

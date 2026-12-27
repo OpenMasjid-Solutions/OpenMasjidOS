@@ -3,8 +3,8 @@
 /**
  * A small window manager for in-dashboard windows (terminals, logs, file
  * viewers). Windows are owned at the top level (see WindowManager, mounted in
- * AppShell) so they survive route changes — minimizing a shell and walking to
- * Settings keeps it alive in the dock. Window content stays mounted while
+ * the shell) so they survive route changes — minimizing a terminal and walking to
+ * Settings keeps it alive in the top bar. Window content stays mounted while
  * minimized (hidden with CSS) so live connections (a terminal, a log stream)
  * are never dropped.
  */
@@ -15,7 +15,7 @@ export interface OpenWindowOptions {
   node: ReactNode;
   /** Wider frame (terminals, logs, file editors). */
   wide?: boolean;
-  /** Icon shown on the dock item + hover preview. */
+  /** Beside its name, on its bar and in the top bar's list. */
   icon?: ReactNode;
   /** Reopening with the same key focuses the existing window instead of duplicating it. */
   dedupeKey?: string;
@@ -25,7 +25,7 @@ export interface OpenWindowOptions {
    * ONLY for work that must not be interrupted or repeated — an update in progress.
    * Closing an update window and pressing the button again used to start a second update
    * over the first, which is how an app stopped coming back. Minimizing is still allowed:
-   * the work is unaffected and the dock brings it back, so it is not a way "out".
+   * the work is unaffected and the top bar brings it back, so it is not a way "out".
    */
   locked?: boolean;
 }

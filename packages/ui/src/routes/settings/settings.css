@@ -100,8 +100,6 @@
 .c-panel .c-row { grid-template-columns: minmax(0, 1fr); }
 .c-panel .c-row__label { align-items: end; min-block-size: 28px; }
 .c-panel .c-savebar { inset-block-end: calc(var(--gap) * -2); margin: 0 calc(var(--pad) * -1) calc(var(--gap) * -2); }
-/* What a long job prints needs more room than a question does. */
-.c-dialog:has(.st-stream) { inline-size: min(760px, 100%); }
 
 /* A link and a button that belong together, with a line between. */
 .st-pair { display: inline-flex; align-items: center; }

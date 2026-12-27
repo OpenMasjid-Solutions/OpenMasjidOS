@@ -65,7 +65,7 @@ export function QrCode({
       viewBox={`${-QUIET} ${-QUIET} ${span} ${span}`}
       width={size}
       height={size}
-      style={{ width: '100%', maxWidth: `${size}px`, height: 'auto', display: 'block', borderRadius: 'var(--radius-button)' }}
+      style={{ width: '100%', maxWidth: `${size}px`, height: 'auto', display: 'block', borderRadius: 'var(--r-sm)' }}
       /* Without this, browsers antialias the module edges and a dense grid turns
          into grey mush at small sizes — which reads to a scanner as noise. */
       shapeRendering="crispEdges"

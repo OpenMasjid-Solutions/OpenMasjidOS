@@ -14,12 +14,7 @@ const UI = path.join(__dirname, '..', '..', 'ui', 'src');
 const tokens = fs.readFileSync(path.join(UI, 'styles', 'tokens.css'), 'utf8');
 const prefs = fs.readFileSync(path.join(UI, 'lib', 'prefs.ts'), 'utf8');
 
-// ── the ink that goes ON the accent ──────────────────────────────────────────
-//
-// Two separate ways a button's own icon and label become unreadable, both invisible
-// to `tsc` and to the build, and both reported as "I can only see it when I hover".
-
-const appCss = fs.readFileSync(path.join(UI, 'styles', 'app.css'), 'utf8');
+const consoleCss = fs.readFileSync(path.join(UI, 'styles', 'console.css'), 'utf8');
 
 /** WCAG relative luminance of a #rrggbb colour. */
 function luminance(hex: string): number {
@@ -111,9 +106,9 @@ test('EVERY PAIR OF TEXT AND SURFACE READS IN BOTH THEMES, WITH EVERY ACCENT', (
   }
   assert.deepEqual(low, [], 'below the 4.5:1 of WCAG AA');
   assert.match(
-    appCss,
-    /\.btn--danger\s*\{[^}]*color:\s*var\(--color-on-danger\)/,
-    '.btn--danger must take its ink from the token',
+    consoleCss,
+    /\.c-dialog__acts \.c-btn--danger \{[^}]*background: var\(--bad-solid\); color: var\(--on-solid\)/,
+    'the filled danger button must be the pair measured above',
   );
 });
 
@@ -159,28 +154,24 @@ test('the accents Settings offers are the ones the stylesheet has', () => {
 });
 
 test('A BANNER NEVER REPAINTS THE ICON INSIDE ITS OWN BUTTONS', () => {
-  // `.warn-banner--update svg` was meant for the banner's leading icon, but as a
-  // DESCENDANT selector it also hit the icon inside the banner's "Update now" button
-  // — and a rule that targets the svg directly beats the colour it would inherit from
-  // .btn--primary. That painted the icon --color-primary on a --color-btn background,
-  // and `applyAccent` sets both from the SAME value, so on every accent the icon was
-  // exactly the button colour: perfectly invisible until :hover changed the
-  // background out from under it.
-  const icons = [...appCss.matchAll(/^(\.warn-banner[^{\n]*\bsvg)\s*\{([^}]*)\}/gm)];
+  // A rule once coloured a banner's icon with a DESCENDANT selector, so it also hit the
+  // icon inside the banner's own "Update now" button and beat the colour that one inherits:
+  // the accent on the accent, invisible until a pointer was over it.
+  const icons = [...consoleCss.matchAll(/^(\.c-notice[^{\n]*(?:\bsvg|\.c-icon))\s*\{([^}]*)\}/gm)];
   assert.ok(icons.length >= 2, `expected the banner icon rules, found ${icons.length}`);
   for (const [, selector, body] of icons) {
     if (!/color:/.test(body!)) continue;
     assert.match(
       selector!,
-      />\s*svg$/,
+      />\s*(?:svg|\.c-icon)$/,
       `"${selector}" colours every svg it contains, including the ones inside buttons — ` +
         `scope it to the banner's own icon with a child combinator`,
     );
   }
   // And the fallback those button icons land on has to still exist.
   assert.match(
-    appCss,
-    /\.btn--primary\s*\{[^}]*color: var\(--color-on-primary\)/,
+    consoleCss,
+    /\.c-btn--solid \{[^}]*color: var\(--on-accent\)/,
     'a primary button must set the on-accent ink its icon inherits',
   );
 });

@@ -118,11 +118,10 @@ test('no physical-direction Tailwind utilities, ever', () => {
   );
 });
 
-test('physical-direction CSS properties stay at their known four', () => {
-  // The survivors are genuinely direction-neutral uses: a full-bleed overlay
-  // (left:0) and a centring transform (left:50%) in app.css, and the draggable
-  // window's stored geometry in WindowManager.tsx. The window one IS a real RTL
-  // gap — a dragged window will not mirror — and is recorded in the audit.
+test('physical-direction CSS properties stay at their known few', () => {
+  // The survivors are the draggable window's stored place, which is measured from the
+  // pointer and so is physical: `left: 0` in console.css and its geometry in
+  // WindowManager.tsx.
   const CSS_PHYSICAL =
     /(?:^|[^-a-z])(?:(?:left|right)\s*:|margin-(?:left|right)|padding-(?:left|right)|border-(?:left|right)[-:]|text-align\s*:\s*(?:left|right))/g;
   const found: string[] = [];
@@ -174,7 +173,7 @@ test('the type stack is set in tokens.css and inherited everywhere else', () => 
     if (rel(f).endsWith('tokens.css')) continue;
     const src = code(fs.readFileSync(f, 'utf8'));
     for (const m of src.matchAll(/font-family\s*:\s*([^;]+);/g)) {
-      if (/var\(--font-/.test(m[1])) continue; // referencing a token is the correct form
+      if (/var\(--(font|mono)\b/.test(m[1])) continue; // referencing a token is the correct form
       found.push(`${rel(f)}:${src.slice(0, m.index).split('\n').length}  ${m[1].trim().slice(0, 40)}`);
     }
   }
@@ -182,14 +181,14 @@ test('the type stack is set in tokens.css and inherited everywhere else', () => 
     'hardcoded font stacks outside tokens.css',
     found,
     budget.fontStacksOutsideTokens,
-    'Add a --font-* token in tokens.css and use var(--font-mono) / var(--font-sans).',
+    'Use var(--font) or var(--mono) from tokens.css.',
   );
 });
 
 test('keyframes stay where they are and do not multiply', () => {
   // CLAUDE.md §14 requires prefers-reduced-motion be honoured unconditionally.
-  // A @keyframes added outside the two stylesheets that already carry the
-  // reduced-motion blocks is one nobody has thought about.
+  // tokens.css does it for every animation at once, but one added in passing is still
+  // one nobody has thought about.
   const found: string[] = [];
   for (const f of walk(UI, ['.css'])) {
     const src = code(fs.readFileSync(f, 'utf8'));
@@ -444,7 +443,7 @@ test('OpenMasjidOS loads the same stylesheet it asks other apps to load', () => 
   // first app to adopt it would find out.
   const main = code(fs.readFileSync(path.join(UI, 'main.tsx'), 'utf8'));
   assert.match(main, /import '\.\/styles\/design-system\.css'/, 'main.tsx must import the aggregate');
-  for (const sheet of ['tokens.css', 'glass.css', 'app.css']) {
+  for (const sheet of ['tokens.css', 'app.css']) {
     assert.doesNotMatch(
       main,
       new RegExp(`import '\\./styles/${sheet.replace('.', '\\.')}'`),

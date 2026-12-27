@@ -50,16 +50,7 @@ export function AppUpdate({
           onDone?.();
         }}
       />
-      {ending === null && (
-        <p className="hint" style={{ marginTop: '0.6rem' }}>
-          {t('update.dontClose')}
-        </p>
-      )}
-      {ending !== null && (
-        <p style={{ marginTop: '0.7rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          {ending === 'updated' && <span className="status-dot" />} {words[ending]}
-        </p>
-      )}
+      <p role="status">{ending === null ? t('update.dontClose') : words[ending]}</p>
     </>
   );
 }

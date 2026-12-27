@@ -22,7 +22,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Card } from '../console/Card';
 import { trpc } from '../lib/trpc';
 import { appUpdateEnding } from '../lib/update-endings';
 import { LogStream } from './LogStream';
@@ -48,9 +48,9 @@ export function UpdateAllApps({ apps, onDone }: { apps: UpdatableApp[]; onDone?:
    * and skip whatever moved up into the slot just vacated.
    */
   const [plan] = useState<UpdatableApp[]>(() => apps);
-  // How many really were updated, by what each stream said (lib/update-endings.ts). This
-  // said "All 4 apps updated." over a run in which one had been refused or put back.
-  const [updated, setUpdated] = useState(0);
+  // The ones that were not, by what each stream said (lib/update-endings.ts). This said
+  // "All 4 apps updated." over a run in which one had been refused or put back.
+  const [notUpdated, setNotUpdated] = useState<string[]>([]);
   const current = plan[index];
   const done = index >= plan.length;
 
@@ -64,62 +64,35 @@ export function UpdateAllApps({ apps, onDone }: { apps: UpdatableApp[]; onDone?:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done]);
 
-  const allUpdated = updated === plan.length;
-  const summary = allUpdated
-    ? t('updateAll.done', { count: plan.length })
-    : t('updateAll.partial', { updated, total: plan.length });
-
-  if (plan.length === 0) {
-    return (
-      <p style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-        <CheckCircle2 size={16} style={{ color: 'var(--color-success)' }} />
-        {t('updateAll.nothing')}
-      </p>
-    );
-  }
+  if (plan.length === 0) return <p>{t('updateAll.nothing')}</p>;
 
   return (
-    <div>
-      <p className="setting-row__hint" style={{ marginBlockEnd: '0.7rem' }}>
-        {done
-          ? summary
-          : t('updateAll.progress', { current: index + 1, total: plan.length, name: current?.name ?? '' })}
+    <>
+      <p role="status">
+        {!done
+          ? t('updateAll.progress', { current: index + 1, total: plan.length, name: current?.name ?? '' })
+          : notUpdated.length === 0
+            ? t('updateAll.done', { count: plan.length })
+            : t('updateAll.partial', { updated: plan.length - notUpdated.length, total: plan.length })}
       </p>
 
-      {/* One app at a time. `key` forces a fresh stream per app — without it React reuses
-          the socket and the next app's output never arrives (the bug ChannelMigrate hit). */}
-      {!done && current && (
-        <LogStream
-          key={current.id}
-          wsPath={`/api/apps/update?id=${encodeURIComponent(current.id)}`}
-          onClosed={(code, opened) => {
-            if (appUpdateEnding(code, opened) === 'updated') setUpdated((n) => n + 1);
-            utils.apps.get.invalidate({ id: current.id });
-            setIndex((i) => i + 1);
-          }}
-        />
+      {/* One at a time. An app that was not updated keeps its messages on screen: they are the
+          only place that says why, and the summary points at them. */}
+      {plan.map(
+        (app, i) =>
+          (i === index || notUpdated.includes(app.id)) && (
+            <Card key={app.id} panel title={<bdi>{app.name}</bdi>}>
+              <LogStream
+                wsPath={`/api/apps/update?id=${encodeURIComponent(app.id)}`}
+                onClosed={(code, opened) => {
+                  if (appUpdateEnding(code, opened) !== 'updated') setNotUpdated((ids) => [...ids, app.id]);
+                  utils.apps.get.invalidate({ id: app.id });
+                  setIndex(i + 1);
+                }}
+              />
+            </Card>
+          ),
       )}
-
-      {done && (
-        <>
-          <p style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBlockStart: '0.8rem' }}>
-            {allUpdated ? (
-              <CheckCircle2 size={16} style={{ color: 'var(--color-success)' }} />
-            ) : (
-              <AlertTriangle size={16} style={{ color: 'var(--color-warning)' }} />
-            )}
-            {summary}
-          </p>
-          {/* Said plainly, because "all done" over a stream that reported a failure would
-              be the dashboard contradicting what the admin just watched scroll past. An
-              app that did not come back leaves its reason in the log above, and the
-              per-app check in the update path is what puts it there. */}
-          <p className="setting-row__hint" style={{ display: 'flex', gap: '0.45rem', marginBlockStart: '0.5rem' }}>
-            <AlertTriangle size={15} style={{ flex: '0 0 auto', marginBlockStart: '0.1rem' }} />
-            <span>{t('updateAll.checkAbove')}</span>
-          </p>
-        </>
-      )}
-    </div>
+    </>
   );
 }

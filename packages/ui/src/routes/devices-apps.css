@@ -41,4 +41,3 @@
   overflow-wrap: anywhere;
 }
 .app-logs--short { max-block-size: 30vh; }
-:is(.c-panel, .c-dialog) .app-review__reasons { font: inherit; }

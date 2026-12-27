@@ -3,13 +3,11 @@
 /*
  * shell.css — the frame around every page. Only `.c-main` and what is inside a page scrolls.
  *
- * A console page's root is `.c-page`: it fills `.c-main` and scrolls inside itself. Anything
- * else in `.c-main` is an older page, and gets the width and padding it was drawn for.
+ * A page's root is `.c-page`: it fills `.c-main` and scrolls inside itself. Anything else in
+ * `.c-main` stands in for a page: one still loading, or one that couldn't be opened.
  */
 
 .c-shell {
-  /* Older pages leave this much room at their end. It was the floating dock's height. */
-  --dock-clearance: calc(var(--gap) * 4);
   display: grid;
   grid-template: 'top top' var(--topbar-h) 'rail lost' auto 'rail main' minmax(0, 1fr) / var(--rail-w) minmax(0, 1fr);
   block-size: 100vh;
@@ -35,11 +33,7 @@
   scrollbar-color: var(--line-strong) transparent;
 }
 .c-main:focus { outline: none; }
-.c-main > :not(.c-page) {
-  max-inline-size: 1140px;
-  margin-inline: auto;
-  padding: 1.75rem 1.5rem var(--dock-clearance);
-}
+.c-main > :not(.c-page) { padding: calc(var(--gap) * 2); }
 
 /* ── No answer from the server ─────────────────────────── */
 .c-lost { grid-area: lost; padding: var(--gap) var(--pad); }
@@ -106,9 +100,9 @@
 
 .c-tray { display: flex; align-items: center; gap: var(--pad); padding-inline: calc(var(--gap) * 2); }
 /* "PM 8:37" is what a right-to-left page makes of it otherwise. */
-.c-tray .clock-widget { line-height: 1.25em; }
+.c-tray .clock-widget { display: grid; justify-items: end; line-height: 1.25em; }
 .c-tray .clock-widget span { unicode-bidi: plaintext; }
-.c-tray .clock-time { color: var(--text-1); font-size: inherit; font-weight: 600; }
+.c-tray .clock-time { color: var(--text-1); font-weight: 600; }
 .c-tray .clock-date { color: var(--text-3); font-size: var(--fs-mini); white-space: nowrap; }
 /* The circle stays 28 where the button grows to 44 for a finger. */
 .c-tray .c-roundbtn { position: relative; isolation: isolate; color: var(--text-2); }

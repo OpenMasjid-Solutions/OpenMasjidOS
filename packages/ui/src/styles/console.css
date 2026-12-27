@@ -3,10 +3,10 @@
 /*
  * console.css — styles for the small console components in src/console/.
  *
- * Every class starts with `c-`: app.css still owns .btn, .input, .toggle, .tag, .card and
- * .segmented until the older pages have moved. Colours, type, spacing, radius and motion
- * come from tokens.css. The px left here are the drawn size of a glyph-like part (a dot, a
- * checkbox, a switch) and the two column widths of a form.
+ * Their classes start with `c-`. The few that don't belong to components/: a window, an app's
+ * own logo, the release notes. Colours, type, spacing, radius and motion come from tokens.css.
+ * The px left here are the drawn size of a glyph-like part (a dot, a checkbox, a switch) and
+ * the two column widths of a form.
  */
 
 /* ── Base ──────────────────────────────────────────────── */
@@ -71,8 +71,9 @@
   border: 2px solid currentColor;
   border-block-start-color: transparent;
   border-radius: 50%;
-  animation: spin .7s linear infinite; /* keyframes in app.css */
+  animation: spin .7s linear infinite;
 }
+@keyframes spin { to { transform: rotate(360deg); } }
 .c-link { color: var(--accent); }
 .c-link:hover { text-decoration: underline; }
 .c-iconbtn {
@@ -232,11 +233,33 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 
 /* What a long job prints, in a dialog or a window. A dialog needs more room for it than for a question. */
 .c-log { min-block-size: 224px; max-block-size: 60vh; margin: 0; padding: var(--pad); overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-1); color: var(--text-2); font: var(--fs-small)/1.6 var(--mono); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
-.c-log + p { margin-block-start: var(--pad); }
+.c-dialog .c-log + p { margin-block-start: var(--pad); }
 .c-dialog:has(.c-log) { inline-size: min(760px, 100%); }
 
+/* Dark in either theme (Terminal.tsx): what programs print is coloured for a dark screen. */
+.c-term { flex: 1; min-block-size: 18rem; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); }
+/* Here and not on .c-term: this is the padding the fit add-on takes off before it counts rows. */
+.c-term .xterm { padding: var(--gap); }
+
+/* An app's own logo, or its initial. Whatever holds it says how round it is. */
+.app-icon { flex: none; display: grid; place-items: center; overflow: hidden; border-radius: var(--r-sm); color: var(--on-accent); font-size: var(--fs-app); font-weight: 700; }
+.app-icon img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+
+/* Why an app is held: it can name a long folder, which wraps rather than leaving the dialog. */
+.app-review__reasons { display: grid; gap: calc(var(--gap) / 2); margin-block: var(--gap); padding: var(--gap) var(--pad); padding-inline-start: calc(var(--gap) * 3); border-radius: var(--r-sm); background: color-mix(in srgb, var(--bad-fill) 12%, var(--bg)); color: var(--text-1); list-style: disc; overflow-wrap: anywhere; }
+
+/* The release notes. */
+.changelog__release { padding-block: var(--pad); border-block-end: 1px solid var(--line); }
+.changelog__release:last-child { border-block-end: 0; }
+.changelog__version { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); margin-block-end: var(--gap); color: var(--text-1); font-size: var(--fs-app); font-weight: 600; }
+.changelog__list { display: grid; gap: calc(var(--gap) / 2); padding-inline-start: calc(var(--gap) * 2); list-style: disc; line-height: 1.6; }
+.changelog__list strong { color: var(--text-1); font-weight: 600; }
+/* A paragraph in the file, not a bullet. */
+.changelog__para { margin-inline-start: calc(var(--gap) * -2); list-style: none; }
+.changelog__list code { padding-inline: calc(var(--gap) / 2); border-radius: var(--r-xs); background: var(--surface-2); color: var(--text-1); font-family: var(--mono); font-size: var(--fs-small); }
+
 /* ── Menu, tooltip, dialog, toast ──────────────────────── */
-/* Stacking follows app.css: dialogs 250, toasts 260, menus 300. What floats has the stronger
+/* Stacking: windows 110 and up, dialogs 250, toasts 260, menus 300. What floats has the stronger
    edge: in dark mode a shadow alone does not part it from what is under it. */
 .c-menu { z-index: 300; min-inline-size: 200px; padding: calc(var(--gap) * .75); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow-pop); }
 .c-menu__item { display: flex; align-items: center; gap: calc(var(--gap) * 1.25); min-block-size: 32px; padding-inline: calc(var(--gap) * 1.25); border-radius: var(--r-sm); cursor: pointer; user-select: none; }
@@ -260,6 +283,21 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-toast > .c-icon { color: var(--ok); }
 .c-toast--bad > .c-icon { color: var(--bad); }
 
+/* ── Windows: a terminal, a log, an app's update ────────── */
+.win-pos { position: fixed; top: 0; left: 0; }
+/* Not a transform: the first drag sets where it is, and would have to undo it. */
+.win-pos--center { inset-block-start: 7vh; inset-inline: 0; inline-size: fit-content; margin-inline: auto; }
+.win { display: flex; flex-direction: column; inline-size: min(34rem, 94vw); max-block-size: 86vh; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow-pop); }
+.win--wide { inline-size: min(60rem, 96vw); }
+/* A finger on the bar drags the window; without `touch-action` it would scroll the page. */
+.win-head { flex: none; display: flex; align-items: center; min-block-size: 40px; padding-inline: var(--pad) calc(var(--gap) / 2); border-block-end: 1px solid var(--line); background: var(--surface-2); cursor: grab; user-select: none; touch-action: none; }
+.win-head:active { cursor: grabbing; }
+.win-title { flex: 1; display: flex; align-items: center; gap: var(--gap); min-inline-size: 0; color: var(--text-1); font-size: var(--fs-title); font-weight: 600; }
+.win-title > svg { flex: none; }
+.win-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win-head .c-iconbtn:hover:not(:disabled) { background: var(--surface-1); }
+.win-body { flex: 1; display: flex; flex-direction: column; gap: var(--pad); min-block-size: 0; overflow: auto; padding: calc(var(--gap) * 2); }
+
 /* ── Forms ─────────────────────────────────────────────── */
 .c-row { display: grid; grid-template-columns: 240px minmax(0, 480px); gap: 0 calc(var(--gap) * 2); }
 .c-row__label { display: flex; align-items: center; align-self: start; gap: calc(var(--gap) * .75); min-block-size: 40px; }
@@ -280,8 +318,9 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   block-size: 12px;
   border-radius: var(--r-xs);
   background: linear-gradient(90deg, var(--surface-1), var(--surface-2), var(--surface-1)) 0 / 200% 100%;
-  animation: shimmer 1.4s linear infinite; /* keyframes in app.css */
+  animation: shimmer 1.4s linear infinite;
 }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 .c-skel__row:nth-child(3n + 1) .c-skel__bar { inline-size: 70%; }
 .c-skel__row:nth-child(3n + 2) .c-skel__bar { inline-size: 55%; }
 .c-skel__row:nth-child(3n) .c-skel__bar { inline-size: 82%; }

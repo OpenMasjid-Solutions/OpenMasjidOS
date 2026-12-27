@@ -14,6 +14,7 @@
  * which is the right failure mode for a file a human edits.
  */
 import { useTranslation } from 'react-i18next';
+import { Badge } from '../console/Badge';
 import { isNewerVersion } from '../lib/version';
 import { parseChangelog } from '../lib/changelog';
 
@@ -29,7 +30,7 @@ function inline(text: string): React.ReactNode[] {
     if (m.index > last) out.push(text.slice(last, m.index));
     if (m[1] !== undefined) {
       out.push(
-        <code key={key++} className="changelog__code">
+        <code key={key++} dir="ltr">
           {m[1]}
         </code>,
       );
@@ -46,12 +47,10 @@ export function Changelog({ md, currentVersion }: { md: string; currentVersion?:
   const { t } = useTranslation();
   const sections = parseChangelog(md);
   if (sections.length === 0) {
-    // `setting-row__hint` is this repo's muted-text idiom. (The Kiosk's `.muted`
-    // utility does not exist here — worth knowing when porting anything else across.)
-    return <p className="setting-row__hint">{t('changelog.empty')}</p>;
+    return <p>{t('changelog.empty')}</p>;
   }
   return (
-    <div className="changelog">
+    <div>
       {sections.map((s, i) => {
         // A release newer than what we're running is the update on offer — the
         // reason most people open this at all, so it gets called out. (The Kiosk has
@@ -63,14 +62,8 @@ export function Changelog({ md, currentVersion }: { md: string; currentVersion?:
           <section key={i} className="changelog__release">
             <h3 className="changelog__version">
               {s.version}
-              {isUpcoming && (
-                <span className="changelog__badge changelog__badge--new">{t('changelog.newer')}</span>
-              )}
-              {s.version === currentVersion && (
-                <span className="changelog__badge changelog__badge--current">
-                  {t('changelog.current')}
-                </span>
-              )}
+              {isUpcoming && <Badge tone="accent">{t('changelog.newer')}</Badge>}
+              {s.version === currentVersion && <Badge>{t('changelog.current')}</Badge>}
             </h3>
             <ul className="changelog__list">
               {s.items.map((it, j) =>
