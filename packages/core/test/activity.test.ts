@@ -856,8 +856,8 @@ test('WATCHING CHANGES NOTHING ABOUT AN ANSWER: status, headers, body', async ()
     // outside production, which names whatever happened to be running (so its length too).
     const same = (s: string) =>
       s.replace(/("csrf":|"challenge":|_session=)"?[\w-]{20,}"?/g, '$1*').replace(/"stack":"(?:[^"\\]|\\.)*"/g, '');
-    const headers = JSON.stringify({ ...r.headers, date: '', 'content-length': '' });
-    return { status: r.statusCode, headers: same(headers), body: same(r.body) };
+    const sent = JSON.stringify({ ...r.headers, date: '', 'content-length': '' });
+    return { status: r.statusCode, headers: same(sent), body: same(r.body) };
   };
   for (const call of calls) assert.deepEqual(await seen(app, call), await seen(plain, call), call[0]);
 });
