@@ -5,7 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { Dialog as Radix } from 'radix-ui';
 import { errorText } from '../lib/errors';
 import { Button } from './Button';
+import { focusIsLost, giveFocus, trailOf } from './focus';
 import { showToast } from './Toast';
+import { keepsOpen } from './useEscape';
 
 interface DialogProps {
   open: boolean;
@@ -27,12 +29,16 @@ function focusedNow(): HTMLElement | null {
   return opener ? document.getElementById(opener) : el;
 }
 
+/** Where the focus lands when nothing it came from is left: an open panel, or the page. */
+const landing = () =>
+  [...document.querySelectorAll<HTMLElement>('main, .c-page__content, .c-panel:not([inert]) .c-panel__title')].reverse();
+
 export function Dialog({ open, onClose, title, children, actions, initialFocus, locked }: DialogProps) {
   // Read while rendering, not in an effect: by the time an effect here runs, Radix has
   // already moved the focus into the dialog (components/Modal.tsx says the same).
-  const returnTo = useRef<HTMLElement | null>(null);
+  const cameFrom = useRef<HTMLElement[]>([]);
   const wasOpen = useRef(false);
-  if (open && !wasOpen.current) returnTo.current = focusedNow();
+  if (open && !wasOpen.current) cameFrom.current = trailOf(focusedNow());
   wasOpen.current = open;
 
   return (
@@ -48,11 +54,17 @@ export function Dialog({ open, onClose, title, children, actions, initialFocus, 
             }}
             onCloseAutoFocus={(e) => {
               e.preventDefault();
-              returnTo.current?.focus();
+              // Unless something else has it by now, such as the next dialog. A new page has given it to
+              // all of <main>, and the link in there that led to it is a better place.
+              const [opener = null] = cameFrom.current;
+              if (focusIsLost() || document.activeElement?.contains(opener)) giveFocus([...cameFrom.current, ...landing()]);
             }}
             // Escape closes the topmost thing only: WindowManager listens on window too, and
             // would close the terminal behind this.
-            onEscapeKeyDown={(e) => e.stopPropagation()}
+            onEscapeKeyDown={(e) => {
+              e.stopPropagation();
+              if (keepsOpen(e)) e.preventDefault();
+            }}
           >
             <Radix.Title className="c-dialog__title">{title}</Radix.Title>
             <Radix.Description asChild>
