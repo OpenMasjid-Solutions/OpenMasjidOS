@@ -16,7 +16,7 @@
  *     (registerFabricTunnelGuard) 404s tunnel-origin requests before it runs.
  *   - Authorize by STATIC manifest grants: caller.consumes must contain
  *     "<target>/<capability>" AND target.provides must contain the capability.
- *     `topology` is never granted: only the platform itself asks an app for it.
+ *     PLATFORM_ONLY is never granted: only the platform itself asks an app for those.
  *   - Target URL is built ONLY from the registry (the app's published host port, reached
  *     via system/app-host.ts) and validated path segments — never from
  *     request-controlled data. No SSRF.
@@ -30,6 +30,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { findFabricApp, getFabricApp, getFabricSecret, getInstalled, type FabricApp } from '../apps/manager';
 import { appHost } from '../system/app-host';
+import { GIVING_CAPABILITY } from '../giving/collect';
 import { log } from '../logger';
 import { TOPOLOGY_CAPABILITY } from '../topology/snapshot';
 import {
@@ -51,6 +52,14 @@ const IP_RATE_MAX = Number.parseInt(process.env.OPENMASJID_FABRIC_BROKER_IP_RATE
 const APP_ID_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const CAPABILITY_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const METHOD_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/**
+ * Declared for the PLATFORM to read (fabric/ask.ts). They name every camera, room and kiosk in
+ * the building and say what the masjid was given, and grants need no admin's yes, so no app gets
+ * one by listing it in `consumes`. `giving` too: a call goes to /fabric/<capability>/<method>, so
+ * that is the word that would reach /fabric/giving/stats.
+ */
+const PLATFORM_ONLY: ReadonlySet<string> = new Set([TOPOLOGY_CAPABILITY, GIVING_CAPABILITY, 'giving']);
 
 /** A fixed-window rate limiter. State is per-registration (created in
  *  registerAppLink) so tests are isolated and the limiter can't leak across apps. */
@@ -149,11 +158,8 @@ export function registerAppLink(server: FastifyInstance, overrides?: Partial<App
     // 4. Authorize by STATIC manifest grants (both sides must agree).
     const grant = `${targetAppId}/${capability}`;
     const target = deps.getTargetApp(targetAppId);
-    // `topology` is declared for the PLATFORM to read (topology/collect.ts). It names every
-    // camera, room and kiosk in the building, and grants need no admin's yes, so no app gets
-    // it by listing it in `consumes`.
     if (
-      capability === TOPOLOGY_CAPABILITY ||
+      PLATFORM_ONLY.has(capability) ||
       !caller.consumes.includes(grant) ||
       !target ||
       !target.provides.includes(capability)

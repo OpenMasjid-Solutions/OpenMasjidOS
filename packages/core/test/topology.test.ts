@@ -37,6 +37,7 @@ const { readSnapshot, isMaskedLink } = req('../src/topology/snapshot') as typeof
 
 /** collect.ts with nothing remembered: its cache, its last look at the catalogue, its log. */
 function fresh(): typeof import('../src/topology/collect') {
+  delete req.cache[req.resolve('../src/fabric/ask')];
   delete req.cache[req.resolve('../src/topology/collect')];
   return req('../src/topology/collect') as typeof import('../src/topology/collect');
 }
@@ -160,8 +161,10 @@ test('an app is found by its capability, whatever it is called', async () => {
   const s = await serve(json({ v: 1, devices: [{ id: 'a', kind: 'screen', name: 'Sign', state: 'ok' }], links: [] }));
   install('somebody-elses-signs', { port: s.port });
   assert.deepEqual(statuses(await fresh().collectTopology()), { 'somebody-elses-signs': 'ok' });
-  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'topology', 'collect.ts'), 'utf8');
-  assert.doesNotMatch(src, /['"`](display|kiosk)['"`]/, 'no app is known by name');
+  for (const file of ['topology/collect.ts', 'giving/collect.ts', 'fabric/ask.ts']) {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src', file), 'utf8');
+    assert.doesNotMatch(src, /['"`](display|kiosk|donations)['"`]/, 'no app is known by name');
+  }
 });
 
 // ── one bad app never costs another its answer ───────────────────────────────────
@@ -223,11 +226,11 @@ test('the apps are asked at the same time, not one after another', async () => {
 });
 
 test('the limits are 3 seconds an app, 3 for Docker, 1 for the catalogue, and 256 KB', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'topology', 'collect.ts'), 'utf8');
-  assert.match(src, /const APP_TIMEOUT_MS = 3_000;/);
-  assert.match(src, /const DOCKER_TIMEOUT_MS = 3_000;/);
-  assert.match(src, /const CATALOG_TIMEOUT_MS = 1_000;/);
-  assert.doesNotMatch(src, /maxResponseBytes|http\.request|fetch\(/, "the shared client, with its own cap, and no other");
+  const [ask, collect] = ['fabric/ask.ts', 'topology/collect.ts'].map((f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'));
+  assert.match(ask!, /const APP_TIMEOUT_MS = 3_000;/);
+  assert.match(ask!, /const DOCKER_TIMEOUT_MS = 3_000;/);
+  assert.match(collect!, /const CATALOG_TIMEOUT_MS = 1_000;/);
+  assert.doesNotMatch(ask! + collect!, /maxResponseBytes|http\.request|fetch\(/, "the shared client, with its own cap, and no other");
 });
 
 // ── turned off, too old, and "could not ask" ─────────────────────────────────────
@@ -536,22 +539,24 @@ test('every list and every string is bounded', () => {
 
 // ── who may see it ───────────────────────────────────────────────────────────────
 
-test('ANOTHER APP CANNOT READ IT THROUGH THE BROKER, even with both grants in place', async () => {
-  // Declaring it is how an app gets on the map, so parseFabric must take it…
-  assert.deepEqual(manager.parseFabric({ provides: [{ capability: 'topology' }] }, 'display').provides, ['topology']);
-  // …but grants come from manifests alone, and this one names every camera and room.
+test('ANOTHER APP CANNOT READ IT, OR WHAT WAS GIVEN, THROUGH THE BROKER, even with both grants in place', async () => {
+  // Declaring them is how an app is asked, so parseFabric must take them…
+  const provides = ['topology', 'giving-stats', 'giving', 'timetable'];
+  assert.deepEqual(manager.parseFabric({ provides: provides.map((capability) => ({ capability })) }, 'display').provides, provides);
+  // …but grants come from manifests alone, and these name every camera and room, and every total.
   const s = await serve(json(display));
   const base = { sso: false, notify: false, stripe: false, stripeAccounts: [], domain: false, email: false, whatsapp: false };
   const app = Fastify();
   registerAppLink(app, {
-    resolveCaller: () => ({ ...base, id: 'nosy', name: 'nosy', provides: [], consumes: ['display/topology', 'display/timetable'] }),
-    getTargetApp: () => ({ ...base, id: 'display', name: 'Display', provides: ['topology', 'timetable'], consumes: [] }),
+    resolveCaller: () => ({ ...base, id: 'nosy', name: 'nosy', provides: [], consumes: provides.map((c) => `display/${c}`) }),
+    getTargetApp: () => ({ ...base, id: 'display', name: 'Display', provides, consumes: [] }),
     getTargetSecret: () => secretOf('display'),
     getTarget: async () => ({ running: true, port: s.port }),
     targetHost: '127.0.0.1',
   });
   const call = (p: string) => app.inject({ method: 'POST', url: `/api/fabric/app/display/${p}`, headers: { 'x-openmasjid-app-secret': 'x' }, payload: {} });
-  for (const spelling of ['topology/snapshot', '%74opology/snapshot', 'topology/anything']) {
+  // giving/stats is the one that would reach the address the platform asks, /fabric/giving/stats.
+  for (const spelling of ['topology/snapshot', '%74opology/snapshot', 'topology/anything', 'giving-stats/stats', '%67iving-stats/stats', 'giving/stats']) {
     const r = await call(spelling);
     assert.equal(r.statusCode, 403, spelling);
     assert.equal((r.json() as { fabric_error: { code: string } }).fabric_error.code, 'not_granted');
