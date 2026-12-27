@@ -7,7 +7,9 @@ export const TAB_W = 44;
 
 /** Clear space kept on each side of the masjid's name, and the least of it that still says something. */
 const AIR = 16;
-const NAME_MIN = 120;
+const NAME_MIN = 80;
+/** From this width the name is in the middle of the bar. */
+const WIDE = 1200;
 
 /** The ids behind the tabs: the pins, or the first five running apps while nothing is pinned. One nobody could ask about may be running. */
 export function tabOrder(apps: { id: string; running: boolean; unread?: true }[], pinned: string[]): string[] {
@@ -55,15 +57,18 @@ export interface TabSpace {
 }
 
 /**
- * How many tabs show, and how wide the masjid's name may be (0: it doesn't show). The tabs come
- * first. The name is centred on the bar, so whichever is nearer, tabs or tray, decides for both sides.
+ * How many tabs show, and where the masjid's name may be: `start` from the bar's edge, `width` wide
+ * (0: it doesn't show). The tabs come first. On a wide bar it is centred, so whichever is nearer,
+ * tabs or tray, decides for both sides. Where that leaves too little it has what is free between them.
  */
-export function fitTabs(count: number, { bar, lead, room }: TabSpace): { shown: number; name: number } {
+export function fitTabs(count: number, { bar, lead, room }: TabSpace): { shown: number; name: { start: number; width: number } } {
   const slots = Math.floor(room / TAB_W);
   const all = count <= slots;
   // When they don't all fit, one place goes to the "More apps" button.
   const shown = all ? count : Math.max(0, slots - 1);
   const end = lead + (all ? count : shown + 1) * TAB_W;
-  const name = 2 * (Math.min(bar / 2 - end, lead + room - bar / 2) - AIR);
-  return { shown, name: name < NAME_MIN ? 0 : Math.floor(name) };
+  const centred = bar >= WIDE ? Math.floor(2 * (Math.min(bar / 2 - end, lead + room - bar / 2) - AIR)) : 0;
+  if (centred >= NAME_MIN) return { shown, name: { start: (bar - centred) / 2, width: centred } };
+  const free = Math.floor(lead + room - end - 2 * AIR);
+  return { shown, name: { start: end + AIR, width: free < NAME_MIN ? 0 : free } };
 }

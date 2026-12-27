@@ -156,8 +156,8 @@ export function AppTabs() {
           {t('console.shell.moveHint')}
         </span>
       </div>
-      {masjid && fit.name > 0 && (
-        <span className="c-masjid" style={{ maxInlineSize: fit.name }}>
+      {masjid && fit.name.width > 0 && (
+        <span className="c-masjid" style={{ insetInlineStart: fit.name.start, inlineSize: fit.name.width }}>
           <bdi>{masjid}</bdi>
         </span>
       )}

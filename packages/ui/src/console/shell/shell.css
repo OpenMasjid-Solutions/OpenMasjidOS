@@ -83,14 +83,13 @@
 .c-apptab--wait > .c-skel__bar { inline-size: 20px; block-size: 20px; border-radius: var(--r-xs); }
 .c-apptab > .c-dot { position: absolute; inset-block-end: 9px; inset-inline-end: 9px; }
 .c-updates .app-icon { border-radius: var(--r-xs); font-size: var(--fs-mini); }
-/* The masjid's name. AppTabs says how wide it may be. */
+/* The masjid's name. AppTabs says where it may be. */
 .c-masjid {
   position: absolute;
-  inset: 0;
-  inline-size: max-content;
-  margin-inline: auto;
+  inset-block: 0;
   display: flex;
   align-items: center;
+  justify-content: center;
   color: var(--text-1);
   font-size: var(--fs-title);
   font-weight: 600;

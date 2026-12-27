@@ -86,9 +86,15 @@ test('AT NO WIDTH DO THE TABS RUN PAST THEIR ROOM, OR THE MASJID’S NAME TOUCH 
       const drawn = (fit.shown + (fit.shown < count ? 1 : 0)) * TAB_W;
       assert.ok(fit.shown <= count && drawn <= room, `${count} apps at ${bar}: ${drawn} in ${room}`);
       if (fit.shown < count) assert.ok(drawn + TAB_W > room, `${count} apps at ${bar}: another one fits`);
-      if (fit.name) assert.ok(lead + drawn <= (bar - fit.name) / 2 - 16 && bar - tray >= (bar + fit.name) / 2 + 16, `${count} apps at ${bar}`);
-      else assert.ok(count > 0 || bar < 1020, `nothing in the way at ${bar}`);
-      assert.ok(fit.name === 0 || fit.name >= 120, `${count} apps at ${bar}: a few letters say nothing`);
+      const { start, width } = fit.name;
+      if (!width) {
+        assert.ok(room - drawn - 32 < 80, `${count} apps at ${bar}: there is room for the name`);
+        continue;
+      }
+      assert.ok(width >= 80, `${count} apps at ${bar}: a few letters say nothing`);
+      assert.ok(start >= lead + drawn + 16 && start + width <= bar - tray - 16, `${count} apps at ${bar}`);
+      if (bar >= 1200 && count <= 5) assert.equal(start + width / 2, bar / 2, `${count} apps at ${bar}: in the middle`);
+      if (bar < 1200) assert.equal(start, lead + drawn + 16, `${count} apps at ${bar}: all of what is free`);
     }
   }
 });
@@ -101,7 +107,7 @@ test('THE BAR SAYS OPENMASJID ONCE, and nothing at all in the middle until the m
   assert.match(read('console', 'shell', 'shell.css'), /\.c-brand > span \{ flex: none;/, 'a narrow phone takes the word away, never the mark');
   assert.match(header, /<NavLink to="\/" end [\s\S]*?<House [^>]*\/>\s*\{t\('console\.shell\.home'\)\}/, 'lit on the home page, and only there');
   assert.match(tabs, /const masjid = trpc\.settings\.get\.useQuery\(\)\.data\?\.masjid\.name\.trim\(\);/);
-  assert.match(tabs, /\{masjid && fit\.name > 0 && \(\s*<span className="c-masjid" style=\{\{ maxInlineSize: fit\.name \}\}>\s*<bdi>\{masjid\}<\/bdi>/);
+  assert.match(tabs, /\{masjid && fit\.name\.width > 0 && \(\s*<span className="c-masjid" style=\{\{ insetInlineStart: fit\.name\.start, inlineSize: fit\.name\.width \}\}>\s*<bdi>\{masjid\}<\/bdi>/);
   assert.doesNotMatch(tabs, /'OpenMasjid|>\s*OpenMasjid/);
 });
 
