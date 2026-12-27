@@ -2,7 +2,8 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
  * `/open/<app>?to=<place>`: a link from one app to a place in another, so no app has to know
- * another's address. It goes there in this tab, and otherwise says why not and what to do.
+ * another's address. It goes there in this tab, from outside once somebody presses the button
+ * (openStep says why), and otherwise says why not and what to do.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -14,7 +15,7 @@ import { TechnicalDetails } from '../console/Notice';
 import { Page } from '../console/Page';
 import { Skeleton } from '../console/Skeleton';
 import { openStep } from '../lib/app-url';
-import { appAddress } from '../lib/apps';
+import { appAddress, isRemoteSession } from '../lib/apps';
 import { shortName } from '../lib/device-rows';
 import { errorText } from '../lib/errors';
 import { trpc } from '../lib/trpc';
@@ -27,16 +28,17 @@ export function OpenApp() {
 
   const installed = trpc.apps.list.useQuery();
   const app = installed.data?.find((a) => a.id === id);
-  const step = installed.data && openStep(app, to);
+  const step = installed.data && openStep(app, to, isRemoteSession());
 
   const [refused, setRefused] = useState<{ error: unknown }>();
+  const [going, setGoing] = useState(false);
   const here = useRef(false);
-  // What was asked for already: strict mode runs the effect twice, and from outside each address
-  // works once.
+  // What was asked for already: strict mode runs the effect twice.
   const asked = useRef('');
 
   async function go() {
     setRefused(undefined);
+    setGoing(true);
     try {
       const url = await appAddress(app!, to);
       if (!url) throw new Error('no address');
@@ -44,6 +46,7 @@ export function OpenApp() {
       if (here.current) window.location.replace(url);
     } catch (error) {
       setRefused({ error });
+      setGoing(false);
     }
   }
   useEffect(() => {
@@ -127,7 +130,25 @@ export function OpenApp() {
             {t('console.open.badPlaceBody', name)}
           </EmptyState>
         );
+      case 'ask':
       case 'go':
+        if (step === 'ask' && !refused)
+          return (
+            <EmptyState
+              icon={AppWindow}
+              title={t('console.open.askTitle', name)}
+              action={
+                <>
+                  <Button kind="solid" busy={going} onClick={() => void go()}>
+                    {t('console.map.openApp', name)}
+                  </Button>
+                  {seeApps}
+                </>
+              }
+            >
+              {t('console.open.askBody', name)}
+            </EmptyState>
+          );
         return refused ? (
           <EmptyState
             icon={CircleAlert}

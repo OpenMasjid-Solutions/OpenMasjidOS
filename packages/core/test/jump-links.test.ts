@@ -7,6 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -83,11 +84,24 @@ test('whatever a good link is put after, the browser ends up inside that app', (
 
 test('A LINK OPENS ONLY AN APP THAT IS HERE, ON, AND HAS A PAGE, and otherwise says which it is', () => {
   const app = { running: true, openPort: 8085 };
-  for (const to of GOOD) assert.equal(ui.openStep(app, to), 'go', to);
-  for (const to of BAD) assert.equal(ui.openStep(app, to), 'bad-place', JSON.stringify(to));
-  assert.equal(ui.openStep(undefined, '/'), 'missing');
-  assert.equal(ui.openStep({ running: false, openPort: null }, '/'), 'off', 'an app that is off has no port, and is not one without a page');
-  assert.equal(ui.openStep({ running: true, openPort: null }, '/'), 'no-page');
+  for (const to of GOOD) assert.equal(ui.openStep(app, to, false), 'go', to);
+  for (const remote of [false, true]) {
+    for (const to of BAD) assert.equal(ui.openStep(app, to, remote), 'bad-place', JSON.stringify(to));
+    assert.equal(ui.openStep(undefined, '/', remote), 'missing');
+    assert.equal(ui.openStep({ running: false, openPort: null }, '/', remote), 'off', 'an app that is off has no port, and is not one without a page');
+    assert.equal(ui.openStep({ running: true, openPort: null }, '/', remote), 'no-page');
+  }
+});
+
+test('FROM OUTSIDE A LINK OPENS NO APP UNTIL SOMEBODY PRESSES THE BUTTON', () => {
+  // Opening one there signs the browser in to it, on the address every app shares: a page of one
+  // app that sent the admin to `/open/<another>` could then act in that one as the admin.
+  for (const to of GOOD) assert.equal(ui.openStep({ running: true, openPort: 8085 }, to, true), 'ask', to);
+  const page = fs.readFileSync(path.join(UI, 'routes', 'OpenApp.tsx'), 'utf8');
+  assert.match(page, /openStep\(app, to, isRemoteSession\(\)\)/, 'the page has to say where it is being used from');
+  const byItself = page.replaceAll('onClick={() => void go()}', '');
+  assert.equal(byItself.match(/\bgo\(\)/g)?.length, 2, 'go() is called from buttons, and once from the effect');
+  assert.match(byItself, /if \(step === 'go' && .*\n.*\n\s*void go\(\);/, 'which never does it for "ask"');
 });
 
 test('EVERY DEVICE HAS THE PLACE IN ITS APP that was agreed with Display and Kiosk', () => {

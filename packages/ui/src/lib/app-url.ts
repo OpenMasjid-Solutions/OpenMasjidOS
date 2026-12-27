@@ -52,12 +52,24 @@ export function isAppTarget(to: string): boolean {
   );
 }
 
-/** What a link to `/open/<app>?to=` can do: go there, or the reason it can't. `app`: the installed one. */
-export function openStep(app: (OpenableApp & { running: boolean }) | undefined, to: string): 'go' | 'missing' | 'off' | 'no-page' | 'bad-place' {
+/**
+ * What a link to `/open/<app>?to=` can do: go there, or the reason it can't. `app`: the installed one.
+ *
+ * From outside it only ASKS. Going there signs this browser in to that app, on an address every
+ * app shares, so a page of one app could send the admin round the others and then act in them.
+ * None can press the button: the dashboard refuses to be framed, and cuts itself off from
+ * whatever opened it.
+ */
+export function openStep(
+  app: (OpenableApp & { running: boolean }) | undefined,
+  to: string,
+  remote: boolean,
+): 'go' | 'ask' | 'missing' | 'off' | 'no-page' | 'bad-place' {
   if (!app) return 'missing';
   if (!app.running) return 'off'; // before its page: one that is off has no port to show for it
   if (app.openPort == null) return 'no-page';
-  return isAppTarget(to) ? 'go' : 'bad-place';
+  if (!isAppTarget(to)) return 'bad-place';
+  return remote ? 'ask' : 'go';
 }
 
 export interface Viewpoint {

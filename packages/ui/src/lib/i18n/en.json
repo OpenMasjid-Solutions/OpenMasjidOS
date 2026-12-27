@@ -872,6 +872,8 @@
     "open": {
       "title": "Opening an app",
       "opening": "Opening {{app}}…",
+      "askTitle": "Open {{app}}?",
+      "askBody": "You followed a link to {{app}}. From outside the masjid, it opens only when you press the button. If you didn't expect this, close this page.",
       "missingTitle": "That app isn't installed here",
       "missingBody": "The link you followed is for an app this masjid doesn't have. If you need it, look for it in the App Store.",
       "offTitle": "{{app}} is turned off",
