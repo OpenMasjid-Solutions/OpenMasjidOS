@@ -51,15 +51,42 @@ sysadmin. One `## <version>` heading per release, then short bullets.
     working; an account you add later is only for the apps you tick. **With more than one account,
     open Settings → Payments once and untick the apps that should not use each one.**
 
+### The new console
+
+The whole dashboard has been drawn again. Every feature that was there is still there; most are in a
+new place.
+
+- **A plain background, and clearer boxes.** The wallpapers, your own wallpaper picture, the hidden
+  scene and the welcome animation are gone, from the sign-in page too. Cards, tables and panels have
+  outlines you can see, in dark and light and with all five accent colours. Apps set to match
+  OpenMasjidOS are told there is no wallpaper, so they clear the picture they had saved.
+- **A bar across the top and a rail at the side** take the place of the dock. The bar has a tab for
+  each app you use, the updates, and the search; the rail has Dashboard, Topology, Devices, Apps, App
+  Store, Files, Activity, Alerts and Settings. On a phone the rail is along the bottom.
+- **Search** (press `/`, or Ctrl or Cmd and K) goes straight to a screen, kiosk, card reader, camera,
+  timetable, app or setting.
+- **Dashboard**: the machine's processor, memory and storage over the last hour, day, week or month;
+  what each app is using; the screens, kiosks and card readers. New: **the internet** (how quickly it
+  answers, what gets lost, when it was down, and who provides it), **money given** through your giving
+  apps, **what needs attention**, each with a link to where it is put right, and **what each screen is
+  showing and what it changes to next**.
+- **Topology**: a map of the internet, this server, your apps and every device, and what each one says
+  about itself.
+- **Devices**: every screen, camera, encoder, kiosk and card reader in one list.
+- **Links that go to the exact place.** A screen, camera, timetable or kiosk opens in its own app on that
+  very one, at the masjid and from outside. A link only opens the place: nothing is changed, flashed or
+  sent until somebody presses the button there. Apps can link to each other the same way
+  (`/open/<app>?to=…`).
+- **Activity**: sign-ins, installs, updates, restarts, backups and alerts for the last 30 days. It never
+  holds an address, a donor, a family or an amount.
+- **Settings → Masjid profile**: the masjid's name, address, time zone, currency, email, phone, website
+  and place on the map, once, for the apps that can use them (`GET /api/fabric/masjid`, on the masjid's
+  network only).
+- **Settings** has a list of sections with an Overview. Alerts are a page of their own.
+- **Leaving with something unsaved asks first**, on every page with a Save button.
+
 ### Dashboard
 
-- **The system cards are tidier.** Processor, Memory, Storage, Temperature, Uptime and Apps running
-  stay at the top, now in whole rows on tablets and phones, and a figure never breaks in the middle.
-  Update notices moved below your apps, the Development notice is one line, and while the apps load
-  it no longer says "No apps installed yet".
-- **Every dock item shows its name**, on phones too, the dock is centred, and pages leave room so
-  nothing is stuck behind it. Messages appear at the top, clear of the dock. The welcome animation
-  is much shorter.
 - **App Store: an app you have has an Open button** instead of a dead "Already installed".
 - **Settings → Remote access is calmer.** A working tunnel is one line, with the address, token and
   guide behind *Edit tunnel*. Two-step sign-in can be set up from that page. *Recently turned away*
@@ -70,6 +97,11 @@ sysadmin. One `## <version>` heading per release, then short bullets.
 
 ### Fixes
 
+- **A mistyped current password no longer breaks the next try.** Changing your password, or two-step
+  sign-in, with the wrong current password made the page forget its key, so the right one was then
+  refused with "Please sign in to continue".
+- **The apps folder can't be renamed or deleted in Files**, however its name is written: `apps/`, with
+  a slash after it, got past the check that was there.
 - **A chargeback warning is no longer lost if it cannot be sent.** The dispute was marked as dealt
   with before the alert went out, so mail or a webhook that was down at that moment lost it for good.
   It is marked only once the alert has gone out, and tried again at the next check until then.
