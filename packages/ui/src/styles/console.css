@@ -90,6 +90,7 @@
 /* ── Segmented control ─────────────────────────────────── */
 .c-seg { display: flex; block-size: var(--control-h); border-radius: var(--r-sm); background: var(--surface-1); }
 .c-seg button {
+  position: relative;
   flex: 1;
   display: flex;
   align-items: center;
@@ -296,7 +297,8 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   .c-iconbtn { inline-size: 44px; block-size: 44px; }
   .c-check, .c-menu__item { min-block-size: 44px; }
   .c-btn--sm { block-size: var(--control-h); }
-  .c-btn::after { content: ''; position: absolute; inset: -3px 0; }
+  .c-btn::after, .c-seg button::after { content: ''; position: absolute; inset: -3px 0; }
+  .c-seg button { min-inline-size: 44px; }
   .c-toggle::before { content: ''; position: absolute; inset: -13px -4px; }
   .c-info { position: relative; }
   .c-info::after { content: ''; position: absolute; inset: -14px; }
@@ -471,6 +473,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 @media (pointer: coarse) {
   .c-filters__handle--edge::after { content: ''; position: absolute; inset: -5px -11px; }
   .c-fsec summary { min-block-size: 44px; }
+  .c-list--dense .c-table__open td { block-size: var(--row-h); }
   .c-table th button::after { content: ''; position: absolute; inset: -13px calc(var(--pad) * -0.5); }
   .c-filters__links { gap: 0; }
   .c-filters__links .c-link { display: grid; align-items: center; min-block-size: 44px; }

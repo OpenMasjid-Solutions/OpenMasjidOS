@@ -216,6 +216,22 @@ test('and not once somebody has moved on by themselves', () => {
   assert.equal(page.activeElement, action);
 });
 
+test('A BUTTON THAT GOES BECAUSE IT WAS PRESSED leaves the focus on what it filled: “Clear filters”, “Try again”', () => {
+  const React = req('react') as { createElement: (...a: unknown[]) => unknown };
+  Object.assign(globalThis, { React });
+  const { EmptyState } = req(path.join(UI, 'console', 'EmptyState.tsx')) as { EmptyState: (props: object) => { props: { children: unknown[] } } };
+  const drawn = EmptyState({ icon: 'svg', title: 'Nothing matches', children: '', action: 'Clear filters' });
+  const acts = drawn.props.children.find((c) => (c as { props?: { onFocus?: unknown } } | undefined)?.props?.onFocus) as { props: { onFocus: Listener } };
+  const { content } = listPage();
+  const empty = new El('.c-empty', content, false);
+  const box = new El('.c-empty__acts', empty, false);
+  const clear = new El('button', box);
+  clear.focus();
+  acts.props.onFocus({ target: clear, currentTarget: box });
+  empty.remove();
+  assert.equal(page.activeElement, content);
+});
+
 /* ── A button that is working ───────────────────────────── */
 
 test('A BUSY BUTTON KEEPS THE FOCUS AND STILL CANNOT RUN TWICE', () => {
