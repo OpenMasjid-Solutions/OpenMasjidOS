@@ -25,7 +25,7 @@ Pro was evaluated and rejected on licensing; the reasoning is in
 ## The rules
 
 **1. Colours and fonts are defined in `tokens.css` and nowhere else.** Everything else uses
-`var(--color-…)`. No raw hex, no `font-family` outside the token file. Enforced.
+`var(--…)`. No raw hex, no `font-family` outside the token file. Enforced.
 
 **2. Use the logical direction utilities, never the physical ones.** Arabic and Urdu are
 first-class, and this codebase is already 35-logical-to-4-physical — an asset worth keeping.
@@ -47,10 +47,10 @@ primitive needs different behaviour, wrap it in `components/`. This is what keep
 `npx shadcn@latest add <name>` re-runnable when upstream fixes an accessibility bug.
 
 **4. Motion honours `prefers-reduced-motion`, always.** Non-negotiable per `CLAUDE.md` §14.
-New `@keyframes` are budgeted; prefer a shared preset from `lib/motion.ts`.
+New `@keyframes` are budgeted; prefer a transition on `--t-fast` or `--t-panel`.
 
 **5. Pi-friendly.** The dashboard runs on a Raspberry Pi and on wall-mounted kiosk hardware.
-Ask before adding a dependency. `backdrop-filter` is already the measured frame budget.
+Ask before adding a dependency, and never blur what is behind something.
 
 ---
 
@@ -60,16 +60,11 @@ Ask before adding a dependency. `backdrop-filter` is already the measured frame 
 budget is the current measured count, and the test fails if the count goes **up** *or* **down**
 — down means "you fixed one, lower the number so it can't creep back."
 
-| Gate | Budget | Meaning |
-|---|---:|---|
-| Physical Tailwind utilities | **0** | must stay zero, forever |
-| Physical CSS/inline properties | 4 | 2 in `app.css` (overlay, centring) + 2 in `WindowManager.tsx` (drag geometry — a real RTL gap, recorded) |
-| Raw hex outside `tokens.css` | 10 | drive to 0 during migration |
-| Hardcoded font stacks | 3 | three `ui-monospace` stacks in `app.css` |
-| `@keyframes` | 5 | 4 in `app.css`, 1 in `glass.css` |
-| `@/` alias parity | — | `tsconfig.json` and `vite.config.ts` must agree |
-| `cn()` uses `twMerge` | — | see below |
-| `components.json` correctness | — | CLI must point at our real paths |
+The budgets are in `packages/ui/ui-manifest.json`, not here, where a copy would go out of date:
+physical Tailwind utilities (**zero, for good**), physical CSS properties, raw hex outside `tokens.css`,
+hardcoded font stacks and `@keyframes`. Three more checks have no budget: the `@/` alias is the same in
+`tsconfig.json` and `vite.config.ts`, `cn()` uses `twMerge` (below), and `components.json` points the
+shadcn CLI at our real paths.
 
 **Why the alias gate exists.** The shadcn CLI bakes `@/lib/cn` into every component it writes.
 The alias has to be declared in *both* `tsconfig.json` (for `npm run lint`, our only typecheck)
@@ -79,8 +74,8 @@ green build and a blank page.
 **Why `cn()` uses `tailwind-merge`.** With plain `clsx`, `cn('px-4', props.className)` where the
 caller passes `px-2` emits *both*, and the winner is decided by stylesheet order rather than by
 the caller. A wrapper's override silently does nothing. `twMerge` resolves by Tailwind's own
-group semantics so the last value wins. Our hand-written BEM class names (`glass-raised`,
-`app-card`) pass through untouched, so the two systems coexist during the migration.
+group semantics so the last value wins. Our own class names (`c-btn`, `st-stack`) pass through
+untouched.
 
 ---
 

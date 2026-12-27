@@ -126,6 +126,7 @@ test('money is formatted in the right units for zero-, two- and three-decimal cu
   assert.equal(currencyDecimals('jpy'), 0);
   assert.equal(currencyDecimals('KWD'), 3);
   assert.equal(currencyDecimals('gbp'), 2);
+  assert.equal(currencyDecimals('ugx'), 2, 'no smaller coin, but Stripe sends 5 UGX as 500');
   assert.equal(currencyDecimals(null), 2, 'unknown currency falls back to 2');
 
   assert.match(formatAmount(4500, 'gbp') ?? '', /45\.00/);

@@ -19,12 +19,12 @@ export interface AlertChannel {
 }
 
 /** The three ways an alert can reach the admin, and whether each one works right now. */
-export function useAlertChannels(): AlertChannel[] {
+export function useAlertChannels(asking = { refetchInterval: 60_000, enabled: true }): AlertChannel[] {
   const { t } = useTranslation();
-  const email = trpc.email.status.useQuery(undefined, { refetchInterval: 60_000 });
+  const email = trpc.email.status.useQuery(undefined, asking);
   const me = trpc.auth.me.useQuery();
   const settings = trpc.settings.get.useQuery();
-  const whatsapp = trpc.whatsapp.status.useQuery(undefined, { refetchInterval: 60_000 });
+  const whatsapp = trpc.whatsapp.status.useQuery(undefined, asking);
 
   const said = (q: { error: unknown }, on: boolean | undefined): { tone: Status; state: string } =>
     on === undefined

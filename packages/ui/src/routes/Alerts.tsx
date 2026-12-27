@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BellRing, SearchX, Webhook } from 'lucide-react';
 import { trpc } from '../lib/trpc';
+import { reach } from '../lib/attention';
 import { errorText } from '../lib/errors';
 import { Button } from '../console/Button';
 import { DetailPanel } from '../console/DetailPanel';
@@ -77,8 +78,7 @@ export function Alerts() {
 
   const names = (all: string[]) => new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(all);
   // A switch that is on for a way out that is not: the alert goes nowhere, so say so.
-  const off = channels.filter((c) => c.on === false && rows.some((r) => r.channels[c.id]));
-  const nothing = channels.every((c) => c.on === false);
+  const { off, nothing } = reach(rows, channels);
 
   const setUp = (c: AlertChannel, words: string, from: typeof opener) =>
     c.id === 'webhook' ? (

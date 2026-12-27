@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import type { RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { DropdownMenu } from 'radix-ui';
@@ -9,14 +9,18 @@ import { changelogWindowOptions } from '../../components/ChangelogWindow';
 import { Clock } from '../../components/Clock';
 import { MasjidMark } from '../../components/Glyphs';
 import { useWindows } from '../../components/Windows';
+import { cn } from '../../lib/cn';
 import { prefsStore, usePrefs } from '../../lib/prefs';
 import { clearCsrf } from '../../lib/session';
 import { trpc } from '../../lib/trpc';
 import { IconButton } from '../Button';
+import { Confirm } from '../Dialog';
 import { Menu, MenuItem, MenuRule } from '../Menu';
 import { Tip } from '../Tip';
+import { anyUnsaved } from '../unsaved';
 import { AppTabs } from './AppTabs';
 import { usePages } from './pages';
+import { Search } from './Search';
 
 interface TopBarProps {
   onSignedOut: () => void;
@@ -29,21 +33,22 @@ interface TopBarProps {
 export function TopBar({ onSignedOut, updateCount, updatesOpen, onUpdates, updatesButton }: TopBarProps) {
   const { t } = useTranslation();
   const { windows, restore } = useWindows();
-  const name = usePrefs().dashboardName.trim() || 'OpenMasjidOS';
+  usePrefs(); // The account menu below reads the theme off the page.
   const updatesLabel = t('console.shell.updatesReady', { count: updateCount });
 
   return (
     <header className="c-topbar console">
-      <Link to="/" className="c-masjid" title={name}>
+      <Link to="/" className="c-brand">
         <MasjidMark size={22} />
-        <bdi>{name}</bdi>
-      </Link>
-      <Link to="/" className="c-apptab c-apptab--on" aria-current="true">
-        <House size={20} strokeWidth={1.5} aria-hidden />
         OpenMasjidOS
       </Link>
+      <NavLink to="/" end className={({ isActive }) => cn('c-apptab c-apptab--home', isActive && 'c-apptab--on')}>
+        <House size={20} strokeWidth={1.5} aria-hidden />
+        {t('console.shell.home')}
+      </NavLink>
       <AppTabs />
       <div className="c-tray">
+        <Search />
         <Clock />
         {windows.length > 0 && (
           <Menu trigger={<IconButton icon={AppWindow} label={t('console.shell.openWindows')} className="c-roundbtn" />}>
@@ -107,27 +112,39 @@ function AccountMenu({ onSignedOut }: { onSignedOut: () => void }) {
       onSignedOut();
     },
   });
+  const [asking, setAsking] = useState(false);
 
   return (
-    <Menu trigger={<IconButton icon={User} label={t('profile.menu')} className="c-roundbtn" />}>
-      <MenuItem icon={isDark ? Sun : Moon} onSelect={() => prefsStore.patch({ theme: isDark ? 'light' : 'dark' })}>
-        {isDark ? t('profile.lightMode') : t('profile.darkMode')}
-      </MenuItem>
-      <MenuItem icon={Sparkles} onSelect={() => windows.open(changelogWindowOptions(t('changelog.title')))}>
-        {t('changelog.open')}
-      </MenuItem>
-      <MenuItem icon={Settings} onSelect={() => navigate('/settings')}>
-        {t('profile.settings')}
-      </MenuItem>
-      <MenuRule />
-      <MenuItem icon={LogOut} onSelect={() => logout.mutate()}>
-        {t('profile.signOut')}
-      </MenuItem>
-      {version && (
-        <div className="c-menu__foot">
-          <bdi dir="ltr">OpenMasjidOS v{version}</bdi>
-        </div>
-      )}
-    </Menu>
+    <>
+      <Menu trigger={<IconButton icon={User} label={t('profile.menu')} className="c-roundbtn" />}>
+        <MenuItem icon={isDark ? Sun : Moon} onSelect={() => prefsStore.patch({ theme: isDark ? 'light' : 'dark' })}>
+          {isDark ? t('profile.lightMode') : t('profile.darkMode')}
+        </MenuItem>
+        <MenuItem icon={Sparkles} onSelect={() => windows.open(changelogWindowOptions(t('changelog.title')))}>
+          {t('changelog.open')}
+        </MenuItem>
+        <MenuItem icon={Settings} onSelect={() => navigate('/settings')}>
+          {t('profile.settings')}
+        </MenuItem>
+        <MenuRule />
+        <MenuItem icon={LogOut} onSelect={() => (anyUnsaved() ? setAsking(true) : logout.mutate())}>
+          {t('profile.signOut')}
+        </MenuItem>
+        {version && (
+          <div className="c-menu__foot">
+            <bdi dir="ltr">OpenMasjidOS v{version}</bdi>
+          </div>
+        )}
+      </Menu>
+      <Confirm
+        open={asking}
+        onClose={() => setAsking(false)}
+        title={t('console.leave.signOutTitle')}
+        body={t('console.leave.body')}
+        action={t('console.leave.signOutAction')}
+        danger
+        onConfirm={() => logout.mutate()}
+      />
+    </>
   );
 }

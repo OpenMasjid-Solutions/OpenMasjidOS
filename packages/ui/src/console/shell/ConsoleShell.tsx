@@ -4,10 +4,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AnimatePresence } from 'motion/react';
 import { AppearanceSync } from '../../components/AppearanceSync';
 import { format } from '../../components/Clock';
-import { Splash } from '../../components/Splash';
 import { WindowManager } from '../../components/WindowManager';
 import { WindowsProvider } from '../../components/Windows';
 import { cn } from '../../lib/cn';
@@ -20,40 +18,9 @@ import { TopBar } from './TopBar';
 import { OpenUpdates, UpdatesPanel, useUpdates } from './UpdatesPanel';
 import './shell.css';
 
-const SPLASH_FLAG = 'omos-splash-shown';
-
 export function ConsoleShell({ children, onSignedOut }: { children: ReactNode; onSignedOut: () => void }) {
   const { t } = useTranslation();
   const prefs = usePrefs();
-  // Show the welcome splash at most once per tab session, so reloads and
-  // navigation feel instant while a fresh visit still gets the nice intro.
-  const [showSplash, setShowSplash] = useState(() => {
-    if (!prefs.showSplash) return false;
-    try {
-      return sessionStorage.getItem(SPLASH_FLAG) !== '1';
-    } catch {
-      return true;
-    }
-  });
-
-  useEffect(() => {
-    if (!showSplash) return;
-    try {
-      sessionStorage.setItem(SPLASH_FLAG, '1');
-    } catch {
-      /* private mode — just shows each load */
-    }
-    const id = setTimeout(() => setShowSplash(false), 700); // long enough to read the greeting
-    return () => clearTimeout(id);
-  }, [showSplash]);
-
-  const user = trpc.auth.me.useQuery().data?.username;
-  const [hour] = useState(() => new Date().getHours());
-  const greeting = t(
-    hour < 12 ? 'console.shell.goodMorning' : hour < 18 ? 'console.shell.goodAfternoon' : 'console.shell.goodEvening',
-    { name: prefs.dashboardName.trim() || user || 'OpenMasjidOS' },
-  );
-
   // The app tabs' poll. It goes on trying, so this clears by itself.
   const poll = trpc.apps.list.useQuery(undefined, { refetchInterval: 8000 });
   const lost = lostContact(poll);
@@ -91,13 +58,6 @@ export function ConsoleShell({ children, onSignedOut }: { children: ReactNode; o
     // sign-out, and signing back in remounted every one — an app's update window ran
     // its update again, and "Update all" started over from the first app.
     <WindowsProvider>
-      <AnimatePresence>
-        {showSplash && (
-          <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--scene-base)' }}>
-            <Splash greeting={greeting} onSkip={() => setShowSplash(false)} />
-          </div>
-        )}
-      </AnimatePresence>
       <div className={cn('c-shell', lost && 'c-shell--lost')}>
         <button type="button" className="c-skip console" onClick={() => main.current?.focus()}>
           {t('console.shell.skip')}

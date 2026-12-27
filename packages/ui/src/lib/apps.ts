@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-/** Helpers for installed-app cards/dock. */
+/** Opening an installed app. */
 import { prefsStore } from './prefs';
-import { appBaseUrl, appOpenUrl, type OpenableApp, type Viewpoint } from './app-url';
+import { appBaseUrl, appOpenUrl, isAppTarget, type OpenableApp, type Viewpoint } from './app-url';
 
 /**
  * Is this dashboard being used from outside the masjid, and where are the apps from
@@ -28,7 +28,7 @@ export function isRemoteSession(): boolean {
  * outside (`apps.openRemote`). Set by Root, which has the tRPC client and the toast —
  * this file has neither and should not grow them. `onFail` says so to the admin.
  */
-type RemoteOpener = (id: string) => Promise<string>;
+type RemoteOpener = (id: string, to: string) => Promise<string>;
 let remoteOpener: { open: RemoteOpener; onFail: (err: unknown) => void } | null = null;
 export function setRemoteOpener(open: RemoteOpener, onFail: (err: unknown) => void): void {
   remoteOpener = { open, onFail };
@@ -40,7 +40,7 @@ function viewpoint(): Viewpoint {
 
 /**
  * Appearance hand-off (OpenMasjidOS Fabric, A1). We pass the viewer's
- * presentation prefs (theme/wallpaper/accent/language) to the app as a URL
+ * presentation prefs (theme/accent/language) to the app as a URL
  * FRAGMENT (`#omos=…`) — the part after `#` is never sent to a server or logged,
  * and is cross-origin safe. An integrated app reads it on load to match the
  * dashboard's look; apps that don't understand it just ignore the hash.
@@ -50,8 +50,10 @@ function appearanceHash(): string {
   const payload = {
     v: 1,
     theme: p.theme,
-    wallpaper: p.wallpaper,
-    wallpaperImage: p.wallpaperImage || undefined,
+    // Said out loud, not left out: an app that matches the dashboard may have kept the
+    // picture it was last sent, and this is what clears it.
+    wallpaper: 'none',
+    wallpaperImage: '',
     accent: p.accent,
     lang: p.language,
   };
@@ -78,30 +80,44 @@ export function appColor(id: string): string {
   return `linear-gradient(150deg, hsl(${h} 70% 55%), hsl(${h2} 75% 45%))`;
 }
 
+type AnApp = OpenableApp & { id: string; fabric?: boolean };
+
+// Only hand the appearance prefs (the OpenMasjidOS Fabric `#omos=` fragment) to
+// apps that opted into the Fabric. A community/custom 3rd-party app (e.g. Homarr)
+// never declared support and must NOT receive the platform's prefs in its URL.
+const withPrefs = (app: AnApp, url: string) => (app.fabric ? url + appearanceHash() : url);
+
 /**
- * Open an app in a new tab. Returns false when there is nothing to open from here (no
+ * Open an app in a new tab, at `to` inside it (docs/APP_MANIFEST_SPEC.md, "Links into an
+ * app"). Returns false when there is nothing to open from here (no
  * web port — or, from outside, a pop-up blocker said no), so a caller can offer
  * something else. On the masjid's network the tab opens with `noopener`, which hides
  * whether it was blocked, so there a blocked tab still returns true.
  */
-export function openApp(app: OpenableApp & { id: string; fabric?: boolean }): boolean {
-  // Only hand the appearance prefs (the OpenMasjidOS Fabric `#omos=` fragment) to
-  // apps that opted into the Fabric. A community/custom 3rd-party app (e.g. Homarr)
-  // never declared support and must NOT receive the platform's prefs in its URL.
-  const withPrefs = (url: string) => (app.fabric ? url + appearanceHash() : url);
-  if (remoteSession) return openFromOutside(app, withPrefs);
+export function openApp(app: AnApp, to = '/'): boolean {
+  if (!isAppTarget(to)) return false;
+  if (remoteSession) return openFromOutside(app, to);
   const url = appOpenUrl(app, viewpoint());
   if (!url) return false;
-  window.open(withPrefs(url), '_blank', 'noopener,noreferrer');
+  window.open(withPrefs(app, url + to), '_blank', 'noopener,noreferrer');
   return true;
+}
+
+/** The address that takes THIS tab into an app, for `/open/<app>`. Null when it has none. */
+export async function appAddress(app: AnApp, to: string): Promise<string | null> {
+  if (!isAppTarget(to) || app.openPort == null) return null;
+  if (remoteSession) return remoteOpener && withPrefs(app, await remoteOpener.open(app.id, to));
+  const url = appOpenUrl(app, viewpoint());
+  return url && withPrefs(app, url + to);
 }
 
 /** Open a running app; one that is off, or has no web page, goes to its own page instead. */
 export function launchApp(
-  app: OpenableApp & { id: string; fabric?: boolean; running: boolean },
+  app: AnApp & { running: boolean },
   navigate: (path: string) => void,
+  to?: string,
 ): void {
-  if (!app.running || !openApp(app)) navigate(`/apps/${encodeURIComponent(app.id)}`);
+  if (!app.running || !openApp(app, to)) navigate(`/apps/${encodeURIComponent(app.id)}`);
 }
 
 /**
@@ -115,7 +131,7 @@ export function launchApp(
  * ends up showing cannot reach back into the dashboard. The `#omos=` fragment survives
  * the platform's redirect, as a fragment does.
  */
-function openFromOutside(app: OpenableApp & { id: string }, withPrefs: (url: string) => string): boolean {
+function openFromOutside(app: AnApp, to: string): boolean {
   if (app.openPort == null || !remoteOpener) return false;
   const tab = window.open('', '_blank');
   if (!tab) return false;
@@ -125,8 +141,8 @@ function openFromOutside(app: OpenableApp & { id: string }, withPrefs: (url: str
     /* some browsers make it read-only once set; it is null already then */
   }
   const { open, onFail } = remoteOpener;
-  open(app.id).then(
-    (url) => tab.location.replace(withPrefs(url)),
+  open(app.id, to).then(
+    (url) => tab.location.replace(withPrefs(app, url)),
     (err: unknown) => {
       tab.close();
       onFail(err);

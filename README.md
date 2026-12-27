@@ -119,8 +119,8 @@ May Allah reward everyone who made it possible.
 
 ## A look inside
 
-<p align="center"><img src="docs/screenshots/01-dashboard.png" alt="OpenMasjidOS dashboard — live system stats and installed apps" width="100%"></p>
-<p align="center"><sub>The dashboard for the example masjid, <b>An-Noor Institute</b> — live CPU, memory, storage, temperature and uptime above your apps, on a custom wallpaper.</sub></p>
+<p align="center"><img src="docs/screenshots/01-dashboard.png" alt="OpenMasjidOS dashboard: server health, what needs attention and what is on the screens" width="100%"></p>
+<p align="center"><sub>The dashboard for an example masjid: how the server is doing, what needs attention, and what is on the screens.</sub></p>
 
 <table>
   <tr>
@@ -133,19 +133,19 @@ May Allah reward everyone who made it possible.
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/06-compose.png" alt="Paste a Docker Compose file"><br><sub><b>Bring your own app.</b> Paste a Docker Compose file, risk-checked first.</sub></td>
-    <td width="50%"><img src="docs/screenshots/07-app-menu.png" alt="App card menu"><br><sub><b>Your apps, your way.</b> Open, restart, shut down, pin, or remove.</sub></td>
+    <td width="50%"><img src="docs/screenshots/07-app-menu.png" alt="An app's menu on the Apps page"><br><sub><b>Your apps, your way.</b> Open, restart, shut down, pin, or remove.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/08-logs.png" alt="App logs window"><br><sub><b>Live logs</b> in a draggable, macOS-style window.</sub></td>
-    <td width="50%"><img src="docs/screenshots/09-terminal.png" alt="App shell terminal"><br><sub><b>A terminal</b> into any app, or into the platform itself.</sub></td>
+    <td width="50%"><img src="docs/screenshots/08-logs.png" alt="An app's logs in its panel"><br><sub><b>Live logs</b> beside your apps, which you can pause and copy.</sub></td>
+    <td width="50%"><img src="docs/screenshots/09-terminal.png" alt="App shell terminal"><br><sub><b>A terminal</b> into any app, or into the platform itself. Off until you turn it on.</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/10-files.png" alt="File manager"><br><sub><b>File manager.</b> Browse, upload, download — drag &amp; drop included.</sub></td>
-    <td width="50%"><img src="docs/screenshots/11-file-editor.png" alt="File editor / viewer"><br><sub><b>Edit &amp; view files</b> — text, images and video, in a window.</sub></td>
+    <td width="50%"><img src="docs/screenshots/11-file-editor.png" alt="File editor / viewer"><br><sub><b>Edit &amp; view files</b> beside the list: text, images and video.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/12-settings.png" alt="Settings — customise"><br><sub><b>Make it yours.</b> Theme, accent, wallpaper, clock, and more.</sub></td>
-    <td width="50%"><img src="docs/screenshots/13-light-mode.png" alt="Light mode"><br><sub><b>Light or dark.</b> Both first-class; dark is the default.</sub></td>
+    <td width="50%"><img src="docs/screenshots/12-settings.png" alt="Settings — customise"><br><sub><b>Make it yours.</b> Theme, accent colour, your logo, clock, and more.</sub></td>
+    <td width="50%"><img src="docs/screenshots/13-light-mode.png" alt="The map of screens, cameras and kiosks, in light"><br><sub><b>A map of your screens, cameras and kiosks</b>, in light or dark. Dark is the default.</sub></td>
   </tr>
 </table>
 
@@ -157,8 +157,8 @@ Everything lives behind a login on a single, polished dashboard.
 
 ### Your apps
 
-- **An App Store** — browse the [OpenMasjidAPPS](https://github.com/OpenMasjid-Solutions/OpenMasjidAPPS) catalog and install with one click. Each app collects the details it needs (location, prayer-calculation method, etc.) at install time, so the platform itself stays generic and holds no masjid data.
-- **Full app control** — open, restart, shut down, update, or remove any app; pin favourites to the dock; watch live logs in a draggable window.
+- **An App Store** — browse the [OpenMasjidAPPS](https://github.com/OpenMasjid-Solutions/OpenMasjidAPPS) catalog and install with one click. Each app collects the details it needs (a prayer-calculation method, say) at install time, so the platform itself stays generic.
+- **Full app control** — open, restart, shut down, update, or remove any app; each one has a tab at the top; watch its live logs beside the list.
 - **Port conflicts handled for you** — if an app wants a port something else is using, you're offered a free one instead of a failed install.
 - **Every app is its own isolated Docker container**, so **updating OpenMasjidOS never touches your apps or their data.**
 
@@ -171,7 +171,11 @@ Everything lives behind a login on a single, polished dashboard.
 
 ### Staying informed
 
-- **Live system status** — CPU, memory, storage, temperature, uptime and apps running, streaming in real time.
+- **Live system status** — CPU, memory, storage and temperature, live and over the last month, and whether your internet is working.
+- **A map of your devices** — every screen, camera, timetable, kiosk and card reader your apps look after, what is showing where, and which one needs a hand. Click one to go straight to it in its app.
+- **What needs attention** — a short list on the dashboard of things you can actually fix, each opening the right place.
+- **Money coming in** — if you run an app that takes donations, its totals for the day and the month, clearly marked when it is only test money. Totals only: no names, no single gifts.
+- **Find anything** — press `/` to jump to a device, an app or a setting.
 - **Email** — configure SMTP or Resend once, send yourself a test, and apps can send mail through it without ever handling your credentials.
 - **Notifications** — one webhook for Slack, Discord or anything generic.
 - **WhatsApp** — an optional third channel, through a gateway you install from the App Store and link to a phone the masjid owns. Apps can send through it too — a fee reminder to a parent, a receipt to a donor, an announcement to a group you've approved — with an image if they need one, and without ever seeing the credentials. **Off by default**, and worth reading the warning first: it's an unofficial WhatsApp client, so the linked number can be restricted or banned. Everything is sent through one carefully paced queue that behaves like a person rather than a bulk sender, and nothing you need to sign in with ever depends on it. Full details, including the pacing and the risks, in [`docs/WHATSAPP.md`](docs/WHATSAPP.md).
@@ -231,20 +235,21 @@ which matters most when the machine is wall-mounted, in a cupboard, or in an off
 
 ### Making it yours
 
-- **Dark or light**, accent colours, wallpapers (or your own image), a glass clock and tasteful motion — with `prefers-reduced-motion` respected.
+- **Dark or light**, with five accent colours, on a plain background that keeps text easy to read — and with `prefers-reduced-motion` respected.
+- **Your masjid's details in one place** — name, address, time zone, currency and contacts, once, in Settings → Masjid profile. Apps can fill their own forms in from it, and never write over what you already told them.
 - **Your masjid's logo** — appears on the emails OpenMasjidOS sends and on your notification messages, and apps can use it to brand their own pages.
 - **Right-to-left and translation-ready** — every string goes through i18next.
 
 ### The OpenMasjidOS Fabric
 
-- Apps can inherit the dashboard's theme, wallpaper and logo, and — when they opt in — **share its login**, so opening one feels like part of the dashboard.
+- Apps can inherit the dashboard's theme, colour and logo, and — when they opt in — **share its login**, so opening one feels like part of the dashboard.
 - Apps can **securely ask each other** for information through a broker that only permits pairings both sides declared.
 - Apps can send **email** and **WhatsApp** messages, and raise alerts, through the platform
   **without ever seeing a credential** — and WhatsApp goes through the same single paced queue as
   everything else, so two apps can't between them turn the masjid's number into a bulk sender.
 - Apps can offer their own **WhatsApp commands**; the platform decides who is allowed to run
   them, and the app only ever does the work.
-- All of it is LAN-only, least-privilege, and authenticated with a per-app key. It never shares masjid data.
+- All of it is LAN-only, least-privilege, and authenticated with a per-app key. What an app can read about your masjid is the profile you filled in, and nothing else.
 
 ### Advanced (opt-in, off by default)
 

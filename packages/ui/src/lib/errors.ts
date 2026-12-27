@@ -20,3 +20,16 @@ export function errorText(e: unknown, fallback: string): string {
   if (!message) return fallback;
   return e instanceof ShownError || err?.data?.code ? message : fallback;
 }
+
+/** What the server says when a call came without a working sign-in (core trpc/trpc.ts). */
+const SIGN_IN_AGAIN = 'Please sign in to continue.';
+
+/**
+ * The sign-in or the dashboard key no longer works. Not every UNAUTHORIZED is that: the
+ * server also answers it to a mistyped current password or two-step code, from somebody who
+ * is signed in and only has to type it again.
+ */
+export function isSignedOut(e: unknown): boolean {
+  const err = e as { message?: unknown; data?: { code?: unknown } | null } | null | undefined;
+  return err?.data?.code === 'UNAUTHORIZED' && err.message === SIGN_IN_AGAIN;
+}

@@ -7,13 +7,14 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { topologyEveryState, topologyEveryTrouble, topologyFixture } from './fixtures/topology';
 
 const req = createRequire(__filename);
 const ui = (...p: string[]) => path.join(__dirname, '..', '..', 'ui', 'src', ...p);
-const { ago, flatten, withLastKnown, worstFirst } = req(ui('topology', 'devices.ts')) as typeof import('../../ui/src/topology/devices');
+const { ago, flatten, hasGone, withLastKnown } = req(ui('topology', 'devices.ts')) as typeof import('../../ui/src/topology/devices');
 
 test('DISPLAY RESTARTING TURNS NOTHING RED: its devices stay, as "can\'t tell"', () => {
   const memory: Parameters<typeof withLastKnown>[1] = new Map();
@@ -41,6 +42,18 @@ test('an app that never answered, or is too old to, has no devices to show', () 
   assert.deepEqual(flatten(withLastKnown(old, memory)).devices, []);
 });
 
+test('A LINK TO A DEVICE THAT HAS GONE SAYS SO, on both pages, but not while its app cannot be asked', () => {
+  const now = (apps: typeof topologyFixture.apps) => ({ apps, ...flatten(apps) });
+  const all = now(topologyFixture.apps);
+  assert.equal(hasGone(all.devices[0]!.key, all), false);
+  assert.equal(hasGone('display:taken-down', all), true);
+  assert.equal(hasGone('uninstalled:tv', all), true);
+  const off = now(topologyFixture.apps.map((a) => (a.id === 'display' ? { ...a, status: 'stopped' as const, snapshot: null } : a)));
+  assert.equal(hasGone('display:taken-down', off), false, 'nobody could tell us');
+  assert.equal(hasGone('kiosk:taken-down', off), true, 'the other app did answer');
+  for (const page of ['Devices', 'Topology']) assert.match(fs.readFileSync(ui('routes', `${page}.tsx`), 'utf8'), /hasGone\(list\.panel, [^)]*\) && \(\s*<Notice[^]*?'console\.devices\.gone'/, page);
+});
+
 test('two apps may use the same id: a device, its links and a reader\'s kiosk stay inside their own app', () => {
   const twice = [topologyFixture.apps[1]!, { ...topologyFixture.apps[1]!, id: 'kiosk-2' }];
   const { devices } = flatten(twice);
@@ -58,11 +71,6 @@ test('"yesterday" is the day before today, not anything up to 48 hours ago', () 
   assert.equal(said(1), word(-1, 'hour'));
   assert.equal(said(0.5), word(-30, 'minute'));
   assert.equal(said(-1), word(0, 'second'), 'an app whose clock is ahead');
-});
-
-test('a list starts with what needs seeing to', () => {
-  const order = (['idle', 'ok', 'unknown', 'offline', 'attention'] as const).map((state) => ({ state })).sort(worstFirst);
-  assert.deepEqual(order.map((d) => d.state), ['offline', 'attention', 'unknown', 'ok', 'idle']);
 });
 
 const { buildGraph, linePath, mapping, nextStart, onPathOf } = req(ui('topology', 'graph.ts')) as typeof import('../../ui/src/topology/graph');
@@ -293,4 +301,45 @@ test('a screen\'s row: what it shows now, and the schedule that starts soonest',
   assert.equal(mapping([{ from: 'a', to: 'tv', type: 'shows', why: 'schedule', ruleName: 'Friday lesson' }, ...weekly], 'tv', friday).next?.ruleName, 'Saturday lesson');
   const both = graph([withDevices(display, [camera(1), screen(1)], weekly.map((l) => ({ ...l, from: 'cam-1', to: 'tv-1' })))]);
   assert.deepEqual(line(both, 'display:cam-1', 'display:tv-1', 'scheduled')?.links.map((l) => l.ruleName), ['Friday lesson', 'Saturday lesson']);
+});
+
+test('A SCREEN\'S NEXT CHANGE, IN WORDS: when, what and why, and never a guess', () => {
+  const React = req('react') as { createElement: (c: unknown) => unknown; useSyncExternalStore: unknown };
+  const { renderToStaticMarkup } = req('react-dom/server') as { renderToStaticMarkup: (el: unknown) => string };
+  React.useSyncExternalStore = (_: unknown, get: () => unknown) => get(); // the look settings have no server side
+  req(ui('lib', 'i18n', 'index.ts'));
+  type Device = ReturnType<typeof flatten>['devices'][number];
+  type Words = Record<'nextChange' | 'nextOrScheduled', (d: Device, all: Device[], links: []) => string | null>;
+  const { useDeviceWords } = req(ui('topology', 'words.ts')) as { useDeviceWords: () => Words };
+  let words!: Words;
+  renderToStaticMarkup(React.createElement(() => ((words = useDeviceWords()), null)));
+
+  const { devices } = flatten(topologyFixture.apps);
+  const main = devices.find((d) => d.key === 'display:tv-main')!;
+  const says = (next: typeof main.next) => words.nextChange({ ...main, next }, devices, [])?.replace(/[\u2068\u2069]/g, '') ?? null;
+  const at = Date.now() + 2 * 3_600_000;
+  const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', hour12: true }).format(at);
+
+  assert.equal(says({ at, contentId: 'enc-lec', why: 'schedule', ruleName: 'Friday lecture' }), `${time}: Lecture encoder. Schedule: Friday lecture`);
+  assert.equal(says({ at, contentId: 'tt-foyer', why: 'default' }), `${time}: Foyer timetable. Usual content`);
+  assert.equal(says({ at, contentId: null, why: 'schedule', ruleName: 'Night' }), `${time}: turns off. Schedule: Night`);
+  assert.equal(says({ at, contentId: null, why: 'default' }), `${time}: turns off`);
+  assert.equal(says({ at, contentId: 'gone', why: 'schedule' }), `${time}. On a schedule`, 'a source we were not told about is not named');
+  assert.match(says({ at: at + 3 * 86_400_000, contentId: null, why: 'default' })!, /^\w{3}, \w{3} \d+, .+: turns off$/, 'another day says which');
+  assert.equal(says(null), 'Nothing planned this week');
+  assert.equal(says(undefined), null, "an older Display doesn't say");
+  assert.equal(says({ at: Date.now() - 1000, contentId: null, why: 'default' }), null, 'one that has passed is an old answer, not the next one');
+  const planned = { ...main, next: { at, contentId: null, why: 'default' as const } };
+  assert.ok(words.nextOrScheduled(planned, devices, []));
+  for (const status of ['stopped', 'unreachable', 'too-old'] as const)
+    assert.equal(words.nextOrScheduled({ ...planned, app: { ...main.app, status } }, devices, []), null, `nothing is promised while its app is ${status}`);
+  // The id is the app's own: another app's device with the same id is not it.
+  assert.equal(words.nextChange({ ...main, app: { ...main.app, id: 'signs' }, next: { at, contentId: 'enc-lec', why: 'schedule' } }, devices, []), `${time}. On a schedule`);
+});
+
+test('THE MAP MEASURES ITS NODES AGAINST WHAT WAS DRAWN, or an Arabic name can take the page down', () => {
+  // Inside the updater `was` stays the old one while another update waits, and the layout effect never ends.
+  const map = fs.readFileSync(ui('topology', 'TopologyMap.tsx'), 'utf8');
+  assert.match(map, /if \(now\.some\(\(\[id, h\]\) => heights\[id\] !== h\)\) setHeights\(/);
+  assert.equal(map.split('setHeights(').length, 2, 'the only place it is set');
 });

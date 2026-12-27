@@ -2,6 +2,7 @@
 /* Copyright (C) 2026 OpenMasjid-Solutions */
 /* The Devices and Apps pages. Everything they share with the other pages is in console.css. */
 /* On two lines on a phone: "Battery 1…" would be another number. */
+.apps-linked { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; column-gap: var(--gap); }
 .apps-attention { color: var(--warn); white-space: normal; }
 .apps-version { display: inline-flex; align-items: center; gap: var(--gap); }
 .apps-version > .c-link { padding-inline-start: var(--gap); border-inline-start: 1px solid var(--line-strong); }
@@ -19,8 +20,8 @@
 .apps-who { display: flex; align-items: center; gap: var(--gap); }
 .apps-who > :last-child { min-inline-size: 0; }
 .apps-who + * { margin-block-start: calc(var(--gap) * 1.25); }
-/* The two pages' own panels. The old dashboard loads this file for the logs, so no rule here may
-   be about every panel. */
+/* The two pages' own panels. Settings loads this file for the logs, so no rule here may be about
+   every panel. */
 .apps-panel { display: contents; }
 /* Each line reads in its own direction, on the page's side. */
 .apps-panel .c-card--panel > p { margin-block: var(--gap); color: var(--text-3); text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }
@@ -41,4 +42,3 @@
   overflow-wrap: anywhere;
 }
 .app-logs--short { max-block-size: 30vh; }
-:is(.c-panel, .c-dialog) .app-review__reasons { font: inherit; }

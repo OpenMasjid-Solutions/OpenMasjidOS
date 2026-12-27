@@ -247,6 +247,17 @@ interface WeekTime {
 }
 const WEEK = 7 * 1440;
 
+/** The day and time it is in a zone, which is how a schedule is written. */
+export function weekTime(zone: string, now = new Date()): WeekTime {
+  let local = now;
+  try {
+    local = new Date(now.toLocaleString('sv-SE', { timeZone: zone || undefined }).replace(' ', 'T'));
+  } catch {
+    /* not a zone this browser knows: its own will do, as in components/Clock */
+  }
+  return { day: local.getDay(), minutes: local.getHours() * 60 + local.getMinutes() };
+}
+
 /** Minutes until a schedule next starts. Infinity when the app did not say. */
 export function nextStart({ start, days }: DeviceLink, now: WeekTime): number {
   const [h, m] = (start ?? '').split(':').map(Number);

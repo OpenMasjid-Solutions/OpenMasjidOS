@@ -22,14 +22,12 @@
   },
   "stylesheetOrder": [
     "@fontsource-variable/inter",
-    "@fontsource-variable/space-grotesk",
     "../index.css",
     "./tokens.css",
-    "./glass.css",
     "./app.css"
   ],
   "theme": {
-    "radius": "var(--radius-button)",
+    "radius": "var(--r-sm)",
     "defaultScheme": "dark",
     "accent": {
       "light": "#0B6580",
@@ -76,7 +74,6 @@
   ],
   "primitives": [
     "checkbox",
-    "dialog",
     "dropdown-menu",
     "label",
     "switch"
@@ -88,9 +85,9 @@
   "gateBudgets": {
     "_comment": "Each is the current measured count. Ratchets: exceeding one is a regression, going under asks you to lower it here so the win cannot be spent again.",
     "physicalTailwindUtilities": 0,
-    "physicalCssProperties": 4,
-    "rawHexOutsideTokens": 9,
-    "fontStacksOutsideTokens": 3,
-    "keyframes": 6
+    "physicalCssProperties": 3,
+    "rawHexOutsideTokens": 0,
+    "fontStacksOutsideTokens": 0,
+    "keyframes": 3
   }
 }

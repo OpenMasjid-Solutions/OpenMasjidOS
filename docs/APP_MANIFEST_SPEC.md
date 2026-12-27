@@ -51,7 +51,7 @@ fields are ignored. Each entry is a `CatalogApp` (`packages/core/src/apps/types.
 | `sso` | – | `true` to opt into single sign-on (below). The platform then issues the app a per-app secret at install and will honour its `/api/auth/session` calls. Omit/false = no SSO. |
 | `notifications` | – | `true` to opt into Fabric notifications (below) — the app may POST `/api/fabric/notify` to relay messages to the masjid's configured webhook. Issues the same per-app secret. Omit/false = no notifications. |
 | `https` | – | **Set ONLY by apps that use Stripe.** Stripe's in-person M2 reader (Stripe Terminal SDK) and in-page card fields (Elements) require a browser secure context (HTTPS). When `true`, the platform serves the app over HTTPS on a dedicated host port (from a pre-mapped range; TLS terminated with the dashboard's cert) and the app's "Open" URL becomes `https://`. The app stays a plain HTTP container — it handles no TLS. **Non-Stripe apps must omit this** and stay on plain HTTP; HTTPS is **not** enforced for them or for 3rd-party/custom apps. |
-| `fabric` | – | Opt into the **app-to-app broker** (below): `{ provides: [{ capability }], consumes: ["<app-id>/<capability>"] }`. Any `fabric` block issues the app the per-app secret (like `sso`). Grants are static from the manifest. Catalog apps only. One capability is different: `topology` puts your devices on the dashboard's map, and only the platform may call it (*Topology*, below). |
+| `fabric` | – | Opt into the **app-to-app broker** (below): `{ provides: [{ capability }], consumes: ["<app-id>/<capability>"] }`. Any `fabric` block issues the app the per-app secret (like `sso`). Grants are static from the manifest. Catalog apps only. Two capabilities are different, because only the platform may call them: `topology` puts your devices on the dashboard's map (*Topology*, below), and `giving-stats` puts your totals on its "Money coming in" chart (*Money coming in*, below). |
 | `tunnel` | – | `true` = the app **requests** to be reachable from the internet through the OS's Cloudflare tunnel (below). It's only a request — the admin confirms exposure in Settings → Remote access. Not shared ⇒ the app is not public: it stays on the LAN, and from outside only the admin can open it (so it must still be base-path aware — see *Tunnel uplink*). |
 | `email` | – | `true` to opt into Fabric email (below) — the app may `POST /api/fabric/email` to send mail (receipts, parent notices) via the admin's SMTP/Resend provider. Issues the per-app secret; the app never sees the credentials or the From address. |
 | `alerts` | – | A list of alert types this app can raise, `{ id, label, description? }[]` (below). Each gets a granular on/off in Settings → Alerts (all on by default). The app fires one with `POST /api/fabric/alert`. Declaring alerts issues the per-app secret. |
@@ -91,8 +91,11 @@ Store and send the account's **`id`**: it never changes. A label still works, bu
 matches and exactly one account has it. Ask again rather than caching for good, since the admin can
 change the choice at any time.
 
-The platform collects **everything masjid-specific here** (location, calc method, madhab, timezone,
-masjid name). **No platform profile is ever injected** — the platform holds no masjid data.
+The platform collects what is specific to **your app** here (calculation method, madhab, which Stripe
+account…). The facts every app asks for — the masjid's name, address, time zone, currency and
+contacts — may already be in the dashboard's **Masjid profile**, which your app can read to fill its
+own form in (*The masjid's profile*, below). It is **offered, never injected**: nothing of it is
+written into your `.env`, and your app must work where it is empty.
 
 ## Install & lifecycle behaviour (what the core guarantees)
 
@@ -139,19 +142,20 @@ The full per-app repo layout, image-publishing, and `registry.yaml` steps are do
 The **OpenMasjidOS Fabric** is the platform↔app integration layer: the unified appearance + single
 sign-on / API that lets an installed app inherit the dashboard's look and (opt-in) share its login.
 All of it is **optional and backwards-compatible**: an app must work standalone. If these hooks are
-absent or the platform is unreachable, the app uses its own appearance + its own login. **None of it
-moves masjid data into the platform** — it's presentation + auth convenience only.
+absent or the platform is unreachable, the app uses its own appearance + its own login.
 
 **Appearance inherit (so the app matches the masjid's look)**
 - **On open**, for an app that opts into `sso` or `notifications`, the dashboard appends the
   viewer's presentation prefs to the app URL as a fragment (no other app receives it):
   `#omos=<base64url(JSON)>` where the JSON is
-  `{ v:1, theme, wallpaper, wallpaperImage?, accent, lang }`. The fragment is never sent to a server
+  `{ v:1, theme, wallpaper:"none", wallpaperImage:"", accent, lang }`. The fragment is never sent to a server
   or logged. The app reads `location.hash` on load, applies + persists it, and clears the hash.
 - **Live sync** (optional): `GET /api/public/appearance` returns the same payload plus the masjid
   logo path (`{ v:1, theme, wallpaper, wallpaperImage, accent, lang, logo }`). It's public and
   **CORS-enabled** (`Access-Control-Allow-Origin: *`), so an app's browser can poll it to follow theme
-  changes. `logo` is `"/api/public/logo"` when the admin has uploaded a masjid logo (else `""`);
+  changes. **There are no wallpapers any more**, so both always say `wallpaper: "none"` and
+  `wallpaperImage: ""`: give an app that matches the dashboard a plain background, and clear any
+  image you saved earlier. (An answer you could not read is not "none": keep what you have.) `logo` is `"/api/public/logo"` when the admin has uploaded a masjid logo (else `""`);
   resolve it against the SAME origin you fetched appearance from, and use it to brand your own pages or
   receipts (it's a raster PNG/JPG/WebP). A browser outside the masjid cannot reach the platform's LAN
   address, but both routes also answer on the apps' address itself — `/api/public/appearance` and
@@ -404,6 +408,12 @@ POST /fabric/topology/snapshot     ← on your app's own web port
     lastSeen?: string,      // ISO 8601, e.g. 2026-12-25T16:20:00.000Z
     version?: string, serial?: string,
     rotation?: '0' | '90' | '180' | '270',
+    next?: {                // screens only: the next change you already know about
+      at: number,           // epoch ms
+      contentId: string | null,        // a timetable, camera or encoder id; null = the screen turns off
+      why: 'default' | 'schedule' | 'override',
+      ruleName?: string,
+    } | null,               // null = nothing changes in the next 7 days; leave it out if you don't say
   }],
   links: [{                 // required; [] if you have none
     from: string, to: string,          // timetable, camera or encoder id → screen id
@@ -433,6 +443,92 @@ POST /fabric/topology/snapshot     ← on your app's own web port
   when a device or a link was dropped, or `link_not_masked` when a camera's address was. Never
   anything you sent. A wrong detail that only cost itself is not logged.
 - Send nothing about people: no donor, no amount, no PIN, no token.
+- **Work `next` out with your own scheduler**, time zone and rules included: the dashboard only shows
+  it (*On screens now*). Somebody's change with no end time has no `next`, so send `null`.
+
+## Links into an app (`/open/<app>?to=…`)
+
+The dashboard sends people to an exact place in your app: this screen, that kiosk, the form for adding
+a camera. The place is a **path and query on your own address**, for example `/?screen=hall-1` or
+`/?go=kiosks&item=k7`, and the dashboard adds `#omos=…` behind it as it does for Open. It works the
+same on the masjid's network and from outside, where it travels with the one-use ticket.
+
+- **A link only goes somewhere. It never does anything.** It may open a page, highlight a card or open
+  a picker, and nothing may change on a screen, flash, pair, save, delete, refund or send until a person
+  presses the button that says so. Anybody can put a link in front of an admin.
+- **Keep the place through sign-in**, and through taking `#omos=…` off the address. Take off that part
+  alone if you have `#` routes of your own.
+- **Use a one-shot part once**: take `open=…` or `focus=…` off the address (`replaceState`) when you
+  have acted on it, or a reload opens the dialog again.
+- **An id you don't know** opens the list it would have been in, with a plain sentence ("That screen
+  isn't here any more"). Never another item, never an error page.
+
+**To link to another app**, use the dashboard: `<dashboard>/open/<app id>?to=<the place, URL-encoded>`.
+The dashboard finds the app, on whatever port or path it has, signs the person in and takes them there,
+so no app needs to know another's address. From outside the masjid it asks the person to press **Open**
+first, because opening an app there signs them in to it. `to` is optional and must start with a single `/`: a second
+`/` beside it or anywhere, a `\`, a `#`, a scheme, a space, a dot-segment (`/../`) or more than 2,048
+characters is refused, and so is an app that isn't installed. The places the official apps offer are
+listed in each app's own documentation.
+
+## Money coming in (`provides: giving-stats` — your totals on the dashboard)
+
+An app that takes donations can show how much is coming in. Declare `- capability: giving-stats` under
+`fabric.provides`. While somebody has the Dashboard open, the platform asks every app that declares it:
+
+```
+POST /fabric/giving/stats          ← on your app's own web port
+  X-OpenMasjid-App-Secret: <your OWN OPENMASJID_APP_SECRET>
+  X-OpenMasjid-Caller-App: omos:platform
+  { "v": 1, "range": "24h" | "7d" | "30d" }
+```
+
+```ts
+{
+  v: 1,
+  currency: string,      // lower case, "usd"
+  testMode: boolean,     // your payments are on test keys: the chart says "Test mode"
+  todayMinor: number,    // in the units Stripe uses (cents; whole yen for JPY), after refunds, so it can be below zero
+  monthMinor: number,
+  series: [{ at: string, totalMinor: number, count: number }],  // at: ISO 8601, the start of the step
+}
+```
+
+- **Verify both headers and refuse the tunnel**, exactly as for *Topology*. This is not a broker
+  capability either: no other app can ask you for it, whatever its `consumes` says. For the same reason
+  `giving` is not a capability name you can offer to other apps.
+- **Exactly 24, 7 or 30 steps** (hours, days, days), oldest first, the last one still filling. The
+  dashboard adds two apps together step by step, by position, when their currencies match. It never
+  converts: two currencies are two figures.
+- Answer within **3 seconds**. A reply that isn't this shape shows your app as missing from the figure,
+  and never as zero.
+- **Totals only.** No donor, no single gift, no appeal, no message.
+
+## The masjid's profile (`GET /api/fabric/masjid`)
+
+The admin fills in the masjid's own details once, in **Settings → Masjid profile**. Your app's
+**backend** may read them, with the same secret as the rest of the Fabric:
+
+```
+GET ${OPENMASJID_BASE_URL}/api/fabric/masjid
+  X-OpenMasjid-App-Secret: <OPENMASJID_APP_SECRET>
+```
+
+```json
+{ "v": 1, "name": "", "address": "", "timezone": "America/New_York", "currency": "usd",
+  "email": "", "phone": "", "website": "", "latitude": null, "longitude": null, "hasLogo": true }
+```
+
+- **An empty string or a `null` means "not set"**, and so does the whole profile on a new install. A
+  `404` means an older OpenMasjidOS. In both cases change nothing.
+- `timezone` is an IANA name; `currency` is a lower-case ISO 4217 code. The logo is at
+  `/api/public/logo`, as before, when `hasLogo` is true.
+- **Never write over what your app already has.** Use it to fill an empty field, say where it came from
+  ("From OpenMasjidOS"), and let the admin's own value win. **Currency, time zone and coordinates never
+  change on an app in use** until a person agrees to it: past donations are in the old currency, and
+  prayer times follow the coordinates.
+- LAN-only, like every `/api/fabric` route, and never for a browser: these are the masjid's contact
+  details. Don't log them.
 
 ## Tunnel uplink (`tunnel: true` — being reachable from the internet)
 
@@ -483,9 +579,10 @@ those routes are LAN-only (platform-enforced, and you should enforce it too).
   `/<path>/`.
 - **`<path>` is not necessarily your id.** By default it is your id, but the admin can change a
   shared app's address in Settings → Remote access, and an install whose id is already another app's
-  address — or is one of the first segments the platform keeps for itself, `api`, `trpc` and
-  `assets`, which are never an app's address — is given the next free one instead: `<id>-2`,
-  `<id>-3`… So never build it from `OPENMASJID_APP_ID`. Take it from `basePath` in
+  address — or is one of the first segments the platform keeps for itself — is given the next free
+  one instead: `<id>-2`, `<id>-3`… The platform keeps `api`, `trpc`, `assets`, `store`, `apps`,
+  `files`, `settings`, `topology`, `devices`, `activity`, `alerts`, `open` and `design-system`:
+  the dashboard's own pages share this address. So never build it from `OPENMASJID_APP_ID`. Take it from `basePath` in
   `GET /api/fabric/site` (the `domain` capability; set whenever remote access is on with an apps'
   address, shared or not), or from the path of `OPENMASJID_PUBLIC_URL` when you are shared — or
   avoid needing it, with relative URLs. Whatever it is, it has an id's shape — lower-case letters,
@@ -508,8 +605,7 @@ those routes are LAN-only (platform-enforced, and you should enforce it too).
 
 **Opened from outside — even if you never ask for `tunnel: true`** (platform 0.51.2-dev.16+). When the
 admin manages OpenMasjidOS from outside the masjid, the dashboard can open EVERY app with a web page at
-`https://<domain>/<path>/`, shared or not — never at the dashboard's own address, where no app is
-served at all. *Single sign-on from outside the masjid*, above, says how the admin arrives, what your
+`https://<domain>/<path>/`, shared or not, or at an exact place under it (*Links into an app*, above). *Single sign-on from outside the masjid*, above, says how the admin arrives, what your
 `Cookie` header then carries (your own cookies, and your access token as `omos_session` — never the
 dashboard's session) and what happens to a `Set-Cookie` for a platform cookie name.
 
@@ -577,8 +673,8 @@ dashboard's session) and what happens to a `Set-Cookie` for a platform cookie na
   dashboard's included — so scope yours to your base path with no `Domain`, as the platform does for
   the access token. A path keeps your cookie away from another app's server; it is **not** a wall
   against another app's script on the same origin, which could act within your app once the admin
-  has opened it there — though never as the dashboard, which lives on its own hostname. That is the
-  accepted cost of serving several apps on one hostname.
+  has opened it there — though never as the dashboard, which shares the address but does nothing for a
+  page that does not hold its key. That is the accepted cost of serving several apps on one hostname.
 - **A socket opened with the admin's access token is cut off when that sign-in ends.** A WebSocket
   handshake through the tunnel passes the same checks as a page and carries the same rebuilt
   `Cookie` header. If it carried your valid access token, the platform keeps watching it, and once
@@ -644,7 +740,7 @@ of this alert matrix.
 alerts:
   - id: reader-offline           # kebab-case, stable — this is what you POST
     label: Card reader offline    # shown in the Settings toggle
-    description: A payment reader stopped responding.
+    description: A payment reader stopped responding. # up to 600 characters
 ```
 
 ```
@@ -674,7 +770,7 @@ reply. You are asked only to execute one command you declared.
 commands:
   - id: whats-on                    # kebab-case, stable — this is what we send you
     label: What's on the screen now # shown in the menu and in Settings
-    description: Reads back the current notice.
+    description: Reads back the current notice. # up to 600 characters
   - id: post-notice
     label: Put a message on the screen
     argument:                       # OMIT if the command takes no text

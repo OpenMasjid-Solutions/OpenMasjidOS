@@ -8,6 +8,7 @@ import { EllipsisVertical } from 'lucide-react';
 import { AppIcon } from '../../components/AppIcon';
 import { launchApp } from '../../lib/apps';
 import { cn } from '../../lib/cn';
+import { shortName } from '../../lib/device-rows';
 import { prefsStore, usePrefs } from '../../lib/prefs';
 import { trpc } from '../../lib/trpc';
 import type { InstalledApp } from '../../lib/types';
@@ -17,13 +18,7 @@ import { Menu, MenuItem } from '../Menu';
 import { Tip } from '../Tip';
 import { fitTabs, keepShown, laterHalf, moveTab, tabOrder } from './tabs';
 
-/** Set on the drag by an app's card on the dashboard. */
-const APP_MIME = 'application/omos-app';
-
-/** On a tab in this bar, "OpenMasjid" says nothing. */
-const shortName = (name: string) => name.replace(/^OpenMasjid\s+/, '');
-
-/** The masjid's apps in the top bar, and the wordmark that makes way for them. */
+/** The masjid's apps in the top bar, and its name in the middle, which makes way for them. */
 export function AppTabs() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -42,16 +37,17 @@ export function AppTabs() {
     if (pins !== pinnedApps) prefsStore.setPins(pins);
   });
 
+  const masjid = trpc.settings.get.useQuery().data?.masjid.name.trim();
+
   const box = useRef<HTMLDivElement>(null);
-  const mark = useRef<HTMLSpanElement>(null);
-  const [space, setSpace] = useState({ bar: 0, lead: 0, room: 0, wordmark: 0 });
+  const [space, setSpace] = useState({ bar: 0, lead: 0, room: 0 });
   useLayoutEffect(() => {
     const el = box.current!;
     const measure = () => {
       const bar = el.parentElement!.getBoundingClientRect();
       const room = el.getBoundingClientRect();
       const lead = pageDir() === 'rtl' ? bar.right - room.right : room.left - bar.left;
-      setSpace({ bar: bar.width, lead, room: room.width, wordmark: mark.current!.offsetWidth });
+      setSpace({ bar: bar.width, lead, room: room.width });
     };
     measure();
     const watch = new ResizeObserver(measure);
@@ -64,7 +60,6 @@ export function AppTabs() {
   const rest = tabs.slice(fit.shown);
 
   const [dragId, setDragId] = useState<string | null>(null);
-  const [dropHint, setDropHint] = useState(false);
   const place = (src: string, target: string, after: boolean) => {
     const next = moveTab(order, src, target, after);
     if (next !== order) prefsStore.setPins(next);
@@ -84,29 +79,20 @@ export function AppTabs() {
   };
 
   const label = (app: InstalledApp) =>
-    app.running ? shortName(app.name) : t('console.shell.appOff', { name: shortName(app.name) });
+    app.running || app.unread ? shortName(app) : t('console.shell.appOff', { name: shortName(app) });
   const dot = (app: InstalledApp) => <i className={cn('c-dot', app.running && 'c-dot--ok')} aria-hidden />;
 
   return (
     <>
       <div
         ref={box}
-        className={cn('c-apptabs', dropHint && 'c-apptabs--drop')}
+        className="c-apptabs"
         role="group"
         aria-label={t('dashboard.installedApps')}
-        onDragOver={(e) => {
-          if (!e.dataTransfer.types.includes(APP_MIME)) return;
-          e.preventDefault();
-          setDropHint(true);
-        }}
-        onDragLeave={() => setDropHint(false)}
         onDrop={(e) => {
           e.preventDefault();
-          setDropHint(false);
           // A tab dropped on "More apps" is gone from the bar, and its dragend with it.
           setDragId(null);
-          const id = e.dataTransfer.getData(APP_MIME);
-          if (id) prefsStore.pin(id);
         }}
       >
         {list.isPending &&
@@ -138,7 +124,7 @@ export function AppTabs() {
               }}
               onDragEnd={() => setDragId(null)}
             >
-              <AppIcon app={app} size={20} />
+              <AppIcon app={app} size={20} plain />
               {dot(app)}
             </button>
           </Tip>
@@ -158,7 +144,7 @@ export function AppTabs() {
             <div className="c-menu__scroll">
               {rest.map((app) => (
                 <MenuItem key={app.id} onSelect={() => launchApp(app, navigate)}>
-                  <AppIcon app={app} size={20} />
+                  <AppIcon app={app} size={20} plain />
                   <bdi>{label(app)}</bdi>
                   {dot(app)}
                 </MenuItem>
@@ -170,9 +156,11 @@ export function AppTabs() {
           {t('console.shell.moveHint')}
         </span>
       </div>
-      <span ref={mark} className={cn('c-wordmark', !fit.wordmark && 'c-wordmark--off')} aria-hidden>
-        OpenMasjid
-      </span>
+      {masjid && fit.name.width > 0 && (
+        <span className="c-masjid" style={{ insetInlineStart: fit.name.start, inlineSize: fit.name.width }}>
+          <bdi>{masjid}</bdi>
+        </span>
+      )}
     </>
   );
 }

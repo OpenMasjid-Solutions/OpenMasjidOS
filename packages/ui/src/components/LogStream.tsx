@@ -88,7 +88,8 @@ export function LogStream({
   }, [text]);
 
   return (
-    <pre ref={ref} className="logs glass-inset" style={{ minHeight: '14rem' }}>
+    // The words are the server's own English, whichever way the page reads. A scroll box needs the keyboard too.
+    <pre ref={ref} className="c-log" dir="ltr" tabIndex={0} aria-label={t('appDetail.logs')}>
       {text || t('common.starting')}
     </pre>
   );

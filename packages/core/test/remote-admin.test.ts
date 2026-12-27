@@ -453,6 +453,23 @@ test('LAN TRAFFIC ON THE HTTP FRONT DOOR IS UNCHANGED, feature on or off', async
   }
 });
 
+test('A LINK FROM ONE APP INTO ANOTHER KEEPS ITS PLACE through the front door', async () => {
+  // Apps link to `/open/<app>?to=<place>`, and one on the plain-HTTP port knows only this one.
+  const link = '/open/display?to=%2F%3Fscreen%3Dtv-main%26open%3Dchange';
+  setState({ tunnel: true, remoteAdmin: true, twoFactor: true });
+  const app = await frontDoor();
+  const lan = await app.inject({ method: 'GET', url: link });
+  assert.equal(lan.statusCode, 308);
+  assert.ok(String(lan.headers.location).endsWith(link), String(lan.headers.location));
+  const clear = await app.inject({ method: 'GET', url: link, headers: { ...REMOTE, 'x-forwarded-proto': 'http' } });
+  assert.equal(clear.headers.location, `https://${APPS}${link}`);
+  const outside = await app.inject({ method: 'GET', url: link, headers: REMOTE });
+  assert.equal(outside.statusCode, 200);
+  assert.match(outside.body, /OpenMasjidOS/, 'handed over, like every other page of the dashboard');
+  await app.close();
+  assert.match(INDEX, /redirect\(`https:\/\/\$\{target\}\$\{req\.url\}`\)/, "index.ts's own redirect keeps the query too");
+});
+
 // ── the real wiring ────────────────────────────────────────────────────────
 
 test('index.ts registers the Fabric guard BEFORE the remote-admin gate', () => {
@@ -1049,7 +1066,7 @@ test("A STRANGER'S BODY IS COUNTED AS IT ARRIVES — even one that never says it
     });
     assert.equal(small.statusCode, 200, 'a real sign-in must pass');
     // On the masjid's network, and for a remote admin who is signed in, the
-    // dashboard's own limit applies — they upload wallpapers and paste compose files.
+    // dashboard's own limit applies — they upload a logo and paste compose files.
     const lan = await dash.inject({ method: 'POST', url: '/trpc/auth.login', headers: json, payload: big });
     assert.equal(lan.statusCode, 200);
     const remote = sessionsMod.createSession('admin', sessionsMod.currentCredential(), {

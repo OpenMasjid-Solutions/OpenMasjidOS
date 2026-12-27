@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * Renders every open window (terminals, logs, file viewers). Mounted once in
- * AppShell, above the routed page, so windows persist across navigation. Each
- * frame is a floating, draggable macOS-style window with traffic lights;
- * minimized ones stay mounted but hidden (their dock entry restores them).
+ * Renders every open window (terminals, logs, file viewers). Mounted once in the
+ * shell, above the routed page, so windows persist across navigation. Minimized
+ * ones stay mounted but hidden; the top bar's list of open windows restores them.
  */
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Minus, Maximize2 } from 'lucide-react';
 import { useWindows, WindowVisibleProvider, type WindowState } from './Windows';
-import { anyModalOpen } from './Modal';
+import { IconButton } from '../console/Button';
+import { cn } from '../lib/cn';
 import { ErrorBoundary } from './ErrorBoundary';
 
 export function WindowManager() {
@@ -24,15 +24,12 @@ export function WindowManager() {
     const onKey = (e: KeyboardEvent) => {
       // Already handled by whatever it was meant for — a menu closing (Radix marks the
       // event handled but lets it travel on). Closing the window too took a live
-      // terminal with it.
+      // terminal with it. A dialog's Escape never gets here at all (console/Dialog.tsx).
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       // Escape typed into a box belongs to the box: in the file editor it threw away
       // unsaved text with the window, and in a rename box it closed the file manager.
       const target = e.target as HTMLElement | null;
       if (target && (target.isContentEditable || target.closest('input, textarea, select'))) return;
-      // A dialog on top owns the keypress. Without this, one Escape closed the
-      // dialog and the window behind it at the same time.
-      if (anyModalOpen()) return;
       const visible = windows.filter((w) => !w.minimized);
       if (visible.length === 0) return;
       const front = visible.reduce((a, b) => (b.z > a.z ? b : a));
@@ -51,6 +48,9 @@ export function WindowManager() {
   );
 }
 
+/** Pressing one of the bar's buttons is not a drag, nor half of a double-click on the bar. */
+const onButton = (e: { target: EventTarget }) => !!(e.target as HTMLElement).closest('button');
+
 function WindowFrame({ win, zIndex }: { win: WindowState; zIndex: number }) {
   const { t } = useTranslation();
   const { close, minimize, focus, toggleFullscreen } = useWindows();
@@ -62,9 +62,7 @@ function WindowFrame({ win, zIndex }: { win: WindowState; zIndex: number }) {
   useEffect(() => () => dragCleanup.current?.(), []);
 
   function startDrag(e: ReactPointerEvent) {
-    if (win.fullscreen) return;
-    // Don't start a drag from the traffic-light buttons.
-    if ((e.target as HTMLElement).closest('.tl')) return;
+    if (win.fullscreen || onButton(e)) return;
     const rect = frameRef.current?.getBoundingClientRect();
     if (!rect) return;
     const start = pos ?? { x: rect.left, y: rect.top };
@@ -101,33 +99,23 @@ function WindowFrame({ win, zIndex }: { win: WindowState; zIndex: number }) {
   return (
     <div
       ref={frameRef}
-      className={`win-pos${win.fullscreen || pos ? '' : ' win-pos--center'}`}
+      className={cn('console win-pos', !win.fullscreen && !pos && 'win-pos--center')}
       style={{ ...positionStyle, zIndex, display: win.minimized ? 'none' : undefined }}
       onPointerDown={() => focus(win.id)}
     >
-      <div className={`win glass-raised win-enter${win.wide ? ' win--wide' : ''}`} style={win.fullscreen ? { width: '100%', height: '100%', maxHeight: 'none' } : undefined}>
-        <header className="win-head" onPointerDown={startDrag} onDoubleClick={() => toggleFullscreen(win.id)}>
-          <div className="traffic" role="group" aria-label={t('windows.controls')}>
-            {/* No close control while the window is locked (an update in progress). The
-                manager's close() refuses it anyway; hiding the button stops it being an
-                invitation. Minimize stays — the work is unaffected and the dock brings it
-                back, so it is not a way out of it. */}
-            {!win.locked && (
-              <button className="tl tl-close" aria-label={t('common.close')} onClick={() => close(win.id)}>
-                <X size={9} strokeWidth={3.5} />
-              </button>
-            )}
-            <button className="tl tl-min" aria-label={t('windows.minimize')} onClick={() => minimize(win.id)}>
-              <Minus size={9} strokeWidth={3.5} />
-            </button>
-            <button className="tl tl-full" aria-label={t('windows.fullscreen')} onClick={() => toggleFullscreen(win.id)}>
-              <Maximize2 size={8} strokeWidth={3.5} />
-            </button>
-          </div>
+      <div className={cn('win', win.wide && 'win--wide')} style={win.fullscreen ? { width: '100%', height: '100%', maxHeight: 'none' } : undefined}>
+        <header className="win-head" onPointerDown={startDrag} onDoubleClick={(e) => onButton(e) || toggleFullscreen(win.id)}>
           <h2 className="win-title">
-            {win.icon}
-            <span>{win.title}</span>
+            <span aria-hidden>{win.icon}</span>
+            <span dir="auto">{win.title}</span>
           </h2>
+          <IconButton icon={Minus} label={t('windows.minimize')} onClick={() => minimize(win.id)} />
+          <IconButton icon={Maximize2} label={t('windows.fullscreen')} onClick={() => toggleFullscreen(win.id)} />
+          {/* No close control while the window is locked (an update in progress). The
+              manager's close() refuses it anyway; hiding the button stops it being an
+              invitation. Minimize stays: the work is unaffected, and the top bar brings
+              it back, so it is not a way out of it. */}
+          {!win.locked && <IconButton icon={X} label={t('common.close')} onClick={() => close(win.id)} />}
         </header>
         <div className="win-body">
           <ErrorBoundary>

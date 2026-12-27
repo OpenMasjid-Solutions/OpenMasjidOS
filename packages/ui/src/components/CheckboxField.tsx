@@ -6,7 +6,7 @@
  * Six places rendered a raw `<input type="checkbox">` inside a `<label>` with
  * the flex layout repeated inline each time. A raw checkbox is natively
  * accessible, so this is not an accessibility fix; it is a CONSISTENCY one. The
- * browser default control ignores the theme entirely, so on a dark glass panel
+ * browser default control ignores the theme entirely, so on a dark panel
  * it was a small grey-and-white box with a system blue tick — visibly not part
  * of the product, and different on every OS. Two of those six sit on the two
  * most consequential confirmations in the dashboard (delete an app's data, and

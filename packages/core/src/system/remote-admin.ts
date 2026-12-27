@@ -366,7 +366,7 @@ export const ANONYMOUS_BODY_LIMIT = 64 * 1024;
  * it is handed to the dashboard listener — or null to let it through.
  *
  * The dashboard listener allows 25 MB of JSON, because a signed-in admin uploads
- * wallpapers and pastes compose files. Handing it the internet's requests unread made
+ * a logo and pastes compose files. Handing it the internet's requests unread made
  * that reachable by anybody: a handful of concurrent 25 MB posts is a memory-
  * exhaustion attack on a Raspberry Pi running as root, and when that process dies so
  * does every public page the masjid serves. The only things a stranger may send are a
@@ -473,11 +473,12 @@ export const DASHBOARD_SEGMENTS = [
   'devices',
   'activity',
   'alerts',
+  'open',
   'design-system',
 ] as const;
 
 /** Files the built UI serves from its root. */
-const DASHBOARD_ROOT_FILES = ['/index.html', '/favicon.svg', '/ambient.mp4'];
+const DASHBOARD_ROOT_FILES = ['/index.html', '/favicon.svg'];
 
 /**
  * The dashboard's own routes under `/api` — the ones it needs beyond tRPC: updates,

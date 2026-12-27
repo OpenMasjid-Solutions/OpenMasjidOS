@@ -227,7 +227,7 @@ export function Activity() {
             <FilterSection title={t('console.activity.appLogs')}>
               {apps.map((app) => (
                 <Link key={app.id} className="c-check c-link act-app" to={`/apps?panel=${encodeURIComponent(app.id)}&tab=logs`}>
-                  <AppIcon app={app} size={16} />
+                  <AppIcon app={app} size={20} />
                   <bdi>{shortName(app)}</bdi>
                 </Link>
               ))}

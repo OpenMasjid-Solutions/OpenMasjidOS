@@ -42,6 +42,9 @@ export interface FileEntry {
   /** True for platform-owned state the explorer won't open or change. The UI shows
    *  it as locked rather than offering actions that would fail. */
   protected?: boolean;
+  /** Opens like any other, but cannot be renamed or deleted: the apps folder, and each
+   *  app's own folder in it. */
+  keep?: boolean;
 }
 
 export class FileError extends Error {
@@ -105,9 +108,35 @@ function isInside(root: string, p: string): boolean {
   return p === root || p.startsWith(root + path.sep);
 }
 
+const PLATFORM_PATHS = [CONFIG_ROOT, APPS_ROOT, RECORDS_DIR, STAGING_ROOT, RESTORE_UPLOAD, RESTORE_STAGING];
+const PLATFORM_NAMES = new Set(PLATFORM_PATHS.map((p) => path.basename(p)));
+
+/** Where a folder of the platform's really is: `apps` may be a link to a second disk inside the
+ *  data folder. Read once, because a disk is only seen in here from a start of the container. */
+const REAL_PATHS = new Map(PLATFORM_PATHS.map((p) => [p, fs.existsSync(p) ? fs.realpathSync(p) : p]));
+
+/** The same path with the platform's own spelling of the folder it is in: the one it was moved
+ *  to is the same folder, and on a disk that ignores capitals so is `APPS`, which on any other
+ *  is one of the masjid's own. */
+function canonical(full: string): string {
+  for (const [own, real] of REAL_PATHS) {
+    if (isInside(real, full)) return path.join(own, path.relative(real, full));
+  }
+  const [top = '', ...rest] = path.relative(ROOT, full).split(path.sep);
+  const own = top.toLowerCase();
+  if (top === own || !PLATFORM_NAMES.has(own)) return full;
+  const [a, b] = [top, own].map((name) => fs.statSync(path.join(ROOT, name), { bigint: true, throwIfNoEntry: false }));
+  return a && b && a.ino === b.ino && a.dev === b.dev ? path.join(ROOT, own, ...rest) : full;
+}
+
+/** The apps folder, or one it is somewhere inside once it was moved. */
+const holdsApps = (full: string): boolean =>
+  canonical(full) === APPS_ROOT || isInside(full, REAL_PATHS.get(APPS_ROOT)!);
+
 /** Why the explorer must not touch this absolute path, APP_DIR_SENTINEL for app folders
  *  that stay browsable but not removable, or null if it's fair game. */
-function classifyProtected(full: string): string | null {
+function classifyProtected(asked: string): string | null {
+  const full = canonical(asked);
   if (isInside(CONFIG_ROOT, full)) {
     return "This folder holds OpenMasjidOS's own settings and keys, so it's kept private. You can change these in Settings.";
   }
@@ -152,9 +181,15 @@ function classifyProtected(full: string): string | null {
  */
 const APP_DIR_SENTINEL = '\u0000app-dir';
 
-/** Refuse remove/rename on an `apps/<id>` folder. Read paths never call this. */
-function assertNotPlatformDir(full: string): void {
-  if (classifyProtected(full) === APP_DIR_SENTINEL) {
+/** Refuse remove/rename on the apps folder and on an `apps/<id>` folder. Read paths never
+ *  call this. The links on the way there are followed first; the entry itself is not, because
+ *  removing a link to the apps folder removes only the link. */
+function assertNotPlatformDir(asked: string, refused: 'renamed' | 'deleted'): void {
+  const real = path.join(fs.realpathSync(path.dirname(asked)), path.basename(asked));
+  if (holdsApps(real)) {
+    throw new FileError(`That folder can't be ${refused}, because your apps are stored in it.`, 'PROTECTED');
+  }
+  if (classifyProtected(real) === APP_DIR_SENTINEL) {
     throw new FileError(
       "This is an app's own folder, so it can't be removed or renamed here. Uninstall the app from its own page instead.",
       'PROTECTED',
@@ -223,7 +258,9 @@ function within(p: string): boolean {
  *  themselves — see each caller. */
 function resolve(rel: string): string {
   const cleaned = path.posix.normalize('/' + String(rel ?? '').replace(/\\/g, '/'));
-  const full = path.join(ROOT, cleaned);
+  // Not join, which keeps a trailing slash: `apps/` was then not the apps folder to any
+  // check that compares the text, and could be renamed or deleted.
+  const full = path.resolve(ROOT, '.' + cleaned);
   if (!within(full)) throw new FileError('Path is outside the allowed area.', 'OUTSIDE');
   try {
     const real = fs.realpathSync(full);
@@ -283,6 +320,7 @@ export async function listDir(rel: string): Promise<{ path: string; entries: Fil
           size: s.size,
           modified: s.mtime.toISOString(),
           ...(locked ? { protected: true } : {}),
+          ...(why === APP_DIR_SENTINEL || holdsApps(child) ? { keep: true } : {}),
         };
       } catch {
         return null; // skip entries we can't stat
@@ -309,24 +347,25 @@ export function makeDir(relDir: string, name: string): void {
 export function renameEntry(rel: string, newName: string): void {
   const full = resolve(rel);
   if (full === ROOT) throw new FileError('That item cannot be renamed.', 'BAD_NAME');
-  if (full === APPS_ROOT) throw new FileError('That folder cannot be renamed — your apps are stored in it.', 'PROTECTED');
-  assertNotPlatformDir(full);
   if (!fs.existsSync(full)) throw new FileError('That item does not exist.', 'NOT_FOUND');
+  assertNotPlatformDir(full, 'renamed');
   const target = path.join(path.dirname(full), safeName(newName));
   if (!within(target)) throw new FileError('Path is outside the allowed area.', 'OUTSIDE');
   // The TARGET matters as much as the source: renaming a harmless file in an app's
   // folder to `compose.yml` would plant a compose the platform then runs.
   assertAllowed(target);
   if (fs.existsSync(target)) throw new FileError('Something with that name already exists.', 'EXISTS');
+  // With the apps folder gone, a folder of the masjid's own put in its place would bring
+  // composes the platform then runs, unchecked.
+  if (target === APPS_ROOT) throw new FileError('That name is kept for the folder your apps are stored in.', 'PROTECTED');
   fs.renameSync(full, target);
 }
 
 export function removeEntry(rel: string): void {
   const full = resolve(rel);
   if (full === ROOT) throw new FileError('The root folder cannot be deleted.', 'BAD_NAME');
-  if (full === APPS_ROOT) throw new FileError('That folder cannot be deleted — your apps are stored in it.', 'PROTECTED');
-  assertNotPlatformDir(full);
   if (!fs.existsSync(full)) throw new FileError('That item does not exist.', 'NOT_FOUND');
+  assertNotPlatformDir(full, 'deleted');
   fs.rmSync(full, { recursive: true, force: true });
 }
 

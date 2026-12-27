@@ -27,6 +27,18 @@ assumptions and the knobs for hardening a more exposed deployment.
 - **Apps run at arm's length** as separate containers and are not trusted with
   platform internals. The compose consent gate (below) vets every app's compose.
 
+## What the machine asks the internet by itself
+
+Nothing about the masjid is sent anywhere, and there is no account and no usage reporting.
+What it does ask for, unprompted:
+
+- **The app list, new versions and what changed**, from this project's own files on GitHub.
+- **Whether the internet works, and how quickly**: a connection is opened to `1.1.1.1`
+  (Cloudflare) and `8.8.8.8` (Google) four times a minute and closed as soon as it is
+  answered. No name is looked up and nothing is sent.
+- What you set up yourself, such as Stripe's list of disputes, your mail provider, the Cloudflare
+  tunnel, an off-site backup.
+
 ## Transport (HTTPS)
 
 - The dashboard is **HTTPS-forced**: it serves TLS on 443 and a plain-HTTP front
@@ -521,8 +533,8 @@ outside, a stranger **cannot** learn:
 What a stranger **can** learn:
 
 - the pages of the apps you share, and the public presentation the platform publishes for them:
-  `/api/public/appearance` (theme, wallpaper — including the web address of a custom wallpaper
-  image, if you set one — accent colour, language, whether a logo is set) and the logo itself;
+  `/api/public/appearance` (theme, accent colour, language, whether a logo is set) and the logo
+  itself;
 - **whether remote administration is on**, two ways: your apps' address with nothing after it
   shows the sign-in page while the door is open and the ordinary 404 while it is shut; and
   `/_omos/open` answers a used, expired or made-up link with its "This link has expired" page
@@ -539,7 +551,7 @@ What a stranger **can** learn:
   factor, may carry at most **64 KB** — a sign-in and a code are a few hundred bytes. A body that
   declares itself larger is refused (`413`) at the front door without being read; one that does
   not say how large it is is counted as it arrives and stopped (`413`) at the same size. Without
-  this, the dashboard's ordinary 25 MB allowance — there for wallpapers and pasted compose files —
+  this, the dashboard's ordinary 25 MB allowance — there for pasted compose files —
   would be open to the internet, and a handful of concurrent posts could exhaust a Raspberry Pi's
   memory, taking every public page down with the process.
 - The dashboard API (tRPC) takes request bodies only as `application/json` (anything else gets
@@ -735,8 +747,7 @@ start of the version that added it, to wherever they were going then.
   anything there, but in the same browser it can:
   - sign the dashboard out, or make wrong sign-in attempts that lock your connection out of
     signing in from outside for fifteen minutes — a nuisance, not a way in;
-  - change how the dashboard looks in that browser (theme, wallpaper, pinned apps), which is
-    kept in the browser;
+  - change how the dashboard looks in that browser (theme, colour), which is kept in the browser;
   - show a fake sign-in page at the same address. The real one is only ever at the address
     itself with nothing after it — never under an app's path.
   That boundary rests on two things browsers do (say which loads are their own, and cut a page

@@ -84,47 +84,16 @@ test('"already running" is reported as information, never as a failure', () => {
 });
 
 test('the update dialog and window cannot be dismissed while running', () => {
-  const modal = codeOf('ui/src/components/Modal.tsx');
-  // RE-PINNED against the Radix implementation (v0.51.2-dev.5). Same three
-  // guarantees, different mechanism: the hand-rolled backdrop onClick and the
-  // window keydown listener are gone, and Radix owns both dismissal routes.
-  //
-  // `onOpenChange` is the funnel every close passes through, so the `!locked`
-  // guard there is the backstop. The two preventDefaults stop Radix deciding to
-  // close in the first place: onInteractOutside covers pointer-down-outside and
-  // focus-outside, onEscapeKeyDown covers the key.
-  assert.match(
-    modal,
-    /if \(!next && !locked\) onClose\(\)/,
-    'no close path may fire while locked',
-  );
-  assert.match(
-    modal,
-    /onEscapeKeyDown=\{locked \? refuse : undefined\}/,
-    'Escape must not close a locked dialog',
-  );
-  assert.match(
-    modal,
-    /onInteractOutside=\{locked \? refuse : undefined\}/,
-    'an outside click must not close a locked dialog',
-  );
-  assert.match(modal, /const refuse = \(e: Event\) => e\.preventDefault\(\)/, 'and refuse must preventDefault');
-  assert.match(modal, /\{!locked && \(/, 'the X must be absent while locked');
+  const dialog = codeOf('ui/src/console/Dialog.tsx');
+  // `onOpenChange` is the funnel every way out passes through: Escape, a click outside, the
+  // focus leaving. So the `!locked` there is the lock.
+  assert.match(dialog, /onOpenChange=\{\(next\) => !next && !locked && onClose\(\)\}/, 'no close path may fire while locked');
+  assert.equal(dialog.match(/onClose\(\)/g)?.length, 2, 'and nothing else in there closes it but a confirm that is done');
 
-  // `modal={false}` must never appear. It is the obvious-looking way to keep our
-  // own backdrop when this component moves onto Radix Dialog, and it silently
-  // removes the FOCUS TRAP as well — which is not a nicety here, it is the other
-  // half of the lock. Nothing in this UI traps focus today (three autoFocus hits,
-  // zero tabIndex, zero inert), so while a locked update dialog is up, Tab walks
-  // out to the Dock's NavLink; Enter then changes route, unmounts the page, and
-  // takes the locked dialog with it — mid core update, the exact thing `locked`
-  // exists to prevent. Passing `modal={false}` also makes Radix render no overlay
-  // at all. The lock must come from controlled `open` plus preventDefault on the
-  // dismissal handlers, never from turning modality off.
-  // The lookbehind matters: `\bmodal=` also matches inside `aria-modal="true"`,
-  // because a hyphen counts as a word boundary. Same trap that turned
-  // `slide-in-from-left-2` into a non-existent class earlier in this migration.
-  assert.doesNotMatch(modal, /(?<![-\w])modal=/, 'Modal must never pass Radix a `modal` prop');
+  // `modal={false}` must never appear: it silently removes the FOCUS TRAP, which is the other
+  // half of the lock. While a locked update dialog is up, Tab would walk out to a link on the
+  // page behind; Enter then changes the page and takes the dialog with it, mid core update.
+  assert.doesNotMatch(dialog, /(?<![-\w])modal=/, 'Dialog must never pass Radix a `modal` prop');
 
   // The core updater locks while it runs and while the core restarts — and only then: an
   // update that changed nothing ends at once ('unchanged'), with nothing to wait for.
@@ -132,14 +101,16 @@ test('the update dialog and window cannot be dismissed while running', () => {
     codeOf('ui/src/components/UpdateModal.tsx'),
     /locked=\{phase === 'running' \|\| phase === 'restarting'\}/,
   );
+  // There is no X, so its own button is the other way out: off until the update has ended.
+  assert.match(codeOf('ui/src/components/UpdateModal.tsx'), /<Button kind="quiet" disabled=\{ended === null\} onClick=\{onClose\}>/);
 
   // App updates open in a window instead, and every launcher must lock it.
-  for (const rel of ['ui/src/components/AppCard.tsx', 'ui/src/console/shell/UpdatesPanel.tsx']) {
+  for (const rel of ['ui/src/routes/Apps.tsx', 'ui/src/routes/Store.tsx', 'ui/src/console/shell/UpdatesPanel.tsx']) {
     assert.match(codeOf(rel), /locked: true/, `${rel} must open the update window locked`);
     assert.match(codeOf(rel), /setLocked\(winId, false\)/, `${rel} must release it when done`);
   }
   // The dashboard opens that panel, and has no update window of its own to forget to lock.
-  assert.doesNotMatch(codeOf('ui/src/routes/Dashboard.tsx'), /useWindows|AppUpdate|UpdateModal/);
+  for (const rel of ['ui/src/routes/Dashboard.tsx', 'ui/src/routes/dashboard/ServerCard.tsx']) assert.doesNotMatch(codeOf(rel), /useWindows|AppUpdate|UpdateModal/, rel);
   // And the manager itself refuses close() for a locked window, so the Escape handler and
   // any future caller are covered by one rule rather than one check per entry point.
   assert.match(codeOf('ui/src/components/Windows.tsx'), /\?\.locked \? list :/);

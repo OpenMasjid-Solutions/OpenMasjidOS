@@ -74,7 +74,7 @@ let newest: number | null = null;
 let waited = 0;
 
 const FILE = path.join(RECORDS_DIR, 'stats-history.json');
-/** Ten times what a full history takes. */
+/** Many times what a full history takes. */
 const MAX_FILE_BYTES = 512 * 1024;
 
 const save = throttledSave(() => {
@@ -172,7 +172,9 @@ const whole = (n: unknown, max = Number.MAX_SAFE_INTEGER): n is number =>
 /** The steps of one range worth keeping from the file, in order. */
 function readSteps(range: HistoryRange, saved: unknown): Map<number, Step> {
   const { step, keep } = RANGES[range];
-  const good = (Array.isArray(saved) ? saved : []).filter(
+  // For a while a step ended in six figures about the internet. Those are left behind.
+  const rows = (Array.isArray(saved) ? saved : []).map((s) => (Array.isArray(s) && s.length === 14 ? s.slice(0, 8) : s));
+  const good = rows.filter(
     (s): s is Step =>
       Array.isArray(s) &&
       s.length === 8 &&

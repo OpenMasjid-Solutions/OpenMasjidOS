@@ -39,7 +39,7 @@ test('EVERY CHANGE THE OLD PAGES COULD MAKE CAN STILL BE MADE', () => {
     commands: ['addPerson', 'probe', 'removePerson', 'setEnabled', 'setScope'],
     email: ['save', 'test'],
     notifications: ['test'],
-    settings: ['update'],
+    settings: ['saveMasjid', 'update'],
     stripe: ['remove', 'save'],
     system: ['addSshKey', 'freeSpace', 'reboot', 'reconnectApps', 'regenerateCert', 'setCustomCert', 'setUpdateChannel'],
     whatsapp: [
@@ -132,8 +132,22 @@ test('WHAT IS TYPED WHILE A SAVE RUNS IS KEPT', () => {
     ['AccountPane.tsx', 'setForm((now) => (now === pressed ? detailsOf(stored) : now))'],
     ['WhatsAppPanel.tsx', 'setForm((now) => (now === pressed.form ? boxesOf(r) : now))'],
     ['WhatsAppPanel.tsx', "setApiKey((now) => (now === pressed.apiKey ? '' : now))"],
+    ['ProfilePane.tsx', 'setTyped((now) => (now === pressed ? {} : now))'],
   ] as const)
     assert.ok(src(file).includes(refill), `${file}: the answer must not replace what was typed since`);
+});
+
+test('A FORM SENDS ONLY WHAT WAS CHANGED IN IT, so an old page puts nothing back', () => {
+  assert.match(src('ProfilePane.tsx'), /save\.mutate\(\{ \.\.\.typed, /);
+  const account = src('AccountPane.tsx');
+  for (const field of ['name', 'email', 'phone']) assert.ok(account.includes(`${field}: changed('${field}')`), field);
+});
+
+test('KEYS TYPED IN A DIALOG ARE ASKED ABOUT before Back or a reload loses them', () => {
+  // All of them lock Escape and a click outside for it: whatever does that must say so to LeaveGuard too.
+  const typing = [...files.keys()].filter((f) => /locked=\{[^}]*\btyped\b/.test(src(f)));
+  assert.deepEqual(typing.sort(), ['ScheduledBackupPanel.tsx', 'SslSection.tsx', 'StripePanel.tsx']);
+  for (const f of typing) assert.match(src(f), /useEffect\(\(\) => \(typed \? markUnsaved\(\) : undefined\), \[typed\]\);/, f);
 });
 
 test('the Save bar only offers what is still on the page', () => {
@@ -183,7 +197,7 @@ test('which alert may go where is the server’s to say', () => {
 test('Settings opens on the Overview, and Alerts is still one press away', () => {
   const shell = src('Settings.tsx');
   assert.match(shell, /const DEFAULT_SECTION: SectionId = 'overview'/);
-  assert.match(shell, /to: '\/alerts'/);
+  assert.match(read('console', 'shell', 'pages.ts'), /to: '\/alerts'/, 'in the rail, on every page');
   // An old bookmark, and every alert email sent before the pages were split.
   assert.match(read('Root.tsx'), /path="\/settings\/alerts" element=\{<Navigate to="\/alerts" replace \/>\}/);
 });
@@ -193,6 +207,9 @@ test('the logo is only asked for when there is one', () => {
   const pane = src('AppearancePane.tsx');
   assert.match(pane, /setPresent\(!!a\.logo\)/);
   assert.match(pane, /\{present \? \(\s*<img/, 'the picture must wait until we know there is one');
+  // The route lets a browser keep it for five minutes: a new logo still looked like the old one.
+  assert.match(pane, /useState\(Date\.now\)/);
+  assert.match(src('ProfilePane.tsx'), /\$\{a\.logo\}\?v=\$\{Date\.now\(\)\}/);
 });
 
 test('the words on these pages are plain ones', () => {

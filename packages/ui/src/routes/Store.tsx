@@ -4,7 +4,7 @@
  * App Store: browse the OpenMasjidAPPS catalog and install. "Custom apps" only appears when
  * they are allowed (CLAUDE.md §11).
  */
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getMutationKey } from '@trpc/react-query';
@@ -15,7 +15,7 @@ import { cn } from '../lib/cn';
 import { errorText } from '../lib/errors';
 import { launchApp } from '../lib/apps';
 import type { CatalogApp, CommunityApp, InstalledApp } from '../lib/types';
-import { AppIcon } from '../components/AppIcon';
+import { AppLogo } from '../components/AppIcon';
 import { AppUpdate } from '../components/AppUpdate';
 import { ShareOnlineChoice } from '../components/ShareOnlineChoice';
 import { useWindows } from '../components/Windows';
@@ -30,7 +30,6 @@ import { Page } from '../console/Page';
 import { Segmented } from '../console/Segmented';
 import { Skeleton } from '../console/Skeleton';
 import { showToast } from '../console/Toast';
-import { textBox } from '../console/useEscape';
 import { useListUrl } from '../console/useListUrl';
 import './store-files-signin.css';
 
@@ -100,9 +99,6 @@ export function Store() {
     setSearchParams(wants ? { panel: wanted } : {}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run on arrival, not on every render
   }, [wanted, ready]);
-
-  const searchBox = useRef<HTMLInputElement>(null);
-  useSlash(searchBox);
 
   function update(app: InstalledApp) {
     // Locked until it finishes: closed and started again, one update runs over the other.
@@ -253,7 +249,7 @@ export function Store() {
       }
     >
       <div className="store-bar">
-        <SearchField ref={searchBox} value={query} onChange={setQuery} label={t('store.search')} />
+        <SearchField value={query} onChange={setQuery} label={t('store.search')} />
         <Segmented
           line
           label={t('console.store.show')}
@@ -338,28 +334,11 @@ export function keepFocus(e: MouseEvent<HTMLElement>) {
   e.currentTarget.closest<HTMLElement>('[tabindex="-1"]')?.focus({ preventScroll: true });
 }
 
-/** "/" goes to the search, as on the list pages. */
-export function useSlash(box: RefObject<HTMLInputElement>) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
-      if (!box.current || textBox(e)) return;
-      if (document.querySelector('[role=dialog], [role=alertdialog], [role=menu]')) return;
-      // Hidden with the rest of the page: on a phone the detail panel covers it all.
-      if (getComputedStyle(box.current).visibility === 'hidden') return;
-      e.preventDefault();
-      box.current.focus();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [box]);
-}
-
-/** An app's picture, name and one line. */
+/** An app's own logo, name and one line. */
 export function AppHead({ app, as: Name = 'p' }: { app: CatalogApp | CommunityApp; as?: 'h2' | 'p' }) {
   return (
     <div className="store-card__head">
-      <AppIcon app={{ ...app, running: false }} size={56} />
+      <AppLogo app={{ ...app, running: false }} size={56} />
       <div className="store-card__words">
         <Name className="store-strong">
           <bdi>{app.name}</bdi>

@@ -28,8 +28,9 @@ import { Page } from '../console/Page';
 import { Segmented } from '../console/Segmented';
 import { Skeleton } from '../console/Skeleton';
 import { showToast } from '../console/Toast';
+import { markUnsaved } from '../console/unsaved';
 import { useListUrl } from '../console/useListUrl';
-import { AppHead, keepFocus, panelShows, useSlash } from './Store';
+import { AppHead, keepFocus, panelShows } from './Store';
 import './store-files-signin.css';
 
 function parseEnv(text: string): Record<string, string> {
@@ -44,12 +45,16 @@ function parseEnv(text: string): Record<string, string> {
   return out;
 }
 
+/** A pasted file whose install failed after this page was left. It is back in its boxes next time. */
+let unfinished: { name: string; compose: string; env: string } | undefined;
+
 export function StoreCustom() {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
   const url = useListUrl({});
   const settings = trpc.settings.get.useQuery();
-  const [tab, setTab] = useState<'community' | 'compose'>('community');
+  const [tab, setTab] = useState<'community' | 'compose'>(unfinished ? 'compose' : 'community');
+  const [composeForm, setComposeForm] = useState(0);
   const [confirmApp, setConfirmApp] = useState<CommunityApp | null>(null);
   const [ack, setAck] = useState(false);
   const [portRemap, setPortRemap] = useState<Record<string, number>>({});
@@ -131,7 +136,7 @@ export function StoreCustom() {
             icon={Lock}
             title={t('custom.disabledTitle')}
             action={
-              <Link to="/settings/advanced" className="c-btn">
+              <Link to="/settings/advanced" state={{ find: t('settings.customApps') }} className="c-btn">
                 {t('nav.settings')}
               </Link>
             }
@@ -240,7 +245,11 @@ export function StoreCustom() {
           ]}
         />
       </div>
-      {tab === 'community' ? <CommunityTab onInstall={openConfirm} /> : <ComposeTab />}
+      {tab === 'community' && <CommunityTab onInstall={openConfirm} />}
+      {/* Kept while the other tab is on screen, or a pasted file was gone after a look there. */}
+      <div hidden={tab !== 'compose'}>
+        <ComposeTab key={composeForm} shown={tab === 'compose'} onInstalled={() => setComposeForm((n) => n + 1)} />
+      </div>
     </Page>
   );
 }
@@ -299,8 +308,6 @@ function CommunityTab({ onInstall }: { onInstall: (app: CommunityApp) => void })
   const [repoUrl, setRepoUrl] = useState('');
   const [repoError, setRepoError] = useState('');
   const [query, setQuery] = useState('');
-  const searchBox = useRef<HTMLInputElement>(null);
-  useSlash(searchBox);
 
   const refresh = () => {
     void utils.community.repos.invalidate();
@@ -386,7 +393,7 @@ function CommunityTab({ onInstall }: { onInstall: (app: CommunityApp) => void })
 
       {all.length > 0 && (
         <div className="store-bar">
-          <SearchField ref={searchBox} value={query} onChange={setQuery} label={t('community.search')} />
+          <SearchField value={query} onChange={setQuery} label={t('community.search')} />
           {apps.isFetching && (
             <p role="status" className="store-muted">
               {t('community.loadingApps')}
@@ -445,14 +452,16 @@ function CommunityTab({ onInstall }: { onInstall: (app: CommunityApp) => void })
   );
 }
 
-function ComposeTab() {
+function ComposeTab({ shown, onInstalled }: { shown: boolean; onInstalled: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const utils = trpc.useUtils();
 
-  const [name, setName] = useState('');
-  const [compose, setCompose] = useState('');
-  const [env, setEnv] = useState('');
+  const [name, setName] = useState(unfinished?.name ?? '');
+  const [compose, setCompose] = useState(unfinished?.compose ?? '');
+  const [env, setEnv] = useState(unfinished?.env ?? '');
+  useEffect(() => void (unfinished = undefined), []);
+  const form = useRef<HTMLDivElement>(null);
   const [ack, setAck] = useState(false);
   const [error, setError] = useState<{ at: 'name' | 'compose' | 'install'; text: string } | null>(null);
   const [portRemap, setPortRemap] = useState<Record<string, number>>({});
@@ -463,11 +472,11 @@ function ComposeTab() {
   const [expose, setExpose] = useState(false);
   const here = useRef(true);
   useEffect(() => {
-    here.current = true;
+    here.current = shown;
     return () => {
       here.current = false;
     };
-  }, []);
+  }, [shown]);
 
   const check = trpc.custom.check.useMutation({
     onError: (e) => setError({ at: 'compose', text: errorText(e, t('custom.error')) }),
@@ -477,13 +486,18 @@ function ComposeTab() {
       await utils.apps.list.invalidate();
       showToast(t('console.store.installed', { name: vars.name }));
       if (here.current) navigate('/');
+      else onInstalled(); // an empty form for the next one
     },
     onError: (e, vars) => {
       const text = errorText(e, t('custom.error'));
       if (here.current) setError({ at: 'install', text });
       else showToast(t('console.store.notInstalled', { name: vars.name, why: text }), { tone: 'bad' });
+      if (!form.current) unfinished = { name: vars.name, compose: vars.compose, env };
     },
   });
+  const typed = (compose + env).trim() !== '' && !install.isPending && !install.isSuccess;
+  useEffect(() => (typed ? markUnsaved() : undefined), [typed]);
+
   const dangers = check.data?.dangers ?? [];
   const refusals = check.data?.refusals ?? [];
   const conflicts = check.data?.conflicts ?? [];
@@ -494,7 +508,7 @@ function ComposeTab() {
   }, [check.data]);
 
   return (
-    <div className="store-sections">
+    <div ref={form} className="store-sections">
       <Notice tone="warn">{t('custom.warning')}</Notice>
       <Card>
         <FormRow label={t('custom.name')} error={error?.at === 'name' ? error.text : undefined}>

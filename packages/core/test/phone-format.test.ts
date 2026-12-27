@@ -22,6 +22,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -29,7 +30,7 @@ const req = createRequire(__filename);
 const phone = req(
   path.join(__dirname, '..', '..', 'ui', 'src', 'lib', 'phone.ts'),
 ) as typeof import('../../ui/src/lib/phone');
-const { COUNTRIES, digitsOnly, splitPhone, group, formatPhone, nationalPart, typedNumber } = phone;
+const { COUNTRIES, digitsOnly, splitPhone, group, formatPhone, joinPhone, nationalPart, typedNumber } = phone;
 
 test('a US number is written the way North America writes it', () => {
   assert.equal(formatPhone('15550101234'), '+1 (555) 010-1234');
@@ -116,6 +117,19 @@ test('a number written with + or 00 keeps its own country code, and loses its tr
   // Without a prefix, the picked country's code goes in front, a trunk 0 dropped.
   assert.deepEqual(typedNumber('07700 900123', '44'), { value: '447700900123' });
   assert.deepEqual(typedNumber('06 1234 5678', '39'), { value: '390612345678' }, "Italy's 0 stays");
+});
+
+test('A COUNTRY WITH NO NUMBER AFTER IT IS AN EMPTY FIELD, and one digit after it is not', () => {
+  // The server used to tell the two apart by length: +92 with a 5 was "empty", so the number
+  // on file was removed while the page said it was saved.
+  for (const { dial } of COUNTRIES) assert.equal(joinPhone(dial, ''), '', dial);
+  assert.deepEqual(typedNumber('', '44'), { value: '' }, 'the box was emptied');
+  assert.deepEqual(typedNumber('0', '44'), { value: '' }, 'the 0 dialled at home, with the rest still to come');
+  assert.deepEqual(typedNumber('5', '92'), { value: '925' });
+  assert.equal(joinPhone('', '25261'), '25261', '"Other": typed whole');
+  const field = fs.readFileSync(path.join(__dirname, '..', '..', 'ui', 'src', 'components', 'PhoneField.tsx'), 'utf8');
+  assert.match(field, /digitsOnly\(value\) \? '' : picked\)/, 'the country stays chosen while its box is empty');
+  assert.match(field, /setPicked\(next\);\s*onChange\(joinPhone\(next, digitsOnly\(national\)\)\);/);
 });
 
 test('the country picker labels stay short', () => {

@@ -2,23 +2,25 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Page } from '../components/Page';
-import { MasjidScene } from '../components/Glyphs';
+import { FileQuestion } from 'lucide-react';
+import { EmptyState } from '../console/EmptyState';
+import { Page } from '../console/Page';
 
 export function NotFound() {
   const { t } = useTranslation();
   return (
-    <Page>
-      <div className="glass panel">
-        <div className="empty-state">
-          <div className="empty-art"><MasjidScene size={88} /></div>
-          <h3>{t('errors.notFound')}</h3>
-          <p>{t('errors.notFoundHint')}</p>
-          <Link to="/" className="btn btn--primary" style={{ marginTop: '1rem' }}>
+    <Page title={t('errors.notFound')}>
+      <EmptyState
+        icon={FileQuestion}
+        title={t('errors.notFound')}
+        action={
+          <Link to="/" className="c-btn">
             {t('errors.goHome')}
           </Link>
-        </div>
-      </div>
+        }
+      >
+        {t('errors.notFoundHint')}
+      </EmptyState>
     </Page>
   );
 }

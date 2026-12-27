@@ -47,12 +47,12 @@ export function ChannelMigrate({
   // It used to arrive as a prop captured when the window was opened, and that made the
   // migration replay itself for ever. Updating the OS restarted the core, which then
   // dropped every session (they were held in memory); the dashboard fell back to the
-  // sign-in screen, which unmounted AppShell — where the windows render — so THIS
+  // sign-in screen, which unmounted the shell — where the windows render — so THIS
   // component unmounted while the window itself survived in WindowsProvider, then above
   // the router. Signing back in remounted it with `index` reset to 0 and the original,
   // now-stale list, so it updated every app again and finished by updating the OS again,
   // which signed you out again. Sessions now survive a restart and the windows close on
-  // sign-out (WindowsProvider lives in AppShell), but a remount must still not replay.
+  // sign-out (WindowsProvider lives in the shell), but a remount must still not replay.
   //
   // Reading live state means a remount after a completed migration sees nothing pending
   // and simply reports done. Snapshotting it means the list can't shift under the index

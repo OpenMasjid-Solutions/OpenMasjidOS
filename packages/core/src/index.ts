@@ -26,7 +26,7 @@ import { noteAnswers, noteError } from './activity/sign-ins';
 import { ensureCert, loadCert, setLiveServer } from './system/tls';
 import { adoptStripeAccounts, restoreAppProxies } from './apps/manager';
 import { log } from './logger';
-import { ensureDir } from './util/json-store';
+import { ensureDir, saveOnStop } from './util/json-store';
 import { appRouter, type AppRouter } from './trpc/router';
 import { createContext } from './trpc/context';
 import { dockerReachable } from './docker/client';
@@ -65,6 +65,7 @@ import { registerAppOpen } from './system/app-access';
 import { adoptLegacyEmailBinding } from './auth/twofactor';
 import { startAlertMonitor } from './system/alert-monitor';
 import { startStatsHistory } from './stats/history';
+import { startInternetChecks } from './stats/internet';
 import { startUpdateMonitor } from './system/update-monitor';
 import { startAddressMonitor } from './system/address-monitor';
 import { startStripeMonitor } from './system/stripe-monitor';
@@ -117,6 +118,8 @@ async function main() {
   // a stray async error (e.g. a hijacked terminal stream) must never crash it.
   process.on('uncaughtException', (err) => log.error('Uncaught exception (continuing).', err));
   process.on('unhandledRejection', (err) => log.error('Unhandled rejection (continuing).', err));
+
+  saveOnStop();
 
   // Emailed sign-in codes switched on before they were bound to an address get bound
   // to where they go now (auth/twofactor.ts says why the binding exists).
@@ -570,8 +573,9 @@ async function main() {
   // (gated by the granular alert toggles). No-op until email/webhook is set up.
   startAlertMonitor();
 
-  // One sample of the machine a minute, for the dashboard's chart.
+  // One sample of the machine a minute, for the dashboard's chart, and whether the internet works.
   startStatsHistory();
+  startInternetChecks();
 
   // Watch for a new core version + newer versions of installed apps, and raise the
   // core-update / app-update alerts the moment one is detected (gated by the matrix).

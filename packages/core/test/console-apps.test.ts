@@ -17,7 +17,7 @@ const UI = path.join(__dirname, '..', '..', 'ui', 'src');
 const read = (...p: string[]) => fs.readFileSync(path.join(UI, ...p), 'utf8');
 const { flatten } = req(path.join(UI, 'topology', 'devices.ts')) as typeof import('../../ui/src/topology/devices');
 const { sharesOnline } = req(path.join(UI, 'lib', 'app-url.ts')) as typeof import('../../ui/src/lib/app-url');
-const { deviceRows, needsALook, shortName } = req(path.join(UI, 'lib', 'device-rows.ts')) as typeof import('../../ui/src/lib/device-rows');
+const { deviceRows, needsALook, offWords, shortName } = req(path.join(UI, 'lib', 'device-rows.ts')) as typeof import('../../ui/src/lib/device-rows');
 
 const rowsOf = (from: typeof topologyFixture) => {
   const { devices, links } = flatten(from.apps);
@@ -82,6 +82,11 @@ test('an app has its short name beside its devices, as in the top bar, so two ca
   assert.equal(shortName({ name: 'OpenMasjid Display' }), 'Display');
   assert.equal(shortName({ name: 'My OpenMasjid radio' }), 'My OpenMasjid radio');
   assert.equal(shortName({ name: 'OpenMasjid' }), 'OpenMasjid', 'never nothing at all');
+});
+
+test('AN APP DOCKER COULD NOT BE ASKED ABOUT IS NOT CALLED TURNED OFF', () => {
+  assert.equal(offWords({}), 'console.apps.off');
+  assert.equal(offWords({ unread: true }), 'console.device.state.unknown');
 });
 
 test('AN APP THAT COULDN’T TELL US ABOUT ITS DEVICES IS NOT AN APP WITH NONE', () => {
@@ -161,15 +166,11 @@ test('updating every app is locked in its window until it ends, as it is from th
 
 const actions = read('lib', 'appActions.tsx');
 
-test('ONE LIST OF ACTIONS: the menu, the panel and the old dashboard’s card all show it', () => {
-  for (const [file, what] of [
-    [read('routes', 'Apps.tsx'), 'the Apps page'],
-    [read('components', 'AppCard.tsx'), 'the card'],
-  ]) {
-    assert.match(file, /useAppActions\(/, what);
-    assert.match(file, /<AppMenu\b/, what);
-    assert.doesNotMatch(file, /trpc\.apps\.(start|stop|restart|remove)\b/, `${what} has no second way to do it`);
-  }
+test('ONE LIST OF ACTIONS: the menu and the panel both show it', () => {
+  const page = read('routes', 'Apps.tsx');
+  assert.match(page, /useAppActions\(/);
+  assert.match(page, /<AppMenu\b/);
+  assert.doesNotMatch(page, /trpc\.apps\.(start|stop|restart|remove)\b/, 'there is no second way to do it');
   for (const id of ['open', 'restart', 'stop', 'start', 'shell', 'logs', 'checkUpdate', 'pin', 'uninstall']) {
     assert.ok(actions.includes(`id: '${id}', label:`) || actions.includes(`id: '${id}',\n`), id);
   }
@@ -202,7 +203,7 @@ test('NO APP IS CALLED SHARED ONLINE BEFORE THERE IS AN INTERNET ADDRESS TO SHAR
   assert.equal(sharesOnline({ enabled: true, domain: 'apps.example.org' }), true);
   assert.equal(sharesOnline(undefined), true, 'not known yet is not "no"');
   assert.match(page, /const onlineAt = \(app: InstalledApp\) => \(app\.exposed && online \? /);
-  for (const file of [['Apps.tsx'], ['Dashboard.tsx'], ['settings', 'OverviewPane.tsx']]) assert.match(read('routes', ...file), /sharesOnline\(/, file.join('/'));
+  for (const file of [['Apps.tsx'], ['dashboard', 'ServerCard.tsx'], ['settings', 'OverviewPane.tsx']]) assert.match(read('routes', ...file), /sharesOnline\(/, file.join('/'));
   assert.match(page, /cell: \(app\) => onlineAt\(app\) \?\? '-'/, 'the column');
   assert.equal(page.match(/facts\(\w+, onlineAt\(/g)?.length, 2, 'the filter and its counts');
   assert.match(page, /online \? 'settings\.cfExposedOn' : 'appDetail\.internetPending'/, 'and the toast');

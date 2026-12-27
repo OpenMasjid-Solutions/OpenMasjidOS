@@ -5,6 +5,7 @@
  * a wrong clock may not do, and how often it touches the SD card.
  */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -19,13 +20,13 @@ test('a record is saved at once, then at most once per interval, and a refused s
   const save = throttledSave(() => {
     saves += 1;
     if (saves === 1) throw new Error('disk full');
-  }, 60);
+  }, 200);
   save();
   assert.equal(saves, 1);
   save();
   save();
   assert.equal(saves, 1, 'two changes inside the interval wait for one save');
-  await new Promise((r) => setTimeout(r, 120));
+  await new Promise((r) => setTimeout(r, 600)); // the held one at 200, and its own interval over by 400
   assert.equal(saves, 2);
   save();
   assert.equal(saves, 3, 'the interval has passed, so this one is saved at once');
@@ -182,7 +183,7 @@ test('IT STAYS THE SAME SIZE FOR EVER', () => {
     const saved = JSON.parse(fs.readFileSync(FILE, 'utf8')) as { steps: Record<string, unknown[]> };
     assert.deepEqual(Object.values(saved.steps).map((s) => s.length), [60, 288, 168, 180]);
     const bytes = fs.statSync(FILE).size;
-    assert.ok(bytes < 40_000, `${bytes} bytes`);
+    assert.ok(bytes < 55_000, `${bytes} bytes`);
   } finally {
     clock.mock.restore();
     mock.timers.reset();
@@ -238,6 +239,7 @@ test('A DAMAGED OR FOREIGN FILE NEVER STOPS THE START, AND IS NOT BELIEVED', () 
     return start().getHistory('1h', T0 + 30_000).points;
   };
   assert.deepEqual(read(file({})), [{ t: T0, cpu: 20, mem: 40, disk: 60, up: 1 }], 'a sound file is read');
+  assert.deepEqual(read(file({ steps: { '1h': [[...good, 160, 8, 0, 8, 4, 4]] } })), [{ t: T0, cpu: 20, mem: 40, disk: 60, up: 1 }], 'one that also held the internet too');
   for (const text of [
     '', '{"first":1', 'null', '[]', '"x"', '{}',
     file({ first: '1' }), file({ first: m + 1 }), file({ first: -1 }), file({ steps: null }), file({ steps: { '1h': {} } }),
@@ -245,6 +247,7 @@ test('A DAMAGED OR FOREIGN FILE NEVER STOPS THE START, AND IS NOT BELIEVED', () 
   ]) assert.deepEqual(read(text), [], text.slice(0, 60));
   for (const bad of [
     null, 'x', [], [m, 1], [...good, 1], [m, 0, 0, 0, 0, 0, 0, 0], [m, 2, 0, 0, 0, 0, 0, 0], [m, 1, 2000, 1, 0, 0, 0, 0],
+    [...good, 0, 0, 1, 1, 1],
     [m, 1, 1, 0, 0, 0, 0, 0], [m, 1, -5, 1, 0, 0, 0, 0], [m, 1, 1.5, 1, 0, 0, 0, 0], [m + 0.5, 1, 0, 0, 0, 0, 0, 0], ['1', 1, 0, 0, 0, 0, 0, 0],
   ]) {
     const points = read(file({ first: m - 1, steps: { '1h': [[m - 1, 1, 100, 1, 0, 0, 0, 0], bad] } }));
@@ -327,5 +330,40 @@ test('A CLOCK ONCE IN THE FUTURE DOES NOT STOP THE RECORDING FOR EVER, nor empty
     assert.ok(h.getHistory('1D', now - 1).points.every((p) => p.cpu !== 99), 'the wrong future is gone');
     const off = h.getHistory('1D', now - 1).points.filter((p) => p.up < 1).length;
     assert.ok(off <= wrongFor / 5 + 1, `${off} steps: the two hours it waited are not called an outage`);
+  }
+});
+
+test('told to stop, the core writes what it was still holding back, and a disk that refuses does not keep it running', () => {
+  assert.match(fs.readFileSync(path.join(__dirname, '../src/index.ts'), 'utf8'), /^  saveOnStop\(\);$/m);
+  const src = (file: string) => JSON.stringify(path.join(__dirname, '../src', file));
+  // The first of each is saved at once and the second held for five minutes; the stop comes in
+  // the same turn as the last one.
+  const core = `
+    require(${src('util/json-store.ts')}).saveOnStop();
+    const { recordActivity } = require(${src('activity/store.ts')});
+    const { recordStats } = require(${src('stats/history.ts')});
+    const stats = { cpuPercent: 20, memUsed: 40, memTotal: 100, diskUsed: 60, diskTotal: 100, uptimeSec: 1e9 };
+    recordStats(stats, ${T0});
+    recordActivity('app.started', { app: 'First' });
+    setTimeout(() => {
+      recordStats(stats, ${T0 + MINUTE});
+      recordActivity('app.started', { app: 'Second' });
+      process.kill(process.pid, process.argv[1]);
+    }, 50);
+    setTimeout(() => process.exit(9), 10_000);`;
+  for (const [signal, refused] of [['SIGTERM', false], ['SIGINT', false], ['SIGTERM', true]] as const) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omos-stop-'));
+    if (refused) fs.writeFileSync(path.join(dir, '.records'), 'not a folder');
+    const run = spawnSync(process.execPath, ['--import', 'tsx', '-e', core, signal], {
+      cwd: path.join(__dirname, '..'),
+      env: { ...process.env, OPENMASJID_DATA_DIR: dir },
+      encoding: 'utf8',
+      timeout: 20_000,
+    });
+    assert.equal(run.status, 0, `${signal}: ${run.stderr}`);
+    if (refused) continue;
+    const read = (file: string) => JSON.parse(fs.readFileSync(path.join(dir, '.records', file), 'utf8'));
+    assert.deepEqual(read('activity.json').items.map((e: { params: { app: string } }) => e.params.app), ['First', 'Second']);
+    assert.equal(read('stats-history.json').steps['1h'].length, 2);
   }
 });

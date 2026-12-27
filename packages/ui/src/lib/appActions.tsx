@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * Everything an admin can do to an installed app, in one place: the ⋮ menu on an Apps row, the
- * app's panel and the old dashboard's cards all show this list. A confirm or a safety check
- * that differed between them would depend on which button somebody happened to press.
+ * Everything an admin can do to an installed app, in one place: the ⋮ menu on an Apps row and
+ * the app's panel both show this list. A confirm or a safety check that differed between them
+ * would depend on which button somebody happened to press.
  */
 import { Fragment, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,13 +36,13 @@ import { trpc } from './trpc';
 import type { InstalledApp, RouterOutputs } from './types';
 import type { AppUpdateEnding } from './update-endings';
 
-const TAG: Record<InstalledApp['kind'], { cls: string; key: string }> = {
-  catalog: { cls: 'tag--official', key: 'tags.official' },
-  community: { cls: 'tag--community', key: 'tags.community' },
-  custom: { cls: 'tag--custom', key: 'tags.custom' },
+const TAG: Record<InstalledApp['kind'], { key: string }> = {
+  catalog: { key: 'tags.official' },
+  community: { key: 'tags.community' },
+  custom: { key: 'tags.custom' },
 };
-/** Where an app came from. `cls` is the old dashboard's tag. An app's record is read from its
- *  folder as it is, so it can name a kind nobody knows. */
+/** Where an app came from. An app's record is read from its folder as it is, so it can name a
+ *  kind nobody knows. */
 export const tagOf = ({ kind }: InstalledApp) => TAG[kind] ?? TAG.custom;
 
 export type UpdateCheck = RouterOutputs['apps']['checkUpdate'];

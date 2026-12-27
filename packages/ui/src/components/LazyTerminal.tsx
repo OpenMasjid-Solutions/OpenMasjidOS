@@ -13,7 +13,7 @@ const TerminalImpl = lazy(() => import('./Terminal').then((m) => ({ default: m.T
 export function LazyTerminal({ wsPath }: { wsPath: string }) {
   const { t } = useTranslation();
   return (
-    <Suspense fallback={<div className="hint" style={{ padding: '1rem' }}>{t('common.loading')}</div>}>
+    <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
       <TerminalImpl wsPath={wsPath} />
     </Suspense>
   );

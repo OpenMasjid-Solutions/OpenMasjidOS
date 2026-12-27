@@ -116,6 +116,12 @@ export function nationalPart(dial: string, digits: string): string {
   return dial && dial !== '39' ? digits.replace(/^0+/, '') : digits;
 }
 
+/** What is stored for a country and the digits after it. A country with none after it is no number. */
+export function joinPhone(dial: string, digits: string): string {
+  const national = nationalPart(dial, digits);
+  return national && `${dial}${national}`;
+}
+
 /**
  * What the number box stores for what was typed or pasted into it, with `dial` the country
  * picked. A number written with its international prefix — `+44 …` or `0044 …` — carries its
@@ -130,7 +136,7 @@ export function typedNumber(raw: string, dial: string): { value: string; other?:
     const s = splitPhone(whole);
     return s.dial ? { value: `${s.dial}${nationalPart(s.dial, s.national)}`, other: false } : { value: whole, other: true };
   }
-  return { value: `${dial}${nationalPart(dial, digitsOnly(text))}` };
+  return { value: joinPhone(dial, digitsOnly(text)) };
 }
 
 /** The one dial code with a national format worth special-casing. See `group`. */

@@ -852,9 +852,12 @@ test('WATCHING CHANGES NOTHING ABOUT AN ANSWER: status, headers, body', async ()
   ];
   const seen = async (a: App, [call, body, headers]: (typeof calls)[number]) => {
     const r = await post(a, call, body, headers);
-    // Random on every answer: the key, the token, the challenge.
-    const same = (s: string) => s.replace(/("csrf":|"challenge":|_session=)"?[\w-]{20,}"?/g, '$1*');
-    return { status: r.statusCode, headers: same(JSON.stringify({ ...r.headers, date: '' })), body: same(r.body) };
+    // Random on every answer: the key, the token, the challenge. And the stack an error carries
+    // outside production, which names whatever happened to be running (so its length too).
+    const same = (s: string) =>
+      s.replace(/("csrf":|"challenge":|_session=)"?[\w-]{20,}"?/g, '$1*').replace(/"stack":"(?:[^"\\]|\\.)*"/g, '');
+    const sent = JSON.stringify({ ...r.headers, date: '', 'content-length': '' });
+    return { status: r.statusCode, headers: same(sent), body: same(r.body) };
   };
   for (const call of calls) assert.deepEqual(await seen(app, call), await seen(plain, call), call[0]);
 });

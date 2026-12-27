@@ -93,8 +93,8 @@ export const whatsappRouter = router({
   /**
    * Start or restart the gateway app.
    *
-   * It has to live here because the gateway is deliberately hidden from the dashboard
-   * grid and the dock (`apps/managed.ts`) — which also removed the only Start button
+   * It has to live here because the gateway is deliberately hidden from the Apps page
+   * and the top bar (`apps/managed.ts`) — which also removed the only Start button
    * in the product. A masjid whose gateway stopped therefore had no way to start it
    * again short of a root terminal, which is exactly when they can least afford one.
    *

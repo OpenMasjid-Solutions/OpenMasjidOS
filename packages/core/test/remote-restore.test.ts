@@ -605,18 +605,20 @@ test('A RESTORE PUTS ITS SETTINGS IN PLACE AT ONCE — not at the next restart',
   // went on using the old ones — and the next save from it wrote them back over the backup.
   const docker = fakeDocker();
   const alerts = req('../src/notify/alerts') as typeof import('../src/notify/alerts');
+  const none = settings.getSettings().masjid;
   try {
     settings.updateSettings({ allowCustomApps: false });
     upload(
       staged((cfg) => {
         const st = json(path.join(cfg, 'settings.json'));
-        write(path.join(cfg, 'settings.json'), { ...st, allowCustomApps: true });
+        write(path.join(cfg, 'settings.json'), { ...st, allowCustomApps: true, masjid: { name: 'Masjid An-Noor', currency: 'gbp' } });
         write(path.join(cfg, 'email.json'), { email: { provider: 'none', fromEmail: '', fromName: 'From the backup' } });
         write(path.join(cfg, 'alerts.json'), { channels: { 'os:core-update': { email: false, webhook: true } } });
       }),
     );
     assert.equal(await runRestore(() => undefined), 'restarting');
     assert.equal(settings.getSettings().allowCustomApps, true, 'the restored settings are not the ones in use');
+    assert.deepEqual(settings.getSettings().masjid, { ...none, name: 'Masjid An-Noor', currency: 'gbp' }, "the masjid's details did not come back");
     assert.equal(email.getEmailConfig().fromName, 'From the backup', 'the restored mail settings are not the ones in use');
     assert.equal(alerts.getAlertChannels('os', 'core-update').email, false, 'the restored alert routing is not the one in use');
     // Every store with a cache is reloaded.
@@ -625,7 +627,7 @@ test('A RESTORE PUTS ITS SETTINGS IN PLACE AT ONCE — not at the next restart',
       assert.match(src, new RegExp(`\\b${fn}\\(\\);`), fn);
     }
   } finally {
-    settings.updateSettings({ allowCustomApps: false });
+    settings.updateSettings({ allowCustomApps: false, masjid: none });
     alerts.setAlertChannel('os', 'core-update', 'email', true);
     docker.restore();
   }

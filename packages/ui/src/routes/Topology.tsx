@@ -2,10 +2,9 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Network, SearchX, Table2, Tv, Unplug } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Tv, Unplug } from 'lucide-react';
 import { Button } from '../console/Button';
-import { DataTable, type Column } from '../console/DataTable';
 import { pageDir } from '../console/dir';
 import { EmptyState } from '../console/EmptyState';
 import { FilterCheck } from '../console/FilterCheck';
@@ -14,23 +13,19 @@ import { FilterSection } from '../console/FilterSection';
 import { matchesTicked } from '../console/list';
 import { Notice, TechnicalDetails } from '../console/Notice';
 import { Page } from '../console/Page';
-import { Segmented } from '../console/Segmented';
 import { lostContact } from '../console/shell/tabs';
 import { Skeleton } from '../console/Skeleton';
-import { StatusDot } from '../console/StatusDot';
 import { Toggle } from '../console/Toggle';
 import type { Status } from '../console/types';
 import { useListUrl } from '../console/useListUrl';
 import { launchApp } from '../lib/apps';
-import { errorText } from '../lib/errors';
-import { usePrefs } from '../lib/prefs';
 import { trpc } from '../lib/trpc';
-import { worstFirst, type Device, type DeviceKind } from '../topology/devices';
-import { buildGraph, mapping, nextStart, type MapNode } from '../topology/graph';
-import { NodePanel, OpenIn, ToApp, TurnOn } from '../topology/panels';
-import { shortName, TopologyMap, useNodeWords } from '../topology/TopologyMap';
+import { hasGone, type Device, type DeviceKind } from '../topology/devices';
+import { buildGraph, type MapNode } from '../topology/graph';
+import { ADD_SOURCE, PAIR_KIOSK } from '../topology/links';
+import { NodePanel, ToApp, TurnOn } from '../topology/panels';
+import { shortName, TopologyMap, useNodeWords, useTunnel } from '../topology/TopologyMap';
 import { useTopology } from '../topology/useTopology';
-import { KIND_ICON } from '../topology/words';
 import '../topology/topology.css';
 
 const STATUSES: Status[] = ['ok', 'attention', 'offline', 'idle', 'unknown'];
@@ -38,24 +33,10 @@ const KINDS: DeviceKind[] = ['screen', 'kiosk', 'reader', 'camera', 'encoder', '
 /** In the address it is the kinds that are left off the map: all of them are on it to begin with. */
 const FILTERS = { status: STATUSES, hide: KINDS };
 
-/** The masjid's day and time, for which schedule comes next. */
-function weekTime(zone: string) {
-  let local = new Date();
-  try {
-    local = new Date(local.toLocaleString('sv-SE', { timeZone: zone || undefined }).replace(' ', 'T'));
-  } catch {
-    /* not a zone this browser knows: its own will do, as in components/Clock */
-  }
-  return { day: local.getDay(), minutes: local.getHours() * 60 + local.getMinutes() };
-}
-
 export function Topology() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { timezone } = usePrefs();
   const list = useListUrl(FILTERS);
-  const [params, setParams] = useSearchParams();
-  const mappings = params.get('view') === 'mappings';
   const [showNow, setShowNow] = useState(true);
   const [showNext, setShowNext] = useState(true);
   const [spotlight, setSpotlight] = useState(true);
@@ -63,7 +44,7 @@ export function Topology() {
   const topology = useTopology();
   const installed = trpc.apps.list.useQuery().data;
   const info = trpc.system.info.useQuery().data;
-  const tunnel = trpc.cloudflare.status.useQuery(undefined, { refetchInterval: 30_000 }).data;
+  const tunnel = useTunnel();
 
   const { apps = [], devices = [], links = [] } = topology.data ?? {};
   // The map can hear that an app was turned off before the app list does. Until it has too, the
@@ -74,13 +55,11 @@ export function Topology() {
     if (behind) void utils.apps.list.invalidate();
   }, [behind, topology.data]);
 
-  const remote = !tunnel?.hasToken ? undefined : tunnel.running ? 'ok' : tunnel.enabled ? 'offline' : 'idle';
   const rtl = pageDir() === 'rtl';
-  const graph = useMemo(() => buildGraph({ apps, devices, links, remote, rtl }), [topology.data, remote, rtl]);
-  const words = useNodeWords(links, devices, info?.network.addresses[0] ?? window.location.hostname);
+  const graph = useMemo(() => buildGraph({ apps, devices, links, remote: tunnel?.status, rtl }), [topology.data, tunnel?.status, rtl]);
+  const words = useNodeWords(links, devices, info?.network.addresses[0] ?? window.location.hostname, tunnel);
 
-  const hasStatus = (d: Device) => matchesTicked({ status: list.ticked.status! }, { status: d.state });
-  const onMap = (d: Device) => hasStatus(d) && !list.ticked.hide!.includes(d.kind);
+  const onMap = (d: Device) => matchesTicked({ status: list.ticked.status! }, { status: d.state }) && !list.ticked.hide!.includes(d.kind);
   const nodes = graph.nodes.flatMap((n): MapNode[] => {
     if (n.kind === 'device') return onMap(n.device) ? [n] : [];
     if (n.kind !== 'more') return [n];
@@ -96,70 +75,11 @@ export function Topology() {
     (folded && { id: folded.key, kind: 'device', device: folded, status: folded.state, x: 0, y: 0 });
   const selected = open && (graph.nodes.find((n) => n.kind === 'more' && n.folded.some((d) => d.key === open.id))?.id ?? open.id);
 
-  const screens = devices.filter((d) => d.kind === 'screen').sort(worstFirst);
-  const counted = mappings ? screens : devices;
-  const now = weekTime(timezone);
-  const row = (d: Device) => {
-    const at = mapping(links, d.key, now);
-    const find = (key: string | undefined) => devices.find((x) => x.key === key);
-    return { ...at, source: find(at.now?.from), then: find(at.next?.from) };
-  };
-  const cell = (d: Device | undefined) => {
-    if (!d) return '-';
-    const Icon = KIND_ICON[d.kind];
-    return (
-      <span className="c-cell">
-        <Icon className="c-icon" aria-hidden />
-        <bdi>{words.device.name(d)}</bdi>
-      </span>
-    );
-  };
-  const why = (d: Device) => {
-    const link = row(d).now;
-    return link && words.device.why(link);
-  };
-  const next = (d: Device) => {
-    const { next: link, then } = row(d);
-    if (!link || !then) return '-';
-    const when = words.device.when(link);
-    return (
-      <>
-        <bdi>{words.device.name(then)}</bdi>
-        {when && (
-          <>
-            , <bdi>{when}</bdi>
-          </>
-        )}
-      </>
-    );
-  };
-  const type = (d: Device) => {
-    const { source } = row(d);
-    return source && words.device.kind(source.kind);
-  };
-  const columns: Column<Device>[] = [
-    { id: 'dot', header: t('console.map.status'), headerHidden: true, phone: true, cell: (d) => <StatusDot status={d.state} label={words.device.status(d)} /> },
-    { id: 'screen', header: words.device.kind('screen'), phone: true, sort: (d) => d.name, cell },
-    { id: 'room', header: t('console.map.room'), sort: (d) => d.room, cell: (d) => d.room ?? '-' },
-    { id: 'now', header: t('console.map.showingNow'), phone: true, sort: (d) => row(d).source?.name, cell: (d) => cell(row(d).source) },
-    { id: 'type', header: t('console.map.type'), spare: true, sort: type, cell: (d) => type(d) ?? '-' },
-    { id: 'why', header: t('console.map.why'), sort: why, cell: (d) => why(d) ?? '-' },
-    {
-      id: 'next',
-      header: t('console.map.nextChange'),
-      sort: (d) => {
-        const { next: link } = row(d);
-        return link && nextStart(link, now);
-      },
-      cell: next,
-    },
-  ];
-
   const statusBox = (status: Status) => (
     <FilterCheck
       key={status}
       label={words.device.state(status)}
-      count={topology.data && counted.filter((d) => d.state === status).length}
+      count={topology.data && devices.filter((d) => d.state === status).length}
       checked={list.ticked.status!.includes(status)}
       onChange={(on) => list.tick('status', status, on)}
     />
@@ -187,40 +107,16 @@ export function Topology() {
       <Toggle label={label} checked={checked} onChange={onChange} />
     </div>
   );
-  const view = (
-    <Segmented
-      lead
-      label={t('console.map.view')}
-      value={mappings ? 'mappings' : 'map'}
-      onChange={(to) =>
-        setParams(
-          (p) => {
-            if (to === 'map') p.delete('view');
-            else p.set('view', to);
-            return p;
-          },
-          { replace: true },
-        )
-      }
-      options={[
-        { value: 'map', label: t('console.map.map'), icon: Network },
-        { value: 'mappings', label: t('console.map.mappings'), icon: Table2 },
-      ]}
-    />
-  );
-  const openIn = (id: string, label: string) => {
+  const openIn = (id: string, to: string, label: string) => {
     const app = installed?.find((a) => a.id === id);
     return (
       app && (
-        <button type="button" className="c-link" onClick={() => launchApp(app, navigate)}>
+        <button type="button" className="c-link" onClick={() => launchApp(app, navigate, to)}>
           {label}
         </button>
       )
     );
   };
-
-  const display = installed?.find((a) => a.id === 'display');
-  const store = <Button onClick={() => navigate('/store')}>{t('console.map.openStore')}</Button>;
 
   const title = t('console.pages.topology');
   if (!topology.data && topology.isError)
@@ -243,7 +139,11 @@ export function Topology() {
   if (topology.data && apps.length === 0)
     return (
       <Page title={title}>
-        <EmptyState icon={Tv} title={t('console.map.emptyTitle')} action={store}>
+        <EmptyState
+          icon={Tv}
+          title={t('console.map.emptyTitle')}
+          action={<Button onClick={() => navigate('/store')}>{t('console.map.openStore')}</Button>}
+        >
           {t('console.map.emptyBody')}
         </EmptyState>
       </Page>
@@ -291,26 +191,25 @@ export function Topology() {
   return (
     <Page
       title={title}
-      flush={!mappings}
+      flush
       filters={
         <FilterPanel
           id="topology"
-          lead={<div className="c-topo__lead">{view}</div>}
           links={
             <>
               <button type="button" className="c-link" onClick={list.clear}>
                 {t('console.lists.clearFilters')}
               </button>
-              {openIn('display', t('console.map.addSource'))}
-              {openIn('kiosk', t('console.map.pairKiosk'))}
+              {openIn('display', ADD_SOURCE, t('console.map.addSource'))}
+              {openIn('kiosk', PAIR_KIOSK, t('console.map.pairKiosk'))}
             </>
           }
         >
-          {!mappings && option(t('console.map.showNow'), showNow, setShowNow)}
-          {!mappings && option(t('console.map.showNext'), showNext, setShowNext)}
-          {!mappings && option(t('console.map.spotlight'), spotlight, setSpotlight)}
+          {option(t('console.map.showNow'), showNow, setShowNow)}
+          {option(t('console.map.showNext'), showNext, setShowNext)}
+          {option(t('console.map.spotlight'), spotlight, setSpotlight)}
           <FilterSection title={t('console.map.status')}>{STATUSES.map(statusBox)}</FilterSection>
-          {!mappings && <FilterSection title={t('console.map.kinds')}>{KINDS.map(kindBox)}</FilterSection>}
+          <FilterSection title={t('console.map.kinds')}>{KINDS.map(kindBox)}</FilterSection>
         </FilterPanel>
       }
       panel={
@@ -319,66 +218,35 @@ export function Topology() {
         )
       }
     >
-      {mappings ? (
-        <>
-          <div className="c-topo__bar c-topo__bar--list">{view}</div>
-          <div className="c-topo__notices">{notices}</div>
-          <DataTable
-            rows={screens.filter(hasStatus)}
-            columns={columns}
-            rowId={(d) => d.key}
-            selectedId={open?.id}
-            onOpen={(d) => list.openPanel(d.key)}
-            dimmed={(d) => d.state === 'offline' || d.state === 'unknown'}
-            loading={!topology.data}
-            view={list.ticked.status!.join()}
-            empty={
-              screens.length ? (
-                <EmptyState icon={SearchX} title={t('console.lists.noMatch')} action={clear}>
-                  {t('console.lists.noMatchBody')}
-                </EmptyState>
-              ) : apps.every((a) => a.status === 'ok') ? (
-                <EmptyState
-                  icon={Tv}
-                  title={t('console.map.noScreens')}
-                  action={display ? <OpenIn app={display}>{t('console.map.openApp', { app: shortName(display.name) })}</OpenIn> : installed && store}
-                >
-                  {t('console.map.noScreensBody')}
-                </EmptyState>
-              ) : (
-                <EmptyState icon={Tv} title={words.device.state('unknown')}>
-                  {t('console.map.screensLater')}
-                </EmptyState>
-              )
-            }
-          />
-        </>
-      ) : (
-        <div className="c-topo">
-          <div className="c-topo__bar">{view}</div>
-          {topology.data ? (
-            <TopologyMap
-              graph={graph}
-              nodes={nodes}
-              showNow={showNow}
-              showNext={showNext}
-              spotlight={spotlight}
-              installed={installed}
-              selected={selected}
-              words={words}
-              onOpen={list.openPanel}
-              onClose={() => list.panel && list.closePanel()}
-            >
-              {notices}
-              {devices.length > 0 && !devices.some(onMap) && <Notice action={clear}>{t('console.lists.noMatch')}</Notice>}
-            </TopologyMap>
-          ) : (
-            <div className="c-topo__wait">
-              <Skeleton rows={8} />
-            </div>
-          )}
-        </div>
-      )}
+      <div className="c-topo">
+        {topology.data ? (
+          <TopologyMap
+            graph={graph}
+            nodes={nodes}
+            showNow={showNow}
+            showNext={showNext}
+            spotlight={spotlight}
+            installed={installed}
+            selected={selected}
+            words={words}
+            onOpen={list.openPanel}
+            onClose={() => list.panel && list.closePanel()}
+          >
+            {notices}
+            {/* Remote access has a place on the map only once we know how it is doing. */}
+            {list.panel && !open && tunnel && hasGone(list.panel, topology.data) && (
+              <Notice tone="warn" action={<Button size="sm" kind="quiet" onClick={list.closePanel}>{t('common.close')}</Button>}>
+                {t('console.devices.gone')}
+              </Notice>
+            )}
+            {devices.length > 0 && !devices.some(onMap) && <Notice action={clear}>{t('console.lists.noMatch')}</Notice>}
+          </TopologyMap>
+        ) : (
+          <div className="c-topo__wait">
+            <Skeleton rows={8} />
+          </div>
+        )}
+      </div>
     </Page>
   );
 }

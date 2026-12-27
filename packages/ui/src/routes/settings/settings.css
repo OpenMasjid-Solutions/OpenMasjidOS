@@ -49,7 +49,7 @@
 .settings-pane > .st-group:first-child { padding-block-start: calc(var(--gap) / 2); }
 .st-group__title { padding-block: calc(var(--gap) * 2) calc(var(--gap) / 2); color: var(--text-1); font-weight: 600; }
 .st-group .c-row__control :is(.c-input, .c-search) { max-inline-size: 320px; }
-.st-group .c-row__control :is(textarea.c-input, .st-wide) { max-inline-size: none; }
+.st-group .c-row__control textarea.c-input { max-inline-size: none; }
 .st-group .c-row__label { color: var(--text-2); }
 .settings-pane > .c-notice { margin-block-end: var(--pad); }
 .st-group .c-notice { flex-basis: 100%; margin-block: calc(var(--gap) / 2); }
@@ -100,8 +100,6 @@
 .c-panel .c-row { grid-template-columns: minmax(0, 1fr); }
 .c-panel .c-row__label { align-items: end; min-block-size: 28px; }
 .c-panel .c-savebar { inset-block-end: calc(var(--gap) * -2); margin: 0 calc(var(--pad) * -1) calc(var(--gap) * -2); }
-/* What a long job prints needs more room than a question does. */
-.c-dialog:has(.st-stream) { inline-size: min(760px, 100%); }
 
 /* A link and a button that belong together, with a line between. */
 .st-pair { display: inline-flex; align-items: center; }
@@ -129,10 +127,17 @@
 .console .st-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .st-logo { max-inline-size: 160px; max-block-size: 56px; padding: calc(var(--gap) / 2); border-radius: var(--r-sm); background: var(--on-solid); object-fit: contain; } /* most logos are drawn for white paper */
 @media (pointer: coarse) {
+  .st-swatches { gap: calc(var(--gap) * 2); } /* or one's margin would take a tap meant for the next */
   .st-swatch::after { content: ''; position: absolute; inset: -8px; }
-  .st-more > summary { position: relative; }
-  .st-more > summary::after { content: ''; position: absolute; inset: -13px 0; }
-  .st-path .c-input { block-size: var(--control-h); }
+  .st-more > summary, .c-row__note .c-details > summary { padding-block: 13px; }
+  .st-pair > .c-link:first-child { min-inline-size: 44px; text-align: start; }
+  .st-table td:has(> .st-pair) { block-size: 45px; } /* 44, and the line under it */
+  .st-table td:has(> .c-toggle) { min-block-size: 44px; align-content: center; } /* the table clips the unseen margin */
+  :is(.settings-pane, .st-nav, .c-row) .c-input { min-block-size: 44px; }
+}
+@media (pointer: coarse) and (min-width: 900px) {
+  .st-group .c-row__label { min-block-size: calc(44px + var(--gap)); }
+  .st-group .c-row__control::before { block-size: 44px; }
 }
 
 /* ── Alerts ────────────────────────────────────────────── */
@@ -155,7 +160,7 @@
 .st-qr { inline-size: min(232px, 100%); margin-block: var(--pad); }
 .st-codes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); padding: var(--pad); border-radius: var(--r-sm); background: var(--surface-1); }
 .st-phone { display: flex; flex-wrap: wrap; gap: var(--pad); inline-size: 100%; max-inline-size: 320px; }
-.st-phone select.c-input { flex: 0 1 130px; min-inline-size: 0; }
+.st-phone select.c-input { flex: 0 1 140px; min-inline-size: 0; }
 .st-phone > input.c-input { flex: 1 1 140px; min-inline-size: 0; }
 .st-pairing { color: var(--text-1); font: 600 var(--fs-page)/1.4 var(--mono); letter-spacing: .2em; }
 

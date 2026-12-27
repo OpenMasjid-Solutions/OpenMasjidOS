@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * Platform settings — NEVER masjid/prayer config (that belongs to apps,
- * CLAUDE.md §13). The server owns the security-relevant switches (custom apps,
+ * Platform settings, and the masjid's own details — NEVER prayer config (that belongs to
+ * apps, CLAUDE.md §13). The server owns the security-relevant switches (custom apps,
  * terminals), the community repo list, and a small mirror of the dashboard's
  * PRESENTATION prefs (`appearance`) so apps can inherit the masjid's look via
  * GET /api/public/appearance. Appearance is still authored in the browser
@@ -13,11 +13,9 @@ import { CONFIG_DIR } from '../config';
 import { readJson, writeJson } from '../util/json-store';
 import { coerceChannel, DEFAULT_CHANNEL, type Channel } from '../system/channel';
 
-/** Presentation only — theme/wallpaper/accent/language. No masjid data. */
+/** Presentation only — theme/accent/language. No masjid data. */
 export interface Appearance {
   theme: 'system' | 'dark' | 'light';
-  wallpaper: string;
-  wallpaperImage: string;
   accent: string;
   lang: string;
 }
@@ -85,6 +83,25 @@ export interface CloudflareConfig {
   remoteAdmin: boolean;
 }
 
+/**
+ * Who the masjid is. Apps read it once as their starting values (GET /api/fabric/masjid) and
+ * keep their own copy. Prayer times and how they are worked out stay with the apps.
+ * Empty, or null, means not filled in.
+ */
+export interface MasjidProfile {
+  name: string;
+  address: string;
+  /** IANA, such as "Europe/London". */
+  timezone: string;
+  /** Three letters, lower case, such as "gbp". */
+  currency: string;
+  email: string;
+  phone: string;
+  website: string;
+  latitude: number | null;
+  longitude: number | null;
+}
+
 export interface PlatformSettings {
   /** Gates the App Store "3rd Party App" button (CLAUDE.md §11). */
   allowCustomApps: boolean;
@@ -105,6 +122,7 @@ export interface PlatformSettings {
   backups: BackupConfig;
   /** Cloudflare Tunnel remote access (non-secret; token lives in cloudflare/.env). */
   cloudflare: CloudflareConfig;
+  masjid: MasjidProfile;
 }
 
 const SETTINGS_PATH = path.join(CONFIG_DIR, 'settings.json');
@@ -114,7 +132,7 @@ const DEFAULTS: PlatformSettings = {
   rootTerminal: false,
   communityRepos: [],
   updateChannel: DEFAULT_CHANNEL,
-  appearance: { theme: 'dark', wallpaper: 'aurora', wallpaperImage: '', accent: 'cyan', lang: 'en' },
+  appearance: { theme: 'dark', accent: 'cyan', lang: 'en' },
   notifications: { enabled: false, type: 'slack', url: '', label: '' },
   backups: {
     enabled: false,
@@ -130,11 +148,24 @@ const DEFAULTS: PlatformSettings = {
     lastBackupName: '',
   },
   cloudflare: { enabled: false, domain: '', remoteAdmin: false },
+  masjid: {
+    name: '',
+    address: '',
+    timezone: '',
+    currency: '',
+    email: '',
+    phone: '',
+    website: '',
+    latitude: null,
+    longitude: null,
+  },
 };
 
 /** Merge persisted settings over defaults so a settings.json written by an older
  *  version (missing newer keys/sections like `backups`) never yields undefined. */
 function withDefaults(s: Partial<PlatformSettings>): PlatformSettings {
+  // Picked, not spread: an older file still has a wallpaper in it, and the next save drops it.
+  const { theme, accent, lang } = { ...DEFAULTS.appearance, ...s.appearance };
   return {
     ...DEFAULTS,
     ...s,
@@ -144,10 +175,13 @@ function withDefaults(s: Partial<PlatformSettings>): PlatformSettings {
     // would be interpolated into a catalog URL that 404s. coerceChannel maps the
     // legacy values and sends anything unrecognisable back to Stable.
     updateChannel: coerceChannel(s.updateChannel),
-    appearance: { ...DEFAULTS.appearance, ...(s.appearance ?? {}) },
+    webTerminal: s.webTerminal === true, // "false" in a damaged file is not a yes
+    rootTerminal: s.rootTerminal === true,
+    appearance: { theme, accent, lang },
     notifications: { ...DEFAULTS.notifications, ...(s.notifications ?? {}) },
     backups: { ...DEFAULTS.backups, ...(s.backups ?? {}) },
     cloudflare: { ...DEFAULTS.cloudflare, ...(s.cloudflare ?? {}) },
+    masjid: { ...DEFAULTS.masjid, ...(s.masjid ?? {}) },
   };
 }
 

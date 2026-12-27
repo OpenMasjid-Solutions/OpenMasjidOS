@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Binoculars, CircleAlert, ExternalLink, MonitorSmartphone, Network, SearchX } from 'lucide-react';
-import { Button } from '../console/Button';
+import { Button, IconButton } from '../console/Button';
 import { Card } from '../console/Card';
 import { DataTable, type Column } from '../console/DataTable';
 import { DetailPanel } from '../console/DetailPanel';
@@ -25,7 +25,9 @@ import { launchApp } from '../lib/apps';
 import { LISTED, deviceRows, shortName, type DeviceRow } from '../lib/device-rows';
 import { trpc } from '../lib/trpc';
 import type { InstalledApp } from '../lib/types';
-import type { TopologyApp } from '../topology/devices';
+import { hasGone, type TopologyApp } from '../topology/devices';
+import { ADD_SOURCE, deviceTarget, PAIR_KIOSK } from '../topology/links';
+import { DeviceButtons } from '../topology/panels';
 import { useTopology } from '../topology/useTopology';
 import { KIND_ICON, useDeviceWords } from '../topology/words';
 import './devices-apps.css';
@@ -60,10 +62,17 @@ export function Devices() {
     },
   });
   const appOf = (id: string) => installed?.find((a) => a.id === id);
-  function openApp(id: string) {
+  /** A way into an app, at the exact place. Nothing while the app isn't there. */
+  const openIn = (id: string, to: string, label: string) => {
     const app = appOf(id);
-    if (app) launchApp(app, navigate);
-  }
+    return (
+      app && (
+        <button type="button" className="c-link" onClick={() => launchApp(app, navigate, to)}>
+          {label}
+        </button>
+      )
+    );
+  };
 
   const says = ({ device, about }: DeviceRow) =>
     about === device ? words.status(device) : t('console.devices.readerSays', { reader: words.name(about), status: words.status(about) });
@@ -138,6 +147,24 @@ export function Devices() {
       ),
     },
     { id: 'seen', header: t('console.devices.lastSeen'), spare: true, sort: (r) => r.device.lastSeen && Date.parse(r.device.lastSeen), cell: seen },
+    {
+      id: 'open',
+      header: t('console.devices.open'),
+      headerHidden: true,
+      phone: true,
+      cell: ({ device }) => {
+        const app = appOf(device.app.id);
+        return (
+          app && (
+            <IconButton
+              icon={ExternalLink}
+              label={t('console.devices.openNamed', { name: words.name(device), app: shortName(device.app) })}
+              onClick={() => launchApp(app, navigate, deviceTarget(device))}
+            />
+          )
+        );
+      },
+    },
   ];
 
   const box = (section: 'status' | 'type' | 'app', value: string, label: string, of: (r: DeviceRow) => string) => {
@@ -169,16 +196,8 @@ export function Devices() {
               <button type="button" className="c-link" onClick={clear}>
                 {t('console.lists.clearFilters')}
               </button>
-              {appOf('display') && (
-                <button type="button" className="c-link" onClick={() => openApp('display')}>
-                  {t('console.devices.addSource')}
-                </button>
-              )}
-              {appOf('kiosk') && (
-                <button type="button" className="c-link" onClick={() => openApp('kiosk')}>
-                  {t('console.devices.pairKiosk')}
-                </button>
-              )}
+              {openIn('display', ADD_SOURCE, t('console.devices.addSource'))}
+              {openIn('kiosk', PAIR_KIOSK, t('console.devices.pairKiosk'))}
             </>
           }
         >
@@ -207,7 +226,15 @@ export function Devices() {
                 label: t('console.apps.overview'),
                 icon: Binoculars,
                 content: (
-                  <DeviceFacts row={open} says={says(open)} linked={linked(open)} details={details(open)} seen={seen(open)} onManage={openApp} />
+                  <DeviceFacts
+                    row={open}
+                    says={says(open)}
+                    details={details(open)}
+                    seen={seen(open)}
+                    next={data && words.nextOrScheduled(open.device, data.devices, data.links)}
+                    app={appOf(open.device.app.id)}
+                    onOpen={list.openPanel}
+                  />
                 ),
               },
             ]}
@@ -225,6 +252,11 @@ export function Devices() {
       {apps.map((app) => (
         <AppTrouble key={app.id} app={app} row={appOf(app.id)} actions={actions} />
       ))}
+      {list.panel && data && hasGone(list.panel, data) && (
+        <Notice tone="warn" action={<Button size="sm" kind="quiet" onClick={list.closePanel}>{t('common.close')}</Button>}>
+          {t('console.devices.gone')}
+        </Notice>
+      )}
       <DataTable
         rows={shown}
         columns={columns}
@@ -296,19 +328,22 @@ function AppTrouble({ app, row, actions }: { app: TopologyApp; row?: InstalledAp
 }
 
 function DeviceFacts({
-  row: { device, readers, about, state },
+  row: { device, readers, about, state, linked },
   says,
-  linked,
   details,
   seen,
-  onManage,
+  next,
+  app,
+  onOpen,
 }: {
   row: DeviceRow;
   says: string;
-  linked: string;
   details: string;
   seen: string;
-  onManage: (appId: string) => void;
+  /** A screen's next change, when anything says. */
+  next?: string | null;
+  app?: InstalledApp;
+  onOpen: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -316,6 +351,23 @@ function DeviceFacts({
   const Icon = KIND_ICON[device.kind];
   const help = words.help(about);
   const percent = new Intl.NumberFormat(undefined, { style: 'percent' });
+  // A timetable has no row here, so it is on the map that it opens.
+  const others = linked.length ? (
+    <span className="apps-linked">
+      {linked.map((d) => (
+        <button
+          key={d.key}
+          type="button"
+          className="c-link"
+          onClick={() => (d.kind === 'timetable' ? navigate(`/topology?panel=${encodeURIComponent(d.key)}`) : onOpen(d.key))}
+        >
+          <bdi>{d.name}</bdi>
+        </button>
+      ))}
+    </span>
+  ) : (
+    NONE
+  );
   return (
     <div className="apps-panel">
       {help && <Notice tone={state === 'offline' ? 'bad' : 'warn'}>{help}</Notice>}
@@ -333,9 +385,10 @@ function DeviceFacts({
         </div>
         <KeyValue label={t('console.devices.status')} value={says} tone={state} />
         <KeyValue label={t('console.devices.room')} value={device.room ?? NONE} />
-        {device.kind === 'screen' && <KeyValue label={t('console.devices.showing')} value={linked} />}
-        {(device.kind === 'camera' || device.kind === 'encoder') && <KeyValue label={t('console.devices.onScreens')} value={linked} />}
-        {device.kind === 'kiosk' && readers.length === 0 && <KeyValue label={words.kind('reader')} value={linked} />}
+        {device.kind === 'screen' && <KeyValue label={t('console.devices.showing')} value={others} />}
+        {next && device.kind === 'screen' && <KeyValue label={t('console.device.next.label')} value={next} />}
+        {(device.kind === 'camera' || device.kind === 'encoder') && <KeyValue label={t('console.devices.onScreens')} value={others} />}
+        {device.kind === 'kiosk' && readers.length === 0 && <KeyValue label={words.kind('reader')} value={t('console.devices.noReader')} />}
         {[...readers, ...(device.kind === 'reader' ? [device] : [])].map((r) => [
           r !== device && <KeyValue key={r.key} label={words.name(r)} value={words.status(r)} tone={r.state} />,
           r.battery != null && <KeyValue key={`${r.key} battery`} label={t('console.devices.battery')} value={percent.format(r.battery / 100)} />,
@@ -343,11 +396,9 @@ function DeviceFacts({
         <KeyValue label={t('console.devices.details')} value={details} />
         <KeyValue label={t('console.devices.lastSeen')} value={seen} />
       </Card>
+      <DeviceButtons device={device} app={app} />
       <Button icon={Network} onClick={() => navigate(`/topology?panel=${encodeURIComponent(device.key)}`)}>
         {t('console.devices.showOnMap')}
-      </Button>
-      <Button icon={ExternalLink} onClick={() => onManage(device.app.id)}>
-        {t('console.devices.manageIn', { app: shortName(device.app) })}
       </Button>
     </div>
   );

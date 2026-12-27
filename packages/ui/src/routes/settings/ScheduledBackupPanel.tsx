@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { trpc } from '../../lib/trpc';
 import { errorText } from '../../lib/errors';
@@ -11,6 +11,7 @@ import { FormRow } from '../../console/FormRow';
 import { Notice } from '../../console/Notice';
 import { Segmented } from '../../console/Segmented';
 import { showToast } from '../../console/Toast';
+import { markUnsaved } from '../../console/unsaved';
 import { Toggle } from '../../console/Toggle';
 import { Row } from './shared';
 
@@ -200,6 +201,7 @@ function BackupDestinationForm({ onClose, onSaved }: { onClose: () => void; onSa
   const [keyPem, setKeyPem] = useState('');
   const [driveToken, setDriveToken] = useState('');
   const typed = [host, port, user, password, share, url, keyPem, driveToken].some(Boolean);
+  useEffect(() => (typed ? markUnsaved() : undefined), [typed]);
 
   const save = trpc.backups.setDestination.useMutation({ onSuccess: onSaved });
 

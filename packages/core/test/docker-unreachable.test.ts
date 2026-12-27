@@ -89,16 +89,27 @@ test('a healthy daemon with an app reports it, and says ok', async () => {
 
 test('listInstalledWithHealth passes the failure through, rather than hiding it', async () => {
   const manager = req('../src/apps/manager') as typeof import('../src/apps/manager');
+  const dir = path.join(process.env.OPENMASJID_DATA_DIR!, 'apps', 'donations');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({ id: 'donations', name: 'Donations', kind: 'catalog', createdAt: '2026-01-01T00:00:00.000Z' }));
   const bad = await withDocker(
     () => Promise.reject(new Error('docker is busy')),
     () => manager.listInstalledWithHealth(),
   );
   assert.equal(bad.discoveryOk, false);
+  assert.deepEqual(bad.apps.map((a) => [a.id, a.unread]), [['donations', true]], 'and each row says so, or it reads as turned off');
   const good = await withDocker(
     () => Promise.resolve([]),
     () => manager.listInstalledWithHealth(),
   );
   assert.equal(good.discoveryOk, true);
+  assert.deepEqual(good.apps.map((a) => [a.id, a.running, a.unread]), [['donations', false, undefined]]);
+});
+
+test('THE NUMBER OF APPS RUNNING IS NOT KNOWN when Docker cannot be read, and never 0', async () => {
+  assert.equal(await withDocker(() => Promise.reject(new Error('docker is busy')), () => discovery.runningProjectCount()), null);
+  assert.equal(await withDocker(() => Promise.resolve([]), () => discovery.runningProjectCount()), 0);
+  assert.equal(await withDocker(() => Promise.resolve(RUNNING_APP), () => discovery.runningProjectCount()), 1);
 });
 
 // ── the two consumers that must not act on an unknown ────────────────────────────
@@ -125,11 +136,10 @@ test('THE OFFLINE ALERT DOES NOT FIRE for every app because Docker blinked', () 
   assert.ok(guard > 0 && loop > 0 && guard < loop, 'bail out before deciding anything is offline');
 });
 
-test('the lossy helper is still available, but only for display', () => {
-  // `runningProjectCount` and the app list can tolerate a blank moment; routing and
-  // alerting cannot. Keeping both, with the difference documented, is the point.
+test('no helper throws away whether Docker could be read', () => {
+  // `discoverApps` did, for what was only shown, and the dashboard then called every app off.
   const src = read('docker', 'discovery.ts');
-  assert.match(src, /export async function discoverApps\(/);
+  assert.doesNotMatch(src, /function discoverApps\(/);
   assert.match(src, /export async function discoverAppsResult\(/);
   assert.match(src, /couldn't ask" is never an answer|could not be ASKED/i, 'the reason must be recorded at the site');
 });

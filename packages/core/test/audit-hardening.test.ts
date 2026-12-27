@@ -219,10 +219,9 @@ test('MODALS PAINT ABOVE WINDOWS, not behind them', () => {
   // Windows render at 110 + index and the modal backdrop sat at 100, so a
   // confirmation or install dialog opened over a log or terminal window rendered
   // behind it: the backdrop dimmed, nothing appeared, and the app looked frozen.
-  const css = readUi('styles', 'app.css');
-  const backdrop = css.slice(css.indexOf('.modal-backdrop {'));
-  const z = /z-index:\s*(\d+)/.exec(backdrop.slice(0, 200));
-  assert.ok(z, '.modal-backdrop must set a z-index');
+  const css = readUi('styles', 'console.css');
+  const z = /\n\.c-scrim \{[^}]*z-index:\s*(\d+)/.exec(css);
+  assert.ok(z, '.c-scrim must set a z-index');
   const modalZ = Number(z![1]);
   const wm = readUi('components', 'WindowManager.tsx');
   const band = /zIndex=\{(\d+) \+ i\}/.exec(wm);
@@ -237,69 +236,32 @@ test('one Escape closes one thing', () => {
   // Two independent window-level keydown listeners both acted on the same Escape, so
   // dismissing a dialog also closed the log window behind it.
   const wm = readUi('components', 'WindowManager.tsx');
-  assert.match(wm, /anyModalOpen\(\)/, 'the window manager must defer to an open dialog');
-  const modal = readUi('components', 'Modal.tsx');
-  assert.match(modal, /export function anyModalOpen/, 'and the modal must publish that state');
-  // Locked modals must COUNT. A locked dialog ignores its own Escape deliberately
-  // (an update is running), and that keypress must not fall through to the window
-  // manager — the one thing Escape must never do mid-update is close the window
-  // showing the progress. So the counting effect keys on `open` alone.
-  const start = modal.indexOf('  useEffect(() => {');
-  const counter = modal.slice(start, modal.indexOf('}, [open]);', start));
-  assert.ok(counter.includes('openModals += 1'), 'located the counting effect');
-  assert.doesNotMatch(counter, /locked/, 'the counter must not skip locked modals');
-
-  // BOTH DIRECTIONS. This test asserted only the increment for a long time, which
-  // left the quieter half of the invariant unguarded: an implementation that
-  // increments and never decrements passes it green, and an over-count means
-  // `anyModalOpen()` stays true for the life of the page, so Escape silently
-  // stops closing windows — permanently, with no console output, on a dashboard
-  // that may be wall-mounted for weeks. Losing or relocating the cleanup is the
-  // single most likely accident when this effect is moved, so it is pinned here.
-  assert.ok(counter.includes('return () =>'), 'the counting effect must return a cleanup');
-  assert.ok(counter.includes('openModals -= 1'), 'and that cleanup must decrement');
+  assert.match(wm, /e\.key !== 'Escape' \|\| e\.defaultPrevented\) return/, 'a key that closed a menu or a tooltip is spent');
+  assert.match(wm, /window\.addEventListener\('keydown', onKey\);/, 'on window, and not in the capture phase, so what is above goes first');
+  // The dialog stops the key at the document, before the window's listener. First, and with no
+  // condition: a LOCKED dialog ignores its own Escape deliberately (an update is running), and
+  // that keypress must not close the window behind it either.
+  const dialog = readUi('console', 'Dialog.tsx');
+  assert.match(dialog, /onEscapeKeyDown=\{\(e\) => \{\s*e\.stopPropagation\(\);/);
 });
 
 test('the dialog captures the element to refocus DURING RENDER, not in an effect', () => {
-  // Radix restores focus to its Trigger on close; none of our 25 dialogs use a
-  // Trigger (they are all controlled by an `open` prop), so Modal captures and
-  // restores the previously-focused element itself.
+  // Radix restores focus to its Trigger on close; none of our dialogs use a Trigger (they are
+  // all controlled by an `open` prop), so Dialog captures and restores the focus itself.
   //
-  // The capture must not live in an effect. React flushes effects bottom-up and
-  // Radix's FocusScope is a DESCENDANT of Modal, so an effect here runs AFTER
-  // the focus trap has already moved focus into the dialog — capturing an
-  // element inside it. Restoring that on close is `.focus()` on a detached
-  // node: silently nothing, with code that reads exactly right. It shipped that
-  // way in the first cut and no test noticed, which is why this one exists.
-  const modal = readUi('components', 'Modal.tsx');
-
-  // Every useEffect body in the file, matched by brace depth so a nested block
-  // cannot end the slice early.
-  const bodies: string[] = [];
-  for (const m of modal.matchAll(/useEffect\(\(\) => \{/g)) {
-    let depth = 1;
-    let i = m.index! + m[0].length;
-    for (; i < modal.length && depth > 0; i++) {
-      if (modal[i] === '{') depth++;
-      else if (modal[i] === '}') depth--;
-    }
-    bodies.push(modal.slice(m.index!, i));
-  }
-  assert.ok(bodies.length > 0, 'Modal must still have at least the counting effect');
-  for (const body of bodies) {
-    assert.doesNotMatch(
-      body,
-      /document\.activeElement/,
-      'reading document.activeElement in an effect captures the dialog, not the opener',
-    );
-  }
-  // And it really is done on the false -> true transition during render.
+  // The capture must not live in an effect. React flushes effects bottom-up and Radix's
+  // FocusScope is a DESCENDANT of Dialog, so an effect here runs AFTER the focus trap has
+  // already moved focus into the dialog: capturing an element inside it. Restoring that on
+  // close is `.focus()` on a detached node: silently nothing, with code that reads exactly
+  // right. It shipped that way in the first cut and no test noticed, which is why this exists.
+  const dialog = readUi('console', 'Dialog.tsx');
+  assert.doesNotMatch(dialog, /useEffect|useLayoutEffect/);
   assert.match(
-    modal,
-    /if \(open && !wasOpen\.current\)/,
+    dialog,
+    /if \(open && !wasOpen\.current\) cameFrom\.current = trailOf\(focusedNow\(\)\);/,
     'the capture must key off the open transition, during render',
   );
-  assert.match(modal, /onCloseAutoFocus/, 'and be put back when the dialog closes');
+  assert.match(dialog, /onCloseAutoFocus/, 'and be put back when the dialog closes');
 });
 
 test('a checkbox field gets a unique id unless one is given', () => {

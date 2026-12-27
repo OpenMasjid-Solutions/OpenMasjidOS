@@ -6,6 +6,7 @@
  * shows a tidy message instead of taking down the whole dashboard.
  */
 import { Component, type ReactNode } from 'react';
+import { Notice } from '../console/Notice';
 import i18n from '../lib/i18n';
 
 interface Props {
@@ -22,11 +23,7 @@ export class ErrorBoundary extends Component<Props, { failed: boolean }> {
 
   render() {
     if (this.state.failed) {
-      return (
-        this.props.fallback ?? (
-          <div className="hint" style={{ padding: '1rem' }}>{i18n.t('errors.boundary')}</div>
-        )
-      );
+      return this.props.fallback ?? <Notice tone="bad">{i18n.t('errors.boundary')}</Notice>;
     }
     return this.props.children;
   }

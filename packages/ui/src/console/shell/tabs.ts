@@ -5,13 +5,16 @@
 /** One tab, and the "More apps" button: 44px wide, as `.c-apptab` is. */
 export const TAB_W = 44;
 
-/** Clear space kept on each side of the wordmark. */
+/** Clear space kept on each side of the masjid's name, and the least of it that still says something. */
 const AIR = 16;
+const NAME_MIN = 80;
+/** From this width the name is in the middle of the bar. */
+const WIDE = 1200;
 
-/** The ids behind the tabs: the pins, or the first five running apps while nothing is pinned. */
-export function tabOrder(apps: { id: string; running: boolean }[], pinned: string[]): string[] {
+/** The ids behind the tabs: the pins, or the first five running apps while nothing is pinned. One nobody could ask about may be running. */
+export function tabOrder(apps: { id: string; running: boolean; unread?: true }[], pinned: string[]): string[] {
   if (pinned.some((id) => apps.some((a) => a.id === id))) return pinned;
-  return apps.filter((a) => a.running).slice(0, 5).map((a) => a.id);
+  return apps.filter((a) => a.running || a.unread).slice(0, 5).map((a) => a.id);
 }
 
 /**
@@ -51,19 +54,21 @@ export interface TabSpace {
   bar: number;
   lead: number;
   room: number;
-  wordmark: number;
 }
 
 /**
- * How many tabs show, and whether the wordmark does. The tabs come first: the wordmark, which
- * is centred on the bar whatever is beside it, goes as soon as anything would touch it.
+ * How many tabs show, and where the masjid's name may be: `start` from the bar's edge, `width` wide
+ * (0: it doesn't show). The tabs come first. On a wide bar it is centred, so whichever is nearer,
+ * tabs or tray, decides for both sides. Where that leaves too little it has what is free between them.
  */
-export function fitTabs(count: number, { bar, lead, room, wordmark }: TabSpace): { shown: number; wordmark: boolean } {
+export function fitTabs(count: number, { bar, lead, room }: TabSpace): { shown: number; name: { start: number; width: number } } {
   const slots = Math.floor(room / TAB_W);
   const all = count <= slots;
   // When they don't all fit, one place goes to the "More apps" button.
   const shown = all ? count : Math.max(0, slots - 1);
   const end = lead + (all ? count : shown + 1) * TAB_W;
-  const half = wordmark / 2 + AIR;
-  return { shown, wordmark: end <= bar / 2 - half && lead + room >= bar / 2 + half };
+  const centred = bar >= WIDE ? Math.floor(2 * (Math.min(bar / 2 - end, lead + room - bar / 2) - AIR)) : 0;
+  if (centred >= NAME_MIN) return { shown, name: { start: (bar - centred) / 2, width: centred } };
+  const free = Math.floor(lead + room - end - 2 * AIR);
+  return { shown, name: { start: end + AIR, width: free < NAME_MIN ? 0 : free } };
 }

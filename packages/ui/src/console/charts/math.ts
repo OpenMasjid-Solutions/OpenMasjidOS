@@ -5,20 +5,15 @@
  * (packages/ui has no test runner).
  */
 import type { RouterOutputs } from '../../lib/types';
+import { knownApp } from '../appIcon';
 import type { Status } from '../types';
 
 /** A measurement that failed is null. It is never drawn as 0, and never drawn across. */
 export type Value = number | null;
-type History = RouterOutputs['stats']['history'];
 
 /** One step of the chart. `up` is null where nobody was measuring yet. */
-export interface Slot {
-  t: number;
-  cpu: Value;
-  mem: Value;
-  disk: Value;
-  up: number | null;
-}
+export type Slot = Omit<RouterOutputs['stats']['history']['points'][number], 'up'> & { up: number | null };
+export const emptySlot = (t: number): Slot => ({ t, cpu: null, mem: null, disk: null, up: null });
 
 /** [first, last] of each unbroken stretch of values. */
 export function runs(points: readonly Value[]): [number, number][] {
@@ -62,6 +57,23 @@ export function stepsPath(points: readonly Value[], width: number, height: numbe
   };
 }
 
+/** Round numbers from at or under `low` to at or over `high`, about four steps apart. */
+export function niceTicks(high: number, low = 0): number[] {
+  const rough = (high - low) / 4;
+  const size = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 2.5, 5, 10].find((n) => n * size >= rough)! * size;
+  const from = Math.floor(low / step);
+  return Array.from({ length: Math.ceil(high / step) - from + 1 }, (_, i) => (from + i) * step);
+}
+
+/** A bar from the zero line to its value, up or down, with the corners at its end rounded. */
+export function barPath(x: number, width: number, zero: number, end: number): string {
+  const r = Math.min(4, width / 2, Math.abs(end - zero));
+  const back = end < zero ? r : -r;
+  const right = x + width;
+  return `M${at(x, zero)}V${(end + back).toFixed(1)}Q${at(x, end)} ${at(x + r, end)}H${(right - r).toFixed(1)}Q${at(right, end)} ${at(right, end + back)}V${zero.toFixed(1)}Z`;
+}
+
 const HOUR = 3600;
 /** How far each range looks back, and how many labels it has under it. */
 export const RANGES = {
@@ -73,16 +85,19 @@ export const RANGES = {
 export type Range = keyof typeof RANGES;
 
 /** The whole range, up to the server's latest step. The part before its first record is there, and is marked as not known. */
-export function fillRange({ points, stepSec }: History, range: Range): Slot[] {
+export function fillRange<T extends { t: number }>(
+  { points, stepSec }: { points: readonly T[]; stepSec: number },
+  range: Range,
+  empty: (t: number) => T,
+): T[] {
   const first = points[0];
   if (!first) return [];
   const before = Math.max(0, Math.round(RANGES[range].seconds / stepSec) - points.length);
   return [
-    ...Array.from({ length: before }, (_, i) => blank(first.t - (before - i) * stepSec * 1000)),
+    ...Array.from({ length: before }, (_, i) => empty(first.t - (before - i) * stepSec * 1000)),
     ...points,
   ];
 }
-const blank = (t: number): Slot => ({ t, cpu: null, mem: null, disk: null, up: null });
 
 export type Sample = Omit<Slot, 'up'>;
 export const LIVE = { stepMs: 5000, slots: 121, ticks: 6 } as const;
@@ -96,12 +111,12 @@ export function liveSlots(samples: readonly Sample[]): Slot[] {
   return Array.from({ length: LIVE.slots }, (_, i) => {
     const n = step(last.t) - (LIVE.slots - 1 - i);
     const s = seen.get(n);
-    return s ? { ...s, t: n * LIVE.stepMs, up: 1 } : blank(n * LIVE.stepMs);
+    return s ? { ...s, t: n * LIVE.stepMs, up: 1 } : emptySlot(n * LIVE.stepMs);
   });
 }
 
 /** `count` moments spread evenly from the first slot to the last. */
-export function tickTimes(slots: readonly Slot[], count: number): number[] {
+export function tickTimes(slots: readonly { t: number }[], count: number): number[] {
   const from = slots[0]?.t ?? 0;
   const to = slots[slots.length - 1]?.t ?? 0;
   return Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1));
@@ -112,8 +127,8 @@ export interface Zone {
   timezone: string;
 }
 
-/** A moment in words, no finer than the range needs. */
-export function timeWords(t: number, kind: 'time' | 'day' | 'date' | 'full', { clock24h, timezone }: Zone): string {
+/** A moment in words, no finer than the range needs. With `to`, somewhere between the two: "Dec 26", or "Dec 26 – 27" across midnight. */
+export function timeWords(t: number, kind: 'time' | 'day' | 'date' | 'full', { clock24h, timezone }: Zone, to?: number): string {
   const time: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', hour12: !clock24h };
   const options: Intl.DateTimeFormatOptions = ({
     time,
@@ -121,10 +136,11 @@ export function timeWords(t: number, kind: 'time' | 'day' | 'date' | 'full', { c
     date: { month: 'short', day: 'numeric' },
     full: { weekday: 'short', month: 'short', day: 'numeric', ...time },
   } satisfies Record<typeof kind, Intl.DateTimeFormatOptions>)[kind];
+  const say = (f: Intl.DateTimeFormat) => (to === undefined ? f.format(t) : f.formatRange(t, Math.max(t, to)));
   try {
-    return new Intl.DateTimeFormat(undefined, { ...options, timeZone: timezone || undefined }).format(t);
+    return say(new Intl.DateTimeFormat(undefined, { ...options, timeZone: timezone || undefined }));
   } catch {
-    return new Intl.DateTimeFormat(undefined, options).format(t); // a time zone this browser doesn't know
+    return say(new Intl.DateTimeFormat(undefined, options)); // a time zone this browser doesn't know
   }
 }
 
@@ -134,16 +150,23 @@ export interface UpSpan {
   weight: number;
 }
 
-const upState = ({ up }: Slot): UpState => (up === null ? 'unknown' : up <= 0 ? 'down' : up < 1 ? 'partial' : 'up');
+/** A step this long can hide a second outage, and says the day something happened but not the time. */
+const COARSE_MS = 3_600_000;
 
-/** The strip under the chart, and what it says: how often the server was off or restarting, when that last ended, and since when anybody was measuring. */
-export function uptime(slots: readonly Slot[]) {
+const upState = (up: number | null): UpState => (up === null ? 'unknown' : up <= 0 ? 'down' : up < 1 ? 'partial' : 'up');
+
+/**
+ * The strip under a chart, and what it says: how often it was off or partly off, when that last ended, and
+ * since when anybody was measuring. `offUntil`: the end of that last step when steps are long, and then
+ * `outages` is the fewest there can have been.
+ */
+export function uptime(slots: readonly { t: number; up: number | null }[]) {
   const spans: UpSpan[] = [];
   let outages = 0;
   let lastOff: number | null = null;
   let was: UpState = 'unknown';
   for (const slot of slots) {
-    const state = upState(slot);
+    const state = upState(slot.up);
     const off = state === 'down' || state === 'partial';
     if (off) {
       if (was !== 'down' && was !== 'partial') outages++;
@@ -152,19 +175,34 @@ export function uptime(slots: readonly Slot[]) {
     const last = spans[spans.length - 1];
     if (last?.state === state) last.weight++;
     else spans.push({ state, weight: 1 });
-    was = state;
+    // Still off after a gap nobody measured is not known to be another time.
+    if (state !== 'unknown') was = state;
   }
   const since = slots[0]?.up === null ? (slots.find((s) => s.up !== null)?.t ?? null) : null;
-  return { spans, outages, lastOff, since };
+  const step = slots.length > 1 ? slots[1]!.t - slots[0]!.t : 0;
+  return { spans, outages, lastOff, offUntil: lastOff !== null && step >= COARSE_MS ? lastOff + step - 1 : null, since };
 }
 
 const CATEGORY = ['var(--cat-1)', 'var(--cat-2)', 'var(--cat-3)', 'var(--cat-4)', 'var(--cat-5)'] as const;
 export const OTHER = 'var(--cat-other)';
 
-/** Each app's colour goes with when it was installed, not with its size or with who is being shown. */
+/** Whose hue each of them is: the apps with a symbol of their own (--app-… in tokens.css). */
+const OWNERS = ['display', 'donations', 'students', 'kiosk', 'companion'];
+
+/**
+ * One of our own apps has the hue of its symbol. The rest take what is left by when they were
+ * installed: a colour never goes with an app's size or with who is being shown.
+ */
 export function appColours(apps: readonly { id: string; createdAt: string }[]): Map<string, string> {
   const order = [...apps].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
-  return new Map(order.map((a, i) => [a.id, CATEGORY[i] ?? OTHER]));
+  const left: string[] = [...CATEGORY];
+  const colours = new Map<string, string>();
+  for (const { id } of order) {
+    const own = left.indexOf(CATEGORY[OWNERS.indexOf(knownApp(id) ?? '')] ?? '');
+    if (own !== -1) colours.set(id, left.splice(own, 1)[0]!);
+  }
+  for (const { id } of order) if (!colours.has(id)) colours.set(id, left.shift() ?? OTHER);
+  return colours;
 }
 
 /** The donut's parts: the apps with a colour of their own, then the rest in one. An app nobody could measure is in none of them. */

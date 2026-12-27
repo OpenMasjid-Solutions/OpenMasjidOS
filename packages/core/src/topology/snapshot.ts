@@ -23,7 +23,7 @@ const MAX_LINK_URL = 300;
  * and the ones that turn the direction of the text around them become spaces: escaping HTML
  * does nothing about either. What is left has to be something a person can see.
  */
-const text = (max: number) =>
+export const text = (max: number) =>
   z
     .string()
     .transform((s) => s.replace(/[\p{Cc}\u202A-\u202E\u2066-\u2069]/gu, ' ').trim().slice(0, max))
@@ -69,6 +69,21 @@ const device = z.object({
   version: detail(text(64)),
   serial: detail(text(64)),
   rotation: detail(z.enum(['0', '90', '180', '270'])),
+  /**
+   * A screen's next change by itself. `contentId` is the source it will show, null when it
+   * turns off. `null` instead of all this: nothing is planned in the next 7 days. Not there:
+   * the app doesn't say.
+   */
+  next: detail(
+    z
+      .object({
+        at: z.number().min(0).max(8.64e15),
+        contentId: z.string().max(128).nullable(),
+        why: z.enum(['default', 'schedule', 'override']),
+        ruleName: detail(text(120)),
+      })
+      .nullable(),
+  ),
 });
 
 const link = z.object({
@@ -130,6 +145,7 @@ export function readSnapshot(
       ? { ...d, parentId: kindOf(d.parentId) === 'kiosk' ? d.parentId : undefined }
       : { ...d, parentId: undefined, battery: undefined },
   );
+  for (const d of devices) if (d.kind !== 'screen') delete d.next;
   const links = keep(link, parsed.data.links, MAX_LINKS).filter((l) => SOURCES.has(kindOf(l.from)) && kindOf(l.to) === 'screen');
 
   return {

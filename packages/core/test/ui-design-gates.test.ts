@@ -118,11 +118,10 @@ test('no physical-direction Tailwind utilities, ever', () => {
   );
 });
 
-test('physical-direction CSS properties stay at their known four', () => {
-  // The survivors are genuinely direction-neutral uses: a full-bleed overlay
-  // (left:0) and a centring transform (left:50%) in app.css, and the draggable
-  // window's stored geometry in WindowManager.tsx. The window one IS a real RTL
-  // gap — a dragged window will not mirror — and is recorded in the audit.
+test('physical-direction CSS properties stay at their known few', () => {
+  // The survivors are the draggable window's stored place, which is measured from the
+  // pointer and so is physical: `left: 0` in console.css and its geometry in
+  // WindowManager.tsx.
   const CSS_PHYSICAL =
     /(?:^|[^-a-z])(?:(?:left|right)\s*:|margin-(?:left|right)|padding-(?:left|right)|border-(?:left|right)[-:]|text-align\s*:\s*(?:left|right))/g;
   const found: string[] = [];
@@ -153,8 +152,8 @@ test('physical-direction CSS properties stay at their known four', () => {
 test('colours are defined in tokens.css and nowhere else', () => {
   const found: string[] = [];
   for (const f of walk(UI, ['.css'])) {
-    // The one place colours live, and the wallpapers it imports.
-    if (/(tokens|wallpapers)\.css$/.test(rel(f))) continue;
+    // The one place colours live.
+    if (rel(f).endsWith('tokens.css')) continue;
     const src = code(fs.readFileSync(f, 'utf8'));
     for (const m of src.matchAll(/#[0-9a-fA-F]{3,8}\b/g)) {
       found.push(`${rel(f)}:${src.slice(0, m.index).split('\n').length}  ${m[0]}`);
@@ -174,7 +173,7 @@ test('the type stack is set in tokens.css and inherited everywhere else', () => 
     if (rel(f).endsWith('tokens.css')) continue;
     const src = code(fs.readFileSync(f, 'utf8'));
     for (const m of src.matchAll(/font-family\s*:\s*([^;]+);/g)) {
-      if (/var\(--font-/.test(m[1])) continue; // referencing a token is the correct form
+      if (/var\(--(font|mono)\b/.test(m[1])) continue; // referencing a token is the correct form
       found.push(`${rel(f)}:${src.slice(0, m.index).split('\n').length}  ${m[1].trim().slice(0, 40)}`);
     }
   }
@@ -182,14 +181,53 @@ test('the type stack is set in tokens.css and inherited everywhere else', () => 
     'hardcoded font stacks outside tokens.css',
     found,
     budget.fontStacksOutsideTokens,
-    'Add a --font-* token in tokens.css and use var(--font-mono) / var(--font-sans).',
+    'Use var(--font) or var(--mono) from tokens.css.',
   );
+});
+
+test('every token used is defined, and every class has a rule', () => {
+  // Neither fails anywhere else: an unknown var() is dropped and an unknown class does
+  // nothing, so what depended on it just looks wrong on the one page nobody opened.
+  const css = walk(UI, ['.css']).map((f) => code(fs.readFileSync(f, 'utf8'))).join('\n');
+  const scripts = walk(UI, ['.ts', '.tsx']).map((f) => ({ file: rel(f), src: code(fs.readFileSync(f, 'utf8')) }));
+  const all = [css, ...scripts.map((s) => s.src)].join('\n');
+  const missing: string[] = [];
+
+  // `'--x': value` in an inline style defines one too. Radix sets its own at run time.
+  const defined = [...all.matchAll(/(--[a-zA-Z][\w-]*)['"]?\s*:/g)].map((m) => m[1]!);
+  const uses = [...all.matchAll(/(?:var\(|getPropertyValue\(')(--[\w-]+)(\$\{)?/g)];
+  assert.ok(uses.length > 500, `expected the stylesheets, found ${uses.length} uses`);
+  for (const [, name, more] of uses) {
+    if (name!.startsWith('--radix-')) continue;
+    if (!(more ? defined.some((d) => d.startsWith(name!)) : defined.includes(name!))) missing.push(name!);
+  }
+
+  // Tailwind's own utilities, which only the shadcn primitives and this wrapper use.
+  const utilities = (file: string) => file.startsWith('components/ui/') || file === 'components/CheckboxField.tsx';
+  const styled = [...new Set([...css.matchAll(/\.(-?[a-zA-Z_][\w-]*)/g)].map((m) => m[1]!))];
+  for (const { file, src } of scripts.filter((s) => !utilities(s.file))) {
+    for (const m of src.matchAll(/\bclassName=/g)) {
+      const from = m.index + m[0].length;
+      let to = from + 1;
+      if (src[from] === '{') for (let open = 1; open > 0; to++) open += src[to] === '{' ? 1 : src[to] === '}' ? -1 : 0;
+      else to = src.indexOf('"', to) + 1;
+      // What a value is compared with is not a class.
+      const value = src.slice(from, to).replace(/[!=]==\s*'[^']*'/g, '');
+      for (const [, , text] of value.matchAll(/(['"`])(.*?)\1/gs)) {
+        for (const name of text!.replace(/\$\{[^}]*\}/g, '*').split(/\s+/).filter(Boolean)) {
+          const known = name.endsWith('*') ? styled.some((c) => c.startsWith(name.slice(0, -1))) : styled.includes(name);
+          if (!known) missing.push(`${file}  .${name}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(missing, []);
 });
 
 test('keyframes stay where they are and do not multiply', () => {
   // CLAUDE.md §14 requires prefers-reduced-motion be honoured unconditionally.
-  // A @keyframes added outside the two stylesheets that already carry the
-  // reduced-motion blocks is one nobody has thought about.
+  // tokens.css does it for every animation at once, but one added in passing is still
+  // one nobody has thought about.
   const found: string[] = [];
   for (const f of walk(UI, ['.css'])) {
     const src = code(fs.readFileSync(f, 'utf8'));
@@ -201,7 +239,7 @@ test('keyframes stay where they are and do not multiply', () => {
     '@keyframes definitions',
     found,
     budget.keyframes,
-    'Prefer a shared preset from lib/motion.ts. If a keyframe is genuinely needed, ' +
+    'Prefer a transition. If a keyframe is genuinely needed, ' +
       'it must also be disabled under prefers-reduced-motion in the same file.',
   );
 });
@@ -233,8 +271,8 @@ test('cn() merges Tailwind classes rather than only concatenating them', () => {
   assert.equal(cn('p-2', 'px-4').split(' ').length, 2, 'non-conflicting utilities both survive');
   // Our hand-written BEM names are not Tailwind and must pass through untouched
   // — the two systems coexist for the whole migration.
-  assert.match(cn('glass-raised', 'app-card'), /glass-raised/);
-  assert.match(cn('glass-raised', 'app-card'), /app-card/);
+  assert.match(cn('c-btn', 'c-btn--sm'), /c-btn( |$)/);
+  assert.match(cn('c-btn', 'c-btn--sm'), /c-btn--sm/);
   // Conditionals, the clsx half of the contract.
   assert.equal(cn('a', false && 'b', undefined, 'c'), 'a c');
 });
@@ -444,7 +482,7 @@ test('OpenMasjidOS loads the same stylesheet it asks other apps to load', () => 
   // first app to adopt it would find out.
   const main = code(fs.readFileSync(path.join(UI, 'main.tsx'), 'utf8'));
   assert.match(main, /import '\.\/styles\/design-system\.css'/, 'main.tsx must import the aggregate');
-  for (const sheet of ['tokens.css', 'glass.css', 'app.css']) {
+  for (const sheet of ['tokens.css', 'app.css']) {
     assert.doesNotMatch(
       main,
       new RegExp(`import '\\./styles/${sheet.replace('.', '\\.')}'`),

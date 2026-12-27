@@ -21,6 +21,7 @@ test('the tabs are the pinned apps, or the first five running ones while nothing
   assert.deepEqual(tabOrder(seven, ['g', 'b']), ['g', 'b'], 'a pinned app that is off keeps its tab');
   assert.deepEqual(tabOrder(seven, ['gone']), ['a', 'c', 'd', 'e', 'f'], 'a pin left by a removed app is not a pin');
   assert.deepEqual(tabOrder([], []), []);
+  assert.deepEqual(tabOrder([{ id: 'a', running: false, unread: true }], []), ['a'], 'Docker could not be asked: the tabs stay');
 });
 
 test('moving a tab keeps every other pin, one that is not installed just now included', () => {
@@ -76,24 +77,53 @@ test('a dragged tab goes to the side the pointer is on, in the reading direction
   assert.deepEqual([110, 135].map((x) => laterHalf(x, tab, true)), [true, false]);
 });
 
-test('AT NO WIDTH DO THE TABS RUN PAST THEIR ROOM OR UNDER THE WORDMARK', () => {
+test('AT NO WIDTH DO THE TABS RUN PAST THEIR ROOM, OR THE MASJID’S NAME TOUCH THEM OR THE TRAY', () => {
   for (let count = 0; count <= 20; count++) {
     for (let bar = 900; bar <= 2600; bar += 7) {
-      const [lead, tray, wordmark] = [380, 230, 77];
+      const [lead, tray] = [260, 430];
       const room = bar - lead - tray;
-      const fit = fitTabs(count, { bar, lead, room, wordmark });
+      const fit = fitTabs(count, { bar, lead, room });
       const drawn = (fit.shown + (fit.shown < count ? 1 : 0)) * TAB_W;
       assert.ok(fit.shown <= count && drawn <= room, `${count} apps at ${bar}: ${drawn} in ${room}`);
       if (fit.shown < count) assert.ok(drawn + TAB_W > room, `${count} apps at ${bar}: another one fits`);
-      if (fit.wordmark) assert.ok(lead + drawn < (bar - wordmark) / 2 && bar - tray > (bar + wordmark) / 2, `${count} apps at ${bar}`);
-      else assert.ok(count > 0 || bar < 1000, `nothing in the way at ${bar}`);
+      const { start, width } = fit.name;
+      if (!width) {
+        assert.ok(room - drawn - 32 < 80, `${count} apps at ${bar}: there is room for the name`);
+        continue;
+      }
+      assert.ok(width >= 80, `${count} apps at ${bar}: a few letters say nothing`);
+      assert.ok(start >= lead + drawn + 16 && start + width <= bar - tray - 16, `${count} apps at ${bar}`);
+      if (bar >= 1200 && count <= 5) assert.equal(start + width / 2, bar / 2, `${count} apps at ${bar}: in the middle`);
+      if (bar < 1200) assert.equal(start, lead + drawn + 16, `${count} apps at ${bar}: all of what is free`);
     }
   }
+});
+
+test('THE BAR SAYS OPENMASJID ONCE, and nothing at all in the middle until the masjid has a name', () => {
+  const [bar, tabs] = [read('console', 'shell', 'TopBar.tsx'), read('console', 'shell', 'AppTabs.tsx')];
+  const header = bar.slice(bar.indexOf('<header'), bar.indexOf('</header>'));
+  assert.equal(header.match(/OpenMasjid/g)?.length, 1);
+  assert.match(header, /<Link to="\/" className="c-brand">\s*<MasjidMark size=\{22\} \/>\s*OpenMasjidOS\s*<\/Link>/);
+  assert.match(read('console', 'shell', 'shell.css'), /\.c-brand > span \{ flex: none;/, 'a narrow phone takes the word away, never the mark');
+  assert.match(header, /<NavLink to="\/" end [\s\S]*?<House [^>]*\/>\s*\{t\('console\.shell\.home'\)\}/, 'lit on the home page, and only there');
+  assert.match(tabs, /const masjid = trpc\.settings\.get\.useQuery\(\)\.data\?\.masjid\.name\.trim\(\);/);
+  assert.match(tabs, /\{masjid && fit\.name\.width > 0 && \(\s*<span className="c-masjid" style=\{\{ insetInlineStart: fit\.name\.start, inlineSize: fit\.name\.width \}\}>\s*<bdi>\{masjid\}<\/bdi>/);
+  assert.doesNotMatch(tabs, /'OpenMasjid|>\s*OpenMasjid/);
 });
 
 test('signing out forgets the dashboard key before anything else is told', () => {
   const src = read('console', 'shell', 'TopBar.tsx');
   assert.match(src, /auth\.logout\.useMutation\(\{\s*onSettled: \(\) => \{\s*clearCsrf\(\);\s*onSignedOut\(\);/);
+});
+
+test('SIGNING OUT WITH SOMETHING UNSAVED ASKS FIRST, and with nothing unsaved it does not', () => {
+  const src = read('console', 'shell', 'TopBar.tsx');
+  assert.match(src, /icon=\{LogOut\} onSelect=\{\(\) => \(anyUnsaved\(\) \? setAsking\(true\) : logout\.mutate\(\)\)\}/);
+  assert.match(src, /<Confirm\s+open=\{asking\}[\s\S]*?signOutTitle[\s\S]*?onConfirm=\{\(\) => logout\.mutate\(\)\}/);
+  assert.equal(src.split('logout.mutate').length, 3, 'no other way to sign out');
+  // Settings, Files' editor and the webhook in Alerts say so through their SaveBar, which console-shared.test.ts holds to it.
+  for (const f of [['components', 'FileViewer.tsx'], ['routes', 'settings', 'NotificationsPanel.tsx']]) assert.match(read(...f), /<SaveBar\s+dirty=\{/);
+  assert.match(read('routes', 'StoreCustom.tsx'), /typed \? markUnsaved\(\) : undefined/);
 });
 
 test('the windows belong to the sign-in, and nothing in the shell is drawn over them', () => {
@@ -107,13 +137,22 @@ test('the windows belong to the sign-in, and nothing in the shell is drawn over 
   assert.match(read('console', 'shell', 'TopBar.tsx'), /onSelect=\{\(\) => restore\(w\.id\)\}/, 'a minimised window must have a way back');
 });
 
-test('a new page opens at its top with the focus in it, and the welcome ends by itself', () => {
+test('a new page opens at its top with the focus in it', () => {
   const src = read('console', 'shell', 'ConsoleShell.tsx');
   const change = /if \(lastPath\.current === pathname\) return;([\s\S]*?)\}, \[pathname/.exec(src)?.[1] ?? '';
   assert.match(change, /main\.current\?\.scrollTo\(0, 0\)/);
   assert.match(change, /main\.current\?\.focus\(/);
-  const ms = /setTimeout\(\(\) => setShowSplash\(false\), (\d+)\)/.exec(src)?.[1];
-  assert.ok(Number(ms) < 1000, `${ms} ms`);
+});
+
+test('THE FIRST SCREEN IS NEVER BLANK, and nothing has to be sat through', () => {
+  // The page itself holds the name, for as long as the dashboard's code takes to arrive (a
+  // phone on a slow line); the dashboard then shows the same until it knows who is signed in.
+  const html = fs.readFileSync(path.join(UI, '..', 'index.html'), 'utf8');
+  assert.match(html, /<div id="root"><div class="c-boot"><b>OpenMasjidOS<\/b><\/div><\/div>/);
+  const root = read('Root.tsx');
+  assert.match(root, /if \(me\.isLoading\) return <Loading \/>;/);
+  assert.match(root, /<div className="c-boot" role="status">\s*<b>OpenMasjidOS<\/b>/);
+  assert.doesNotMatch(read('styles', 'console.css').match(/\.c-boot[^}]*\}/g)!.join(), /animation|transition/);
 });
 
 test('the updates panel says so when either check could not be made', () => {

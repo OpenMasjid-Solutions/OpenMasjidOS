@@ -25,7 +25,7 @@ import {
   composeUpStream,
   type RunResult,
 } from '../docker/compose';
-import { discoverApps, discoverAppsResult, type DiscoveredApp } from '../docker/discovery';
+import { discoverAppsResult, type DiscoveredApp } from '../docker/discovery';
 import { checkCompose } from './compose-validate';
 import { isPlatformManaged } from './managed';
 import { assertAppFree, isUpdating, withUpdateLock } from '../system/update-lock';
@@ -523,6 +523,18 @@ export function needsFabricSecret(caps: {
   );
 }
 
+const MAX_DESCRIPTION = 600;
+
+/** A description as an admin reads it: whole, or cut after a whole word, with "…" to say so. */
+function shortened(text: string): string {
+  const said = text.trim();
+  if (said.length <= MAX_DESCRIPTION) return said;
+  const room = said.slice(0, MAX_DESCRIPTION - 1);
+  // One character more tells whether the last word is whole. No space at all: a cut is all there is.
+  const words = said.slice(0, MAX_DESCRIPTION).replace(/\s+\S*$/, '');
+  return `${words.length < MAX_DESCRIPTION ? words : room}…`;
+}
+
 /** Validate + normalise a catalog app's `alerts:` list (manifest). Throws a
  *  friendly error on a malformed shape; returns the cleaned list. Mirrors the
  *  OpenMasjidAPPS catalog-build validator. */
@@ -546,7 +558,7 @@ export function parseAlerts(alerts: unknown, appId: string): DeclaredAlert[] {
     out.push({
       id,
       label: label.trim().slice(0, 80),
-      description: typeof description === 'string' ? description.trim().slice(0, 200) : undefined,
+      description: typeof description === 'string' ? shortened(description) : undefined,
     });
   }
   return out;
@@ -649,7 +661,7 @@ export function parseCommands(commands: unknown, appId: string): DeclaredCommand
     out.push({
       id,
       label: label.trim().slice(0, 80),
-      description: typeof description === 'string' ? description.trim().slice(0, 200) : undefined,
+      description: typeof description === 'string' ? shortened(description) : undefined,
       argument: arg,
       confirm: confirm === true ? true : undefined,
     });
@@ -841,20 +853,22 @@ function retryAppProxies(attempt: number): void {
  * The installed apps, AND whether Docker could actually be read.
  *
  * When `discoveryOk` is false every app comes back `running: false` with no ports —
- * because that is all we know, not because it is true. A caller that routes traffic or
- * raises alerts from those fields must check this first; one that just draws a list need
- * not. See `DiscoveryResult.ok` for what happened when nothing checked.
+ * because that is all we know, not because it is true, and says so (`unread`). A caller
+ * that routes traffic or raises alerts from those fields must check this first; one that
+ * draws a list must not call an unread app off. See `DiscoveryResult.ok` for what happened
+ * when nothing checked.
  */
 export async function listInstalledWithHealth(): Promise<{ apps: InstalledApp[]; discoveryOk: boolean }> {
-  const result = await discoverAppsResult();
-  return { apps: await buildInstalled(result.apps), discoveryOk: result.ok };
+  const { apps: discovered, ok } = await discoverAppsResult();
+  const apps = await buildInstalled(discovered);
+  return { apps: ok ? apps : apps.map((a) => ({ ...a, unread: true as const })), discoveryOk: ok };
 }
 
 export async function listInstalled(): Promise<InstalledApp[]> {
-  return buildInstalled(await discoverApps());
+  return (await listInstalledWithHealth()).apps;
 }
 
-async function buildInstalled(discovered: Awaited<ReturnType<typeof discoverApps>>): Promise<InstalledApp[]> {
+async function buildInstalled(discovered: Map<string, DiscoveredApp>): Promise<InstalledApp[]> {
   const byId = new Map<string, InstalledApp>();
 
   // 1. Apps we have metadata for.
@@ -970,7 +984,9 @@ export async function getInstalled(id: string): Promise<InstalledApp | null> {
   const meta = loadMeta(id);
   // No record of our own (an orphan): only the full listing recovers one.
   if (!meta) return (await listInstalled()).find((a) => a.id === id) ?? null;
-  return toInstalled(meta, (await discoverApps()).get(projectOf(id)));
+  const { apps, ok } = await discoverAppsResult();
+  const app = toInstalled(meta, apps.get(projectOf(id)));
+  return ok ? app : { ...app, unread: true };
 }
 
 /** Install a catalog app: write its files (with settings as env) and start it. */

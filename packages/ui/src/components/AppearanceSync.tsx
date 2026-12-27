@@ -17,7 +17,7 @@ export function AppearanceSync() {
   mutateRef.current = update.mutate;
   const firstRun = useRef(true);
 
-  const { theme, wallpaper, wallpaperImage, accent, language } = prefs;
+  const { theme, accent, language } = prefs;
 
   useEffect(() => {
     // Skip the initial mount: a passive page load shouldn't overwrite the
@@ -28,10 +28,10 @@ export function AppearanceSync() {
       return;
     }
     const id = setTimeout(() => {
-      mutateRef.current({ appearance: { theme, wallpaper, wallpaperImage, accent, lang: language } });
+      mutateRef.current({ appearance: { theme, accent, lang: language } });
     }, 600);
     return () => clearTimeout(id);
-  }, [theme, wallpaper, wallpaperImage, accent, language]);
+  }, [theme, accent, language]);
 
   return null;
 }

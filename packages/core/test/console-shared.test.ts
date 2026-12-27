@@ -293,7 +293,7 @@ test('THE ROUTER NEVER SHOWS ITS OWN ERROR PAGE, which has the stack in it', () 
   assert.match(app, /createBrowserRouter\(\[/, 'only this kind of router can ask before Back');
   assert.doesNotMatch(app, /\bBrowserRouter\b/);
   assert.equal(app.match(/<LeaveGuard \/>/g)?.length, 1);
-  assert.match(app, /errorElement: \(\s*<div className="auth-wrap">\s*<PageLoadFailed \/>\s*<\/div>\s*\)/);
+  assert.match(app, /errorElement: \(\s*<div className="signin">\s*<PageLoadFailed \/>\s*<\/div>\s*\)/);
   assert.ok(app.indexOf('createBrowserRouter([') < app.indexOf('export function App'), 'made once: StrictMode renders App twice');
 });
 
@@ -316,8 +316,18 @@ test('A FINGER GETS 44px ON EVERY TEXT LINK, and a switch keeps its words in', (
   assert.match(finger, /\.c-link, \.c-details summary \{ position: relative; \}/);
   assert.match(finger, /\.c-link::after, \.c-details summary::after \{[^}]*inset: calc\(50% - 22px\) min\(0px, 50% - 22px\);/);
   assert.match(finger, /\.c-cell > \.c-link \{[^}]*min-inline-size: 44px; min-block-size: 44px;/, 'a cell clips the unseen margin');
+  assert.match(finger, /\n {2}:is\(a\.c-kv, \.c-kv:has\(\.c-link\)\) \{ min-block-size: 44px; \}/, 'in a list the next row would cover the margin');
   assert.match(finger, /\.c-seg button \{ flex: 1 0 44px; \}/);
   assert.doesNotMatch(css, /\.c-seg button[^{]*\{[^}]*min-inline-size/, 'it would replace the width of the words');
+});
+
+test('A MESSAGE NEVER LIES OVER UNDO AND SAVE, and a tap on it does not keep it there', () => {
+  const toast = read('console/Toast.tsx');
+  assert.match(toast, /for \(const bar of document\.querySelectorAll\('\.c-savebar'\)\)/);
+  assert.match(toast, /\}, \[list, unsaved\]\);/, 'asked again when a message or a bar comes or goes');
+  assert.match(toast, /onPointerEnter=\{\(e\) => setHeld\(e\.pointerType === 'mouse'\)\}/);
+  assert.doesNotMatch(toast, /onMouse/, 'a tap fires those too');
+  assert.match(css, /\n\.c-toasts \{[^}]*transition: none;/, 'with reduced motion it would be measured before it has moved back');
 });
 
 test('a hint and an error sit where the drawings have them', () => {
@@ -345,5 +355,5 @@ test('A LONG NAME IS CUT AT ITS END, whichever way it and the page read', () => 
   // What a device or an app says of itself is not a name: "Battery 1…" would be another number.
   for (const page of ['Apps', 'Devices']) assert.match(read(`routes/${page}.tsx`), /<span className="apps-attention">\s*<bdi>/);
   assert.match(read('console/DataTable.tsx'), /dir=\{typeof content === 'string' \? 'auto' : undefined\}/);
-  assert.match(read('console/shell/TopBar.tsx'), /className="c-masjid"[\s\S]{0,200}<bdi>\{name\}<\/bdi>/);
+  assert.match(read('console/shell/AppTabs.tsx'), /className="c-masjid"[\s\S]{0,200}<bdi>\{masjid\}<\/bdi>/);
 });

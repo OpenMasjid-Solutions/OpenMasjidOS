@@ -31,6 +31,9 @@ export const needsALook = (d: Device) => d.kind !== 'timetable' && (d.state === 
 /** "Display", as the top bar and the map call it. With every row starting "OpenMasjid", a narrow column can't tell two apps apart. */
 export const shortName = (app: { name: string }) => app.name.replace(/^OpenMasjid\s+/, '');
 
+/** What to say of an app that isn't running, as far as we know: Docker couldn't be asked about an unread one, so it may be fine. */
+export const offWords = (app: { unread?: true }) => (app.unread ? 'console.device.state.unknown' : 'console.apps.off');
+
 export function deviceRows(devices: Device[], links: DeviceLink[]): DeviceRow[] {
   const byKey = new Map(devices.map((d) => [d.key, d]));
   return devices

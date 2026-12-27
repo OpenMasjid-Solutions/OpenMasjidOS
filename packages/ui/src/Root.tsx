@@ -7,15 +7,17 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { CircleAlert } from 'lucide-react';
 import { trpc } from './lib/trpc';
 import { getCsrf } from './lib/session';
 import { errorText } from './lib/errors';
 import { setRemoteOpener, setRemoteSession } from './lib/apps';
-import { useToast } from './components/ToastProvider';
 import { AuthScreen } from './components/AuthScreen';
 import { ConsoleShell } from './console/shell/ConsoleShell';
+import { Button } from './console/Button';
+import { EmptyState } from './console/EmptyState';
 import { Skeleton } from './console/Skeleton';
-import { Splash } from './components/Splash';
+import { showToast } from './console/Toast';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MasjidMark } from './components/Glyphs';
 import { Dashboard } from './routes/Dashboard';
@@ -31,6 +33,7 @@ const Topology = lazy(() => import('./routes/Topology').then((m) => ({ default: 
 const Devices = lazy(() => import('./routes/Devices').then((m) => ({ default: m.Devices })));
 const Apps = lazy(() => import('./routes/Apps').then((m) => ({ default: m.Apps })));
 const ToAppPanel = lazy(() => import('./routes/Apps').then((m) => ({ default: m.ToAppPanel })));
+const OpenApp = lazy(() => import('./routes/OpenApp').then((m) => ({ default: m.OpenApp })));
 const Activity = lazy(() => import('./routes/Activity').then((m) => ({ default: m.Activity })));
 const Alerts = lazy(() => import('./routes/Alerts').then((m) => ({ default: m.Alerts })));
 // The primitive gallery. Lazy like every other non-Dashboard route, so it costs
@@ -51,7 +54,7 @@ export function Root() {
    * back within half a minute — which is exactly what someone does after an app
    * tells them to "press Open from the dashboard" — would skip the check and send
    * the same dead cookie again. A refetch with data already present does not show
-   * the splash or remount the sign-in screen, so a two-step sign-in in progress
+   * the loading screen or remount the sign-in screen, so a two-step sign-in in progress
    * (with the admin away in their authenticator app) keeps its place.
    */
   const me = trpc.auth.me.useQuery(undefined, {
@@ -64,11 +67,10 @@ export function Root() {
   });
   const utils = trpc.useUtils();
   const reload = () => utils.auth.me.invalidate();
-  const { toast } = useToast();
   const { t } = useTranslation();
   const location = useLocation();
 
-  if (me.isLoading) return <Splash />;
+  if (me.isLoading) return <Loading />;
   if (!me.data && me.isError) {
     return <Unreachable retrying={me.isFetching} onRetry={() => void me.refetch()} />;
   }
@@ -86,12 +88,12 @@ export function Root() {
   // one-use address the platform hands out (lib/apps.ts says why).
   setRemoteSession(data.remote === true, data.appOrigin ?? null);
   setRemoteOpener(
-    async (id) => (await utils.client.apps.openRemote.mutate({ id })).url,
+    async (id, to) => (await utils.client.apps.openRemote.mutate({ id, to })).url,
     // Our own server's message only when it IS one (it carries a tRPC code). Anything
     // else is the transport's — "Unable to transform response from server" for a
     // closed door, a JSON parse error for Cloudflare's 502 page while the core
     // restarts — and is no use to an admin.
-    (err) => toast(errorText(err, t('errors.openApp')), 'error'),
+    (err) => showToast(errorText(err, t('errors.openApp')), { tone: 'bad' }),
   );
 
   return (
@@ -116,6 +118,7 @@ export function Root() {
             <Route path="/devices" element={<Devices />} />
             <Route path="/apps" element={<Apps />} />
             <Route path="/apps/:id" element={<ToAppPanel />} />
+            <Route path="/open/:id" element={<OpenApp />} />
             <Route path="/activity" element={<Activity />} />
             <Route path="/alerts" element={<Alerts />} />
             <Route path="/files" element={<Files />} />
@@ -134,17 +137,29 @@ export function Root() {
   );
 }
 
+/** Until the first sign-in check is answered, which is usually too soon to see: what index.html already shows. */
+function Loading() {
+  const { t } = useTranslation();
+  return (
+    <div className="c-boot" role="status">
+      <b>OpenMasjidOS</b>
+      <span>{t('common.loading')}</span>
+    </div>
+  );
+}
+
 /** A page whose code could not be fetched — usually a dashboard updated since this tab loaded. */
 export function PageLoadFailed() {
   const { t } = useTranslation();
   return (
-    <div className="glass panel">
-      <div className="empty-state">
-        <p>{t('errors.pageLoad')}</p>
-        <button className="btn btn--primary" style={{ marginBlockStart: '1rem' }} onClick={() => window.location.reload()}>
-          {t('errors.reload')}
-        </button>
-      </div>
+    <div className="console">
+      <EmptyState
+        icon={CircleAlert}
+        title={t('errors.pageLoadTitle')}
+        action={<Button onClick={() => window.location.reload()}>{t('errors.reload')}</Button>}
+      >
+        {t('errors.pageLoad')}
+      </EmptyState>
     </div>
   );
 }
@@ -163,21 +178,20 @@ function Unreachable({ retrying, onRetry }: { retrying: boolean; onRetry: () => 
     return () => clearInterval(id);
   }, [onRetry]);
   return (
-    <div className="auth-wrap">
-      <div className="auth-card glass-raised" role="status">
-        <div className="auth-logo">
-          <MasjidMark size={48} />
+    <main className="signin">
+      <div className="signin__box console">
+        <div className="signin__brand">
+          <MasjidMark size={32} className="signin__mark" />
+          <span>OpenMasjidOS</span>
         </div>
-        <h1 className="page-title" style={{ textAlign: 'center', fontSize: '1.5rem' }}>
-          {t('auth.unreachableTitle')}
-        </h1>
-        <p className="page-sub" style={{ textAlign: 'center', marginBlockEnd: '1.25rem' }}>
-          {t('auth.unreachableBody')}
-        </p>
-        <button className="btn btn--primary btn--block" disabled={retrying} onClick={onRetry}>
-          {retrying ? t('auth.working') : t('auth.retryNow')}
-        </button>
+        <div className="signin__form" role="status">
+          <h1>{t('auth.unreachableTitle')}</h1>
+          <p>{t('auth.unreachableBody')}</p>
+        </div>
+        <Button kind="solid" busy={retrying} onClick={onRetry}>
+          {t('auth.retryNow')}
+        </Button>
       </div>
-    </div>
+    </main>
   );
 }

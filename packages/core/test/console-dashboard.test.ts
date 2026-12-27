@@ -12,9 +12,12 @@ import { createRequire } from 'node:module';
 const {
   appColours,
   arcs,
+  barPath,
+  emptySlot,
   fillRange,
   LIVE,
   linePath,
+  niceTicks,
   liveSlots,
   OTHER,
   RANGES,
@@ -25,6 +28,8 @@ const {
   timeWords,
   uptime,
 } = createRequire(__filename)(path.join(__dirname, '..', '..', 'ui', 'src', 'console', 'charts', 'math.ts')) as typeof import('../../ui/src/console/charts/math');
+
+const { money } = createRequire(__filename)(path.join(__dirname, '..', '..', 'ui', 'src', 'routes', 'dashboard', 'money.ts')) as typeof import('../../ui/src/routes/dashboard/money');
 
 const MIN = 60_000;
 const T0 = Date.UTC(2026, 0, 5, 12);
@@ -46,7 +51,7 @@ test('the little graph leaves the same gaps, and a resting server does not fill 
 });
 
 test('TIME BEFORE THE FIRST RECORD IS IN THE CHART AS NOT KNOWN, never as off', () => {
-  const slots = fillRange({ stepSec: 60, points: steps(1, 1, 0) }, '1h');
+  const slots = fillRange({ stepSec: 60, points: steps(1, 1, 0) }, '1h', emptySlot);
   assert.equal(slots.length, 60);
   assert.equal(slots[59]!.t - slots[0]!.t, 59 * MIN);
   assert.deepEqual(slots[0], { t: T0 - 57 * MIN, cpu: null, mem: null, disk: null, up: null });
@@ -57,14 +62,29 @@ test('TIME BEFORE THE FIRST RECORD IS IN THE CHART AS NOT KNOWN, never as off', 
     { state: 'down', weight: 1 },
   ]);
   assert.deepEqual({ outages, lastOff, since }, { outages: 1, lastOff: T0 + 2 * MIN, since: T0 });
-  assert.deepEqual(fillRange({ stepSec: 60, points: [] }, '1h'), []);
+  assert.deepEqual(fillRange({ stepSec: 60, points: [] }, '1h', emptySlot), []);
 });
 
 test('the uptime strip: off, off for part of it, and on, with an outage counted once however long', () => {
   const { spans, outages, lastOff, since } = uptime(steps(1, 0.4, 0, 0, 0.9, 1, 1, 0.5));
   assert.deepEqual(spans.map((s) => `${s.state} ${s.weight}`), ['up 1', 'partial 1', 'down 2', 'partial 1', 'up 2', 'partial 1']);
   assert.deepEqual({ outages, lastOff, since }, { outages: 2, lastOff: T0 + 7 * MIN, since: null });
-  assert.deepEqual(uptime(steps(1, 1)), { spans: [{ state: 'up', weight: 2 }], outages: 0, lastOff: null, since: null });
+  assert.deepEqual(uptime(steps(1, 1)), { spans: [{ state: 'up', weight: 2 }], outages: 0, lastOff: null, offUntil: null, since: null });
+  assert.equal(uptime([...steps(1, 0), { t: T0 + 2 * MIN, up: null }, { t: T0 + 3 * MIN, up: 0 }]).outages, 1, 'still off after a gap nobody measured is the same time');
+});
+
+test('WHERE A STEP IS HOURS LONG, THE COUNT IS "AT LEAST" AND ONLY THE DAY IS SAID, both days when it runs past midnight', () => {
+  const HOUR = 60 * MIN;
+  const every = (hours: number, ...ups: number[]) => ups.map((up, i) => ({ t: T0 + i * hours * HOUR, up }));
+  assert.equal(uptime(steps(1, 0)).offUntil, null, 'a minute is exact enough');
+  assert.equal(uptime(every(1, 1, 1)).offUntil, null, 'never off');
+  assert.equal(uptime(every(1, 1, 0.5, 1)).offUntil, T0 + 2 * HOUR - 1);
+  const { lastOff, offUntil } = uptime(every(4, 1, 0.9, 1)); // 16:00 to 20:00 UTC, two outages or ten
+  const day = (timezone: string, to = offUntil!) => timeWords(lastOff!, 'date', { clock24h: true, timezone }, to);
+  assert.equal(day('UTC'), 'Jan 5');
+  assert.match(day('Asia/Karachi'), /^Jan 5\s*–\s*6$/, '21:00 to 01:00 there');
+  assert.equal(day('Asia/Karachi', lastOff! + HOUR), 'Jan 5', 'a step still filling has not reached midnight');
+  assert.equal(day('UTC', lastOff! - HOUR), 'Jan 5', 'this browser’s clock is behind the server’s');
 });
 
 test('live figures: one place every five seconds, and a gap where nobody was looking', () => {
@@ -88,6 +108,33 @@ test('the labels run evenly from the first step to the last, in the masjid’s o
 
 const apps = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id, i) => ({ id, createdAt: `2026-01-0${i + 1}T00:00:00.000Z` }));
 
+test('THE NUMBERS AT THE SIDE ARE ROUND, REACH THE HIGHEST VALUE, AND GO BELOW ZERO WHEN AN AMOUNT DOES', () => {
+  assert.deepEqual(niceTicks(100), [0, 25, 50, 75, 100]);
+  assert.deepEqual(niceTicks(47), [0, 20, 40, 60]);
+  assert.deepEqual(niceTicks(180), [0, 50, 100, 150, 200]);
+  assert.deepEqual(niceTicks(9000, -2500), [-5000, 0, 5000, 10000]);
+  for (const [high, low] of [[1, 0], [13, 0], [999, -1], [123456, -98765]] as const) {
+    const ticks = niceTicks(high, low);
+    assert.ok(ticks[0]! <= low && ticks.at(-1)! >= high && ticks.includes(0), `${low} to ${high}: ${ticks}`);
+    assert.ok(ticks.length >= 3 && ticks.length <= 7, `${ticks}`);
+  }
+});
+
+test('a bar starts at zero and is rounded at its end only, up or down', () => {
+  assert.match(barPath(10, 8, 100, 40), /^M10\.0 100\.0V44\.0Q10\.0 40\.0 .*V100\.0Z$/);
+  assert.match(barPath(10, 8, 100, 130), /^M10\.0 100\.0V126\.0Q10\.0 130\.0 .*V100\.0Z$/);
+});
+
+test('MONEY IS WHOLE MINOR UNITS, and how many of those make one is the currency’s own', () => {
+  assert.match(money('usd', 2).say(125000), /^\$1,250\.00$/);
+  assert.match(money('jpy', 0).say(1250), /1,250$/);
+  assert.match(money('kwd', 3).say(12500), /12\.500$/);
+  assert.match(money('usd', 2).say(-2000), /^-\$20\.00$/, 'after refunds');
+  assert.equal(money('usd', 2).sign, '$');
+  assert.equal(money('kwd', 3).sign, 'KWD');
+  assert.equal(money('usd', 2).short(1500), '1.5K');
+});
+
 test('AN APP’S COLOUR GOES WITH THE APP: not with its size, its place in the list, or who else is measured', () => {
   const all = appColours(apps);
   assert.deepEqual([...all.values()], [1, 2, 3, 4, 5].map((n) => `var(--cat-${n})`).concat(OTHER, OTHER));
@@ -96,6 +143,11 @@ test('AN APP’S COLOUR GOES WITH THE APP: not with its size, its place in the l
   const size: Record<string, number | null> = { a: null, b: 5, c: 900, d: 1, e: 2 };
   const parts = shares(apps.slice(0, 5), (x) => size[x.id] ?? null, all);
   assert.deepEqual(parts.map((p) => [p.apps[0]!.id, p.color]), ['b', 'c', 'd', 'e'].map((id) => [id, all.get(id)]), 'one that was not measured moves nobody');
+  const ours = appColours(['companion', 'a', 'openmasjid-display', 'b', 'display', 'kiosk'].map((id, i) => ({ id, createdAt: `2026-01-0${i}` })));
+  assert.deepEqual(Object.fromEntries(ours), {
+    'openmasjid-display': 'var(--cat-1)', kiosk: 'var(--cat-4)', companion: 'var(--cat-5)', // the hues of their symbols
+    a: 'var(--cat-2)', b: 'var(--cat-3)', display: OTHER, // and everybody else what is left
+  });
 });
 
 test('the donut: apps past the fifth share one part, and one nobody could measure is in none of them', () => {

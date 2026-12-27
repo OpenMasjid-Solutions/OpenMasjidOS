@@ -5,9 +5,8 @@
  *
  * Theme = data-theme="dark|light" on <html>. Accent = data-accent="cyan|teal|sky|violet|gold"
  * on <html> (lib/prefs.ts). Components use these variables only: no raw colour outside this
- * file and wallpapers.css. test/theme-tokens.test.ts measures every text pair for WCAG AA.
+ * file. test/theme-tokens.test.ts measures every text pair for WCAG AA.
  */
-@import "./wallpapers.css";
 
 :root,
 [data-theme="dark"] {
@@ -15,23 +14,24 @@
 
   /* Surfaces, darkest to lightest */
   --bg: #131416;            /* page, rail, tables, bordered cards */
-  --surface-1: #1c1e21;     /* inputs, panel cards, idle chips */
-  --surface-2: #282b2f;     /* top bar, active tab, tags, tiles */
-  --surface-3: #30343a;     /* active segment inside a segmented control */
-  --row-hover: #1a1c1f;
+  --surface-1: #1d2023;     /* inputs, panel cards, idle chips */
+  --surface-2: #2a2d32;     /* top bar, active tab, tags, tiles */
+  --surface-3: #3a3f45;     /* active segment inside a segmented control */
+  --row-hover: #1b1e21;
   --row-selected: color-mix(in srgb, var(--accent) 11%, var(--bg));
 
-  /* Lines */
-  --line: #232528;          /* card borders, table rules, dividers */
-  --line-strong: #42474d;   /* outlined inputs, checkbox-adjacent boxes */
-  --control-line: #737c87;  /* checkbox and radio outline */
-  --grid-line: #2a2e32;     /* chart grid */
+  /* Lines. The first two part one thing from the next, so they are quiet but plainly there;
+     the third is the edge of something you can use, and is 3:1 on every surface. */
+  --line: #3b4046;          /* card borders, table rules, dividers */
+  --line-strong: #565d65;   /* under a table's head, round what floats, map tiles */
+  --control-line: #818a94;  /* inputs, quiet buttons, checkboxes */
+  --grid-line: #33383d;     /* chart grid */
 
   /* Text */
   --text-1: #f9fafa;        /* headings, table headers, values that matter */
   --text-2: #dee0e3;        /* body, table cells */
   --text-3: #b7bcc2;        /* secondary values, units */
-  --text-4: #8a929c;        /* hints, timestamps, offline rows */
+  --text-4: #949ca6;        /* hints, timestamps, offline rows */
   --text-disabled: #5d646d;
 
   /* Status. Plain is for text and dots, -fill for thin bars and lines,
@@ -57,19 +57,19 @@
 [data-theme="light"] {
   color-scheme: light;
   --bg: #ffffff;
-  --surface-1: #f4f5f6;
-  --surface-2: #e9ebee;
+  --surface-1: #f3f4f6;
+  --surface-2: #e5e8eb;
   --surface-3: #ffffff;
-  --row-hover: #f7f8f9;
+  --row-hover: #f4f6f8;
   --row-selected: color-mix(in srgb, var(--accent) 9%, var(--bg));
-  --line: #e4e6e9;
-  --line-strong: #c3c8ce;
-  --control-line: #8a929c;
-  --grid-line: #eceef0;
+  --line: #ced3d9;
+  --line-strong: #a9b0b9;
+  --control-line: #7a828c;
+  --grid-line: #dfe2e6;
   --text-1: #14171a;
   --text-2: #2b3036;
   --text-3: #50565e;
-  --text-4: #666d76;
+  --text-4: #5f666f;
   --text-disabled: #a2a8b0;
   --ok: #167a3a;       --ok-fill: #2fa252;
   --warn: #9a5b00;     --warn-fill: #e79613;
@@ -104,6 +104,12 @@
 [data-theme="light"][data-accent="sky"] { --accent: #0369a1; --accent-fill: #0369a1; }
 [data-theme="light"][data-accent="violet"] { --accent: #6d28d9; --accent-fill: #6d28d9; }
 [data-theme="light"][data-accent="gold"] { --accent: #855505; --accent-fill: #855505; }
+
+/* The symbol of each of our own apps (components/AppIcon.tsx), in the hue its slice has in a chart
+   (console/charts/math.ts). At least 3:1 on every surface; the drawing, not the colour, says which app it is. */
+:root,
+[data-theme="dark"] { --app-display: #5aa5f7; --app-donations: #2fc08d; --app-students: #e5ab2e; --app-kiosk: #b794f6; --app-companion: #f5824f; }
+[data-theme="light"] { --app-display: #1f66c0; --app-donations: #0d7a52; --app-students: #856404; --app-kiosk: #6b3fc4; --app-companion: #bd3f12; }
 
 /* Mixed from the accent, per theme so a pane with its own data-theme mixes its own. */
 :root,
@@ -157,138 +163,50 @@
 }
 
 /*
- * Old names, kept so pages that have not moved to the console yet pick up the new look.
- * The last work package deletes this block. Written per theme, not only on :root, so a
- * light pane inside a dark page (routes/DesignSystem.tsx) resolves its own colours.
- */
-:root,
-[data-theme="dark"],
-[data-theme="light"] {
-  --color-surface: var(--bg);
-  --color-surface-raised: var(--surface-1);
-  --color-surface-overlay: var(--surface-1);
-  --color-surface-hover: var(--row-hover);
-  --color-surface-shimmer: var(--surface-2);
-  --color-border: var(--line);
-  --color-ink: var(--text-1);
-  --color-ink-muted: var(--text-3);
-  --color-ink-faint: var(--text-4);
-  --color-primary: var(--accent);
-  --color-primary-hover: var(--accent);
-  --color-primary-muted: var(--accent-dim);
-  --color-primary-subtle: var(--accent-soft);
-  --color-accent: var(--accent);
-  --color-btn: var(--accent-fill);
-  --color-btn-hover: var(--accent-fill);
-  --color-on-primary: var(--on-accent);
-  --color-success: var(--ok);
-  --color-warning: var(--warn);
-  --color-danger: var(--bad);
-  --color-gold: var(--warn);
-  --color-gold-subtle: var(--accent-soft);
-  --radius-card: var(--r-sm);
-  --radius-button: var(--r-sm);
-  --font-display: var(--font);
-  --font-sans: var(--font);
-  --glass-bg: var(--bg);
-  --glass-bg-raised: var(--surface-1);
-  --glass-bg-inset: var(--surface-1);
-  --glass-border: var(--line-strong); /* the spec says --line, but it is the only edge an old text field has */
-  --glass-blur: 0px;
-  --glass-blur-strong: 0px;
-  --glass-blur-inset: 0px;
-  --glass-saturate: 100%;
-  --glass-saturate-strong: 100%;
-  --glass-shadow: none;
-  --glass-shadow-raised: none;
-  --glass-highlight: transparent;
-  --glass-glow: none;
-  --glass-tint: transparent;
-  --glint: transparent;
-  --glint-strong: transparent;
-  --glow-primary: none;
-  --glow-strength: 0;
-  --lift-y: 0px;
-  --tilt-max: 0deg;
-  --pattern-opacity: 0;
-  --dur-micro: var(--t-fast);
-  --dur-settle: var(--t-panel);
-  --ease-settle: var(--ease);
-
-  /* Not in the spec's list, but in use: the "needs review" wash and its ink, the ink on a
-     filled danger button, and the room every page leaves under the floating dock. */
-  --color-danger-subtle: color-mix(in srgb, var(--bad-fill) 12%, var(--bg));
-  --color-danger-ink: var(--bad);
-  --color-on-danger: var(--bg);
-  --dock-clearance: calc(8rem + env(safe-area-inset-bottom, 0px));
-}
-
-/* The old switch when it is off. Its track was the colour of the panel it sits on. Goes with
-   the aliases above. */
-:root .toggle:not(.is-on) { background: var(--control-line); }
-
-/*
  * shadcn semantic bridge — shared by both themes.
  *
- * shadcn/ui components are written against a fixed set of semantic names
- * (`bg-background`, `text-muted-foreground`, `border-input`, `ring-ring`…), and
- * they are not configurable per component. Rather than rename 62 tokens and
- * 1,711 lines of CSS, this block maps those names onto the tokens we already
- * have. Every entry is a `var()` indirection — NO literal colour is defined
- * here, so `tokens.css` above stays the single source of truth for values.
+ * shadcn/ui components are written against a fixed set of names (`bg-background`,
+ * `text-muted-foreground`, `border-input`, `ring-ring`…), so this maps those names onto the
+ * tokens above. Every entry is a `var()`: NO literal colour is defined here.
  *
- * One block, whose selector names both themes: each entry points at a token that
- * already flips with `data-theme`, so there is no second copy to forget.
+ * One block, whose selector names both themes: each entry points at a token that already
+ * flips with `data-theme`, so there is no second copy to forget, and a light pane inside a
+ * dark page (routes/DesignSystem.tsx) resolves its own colours.
  *
- * The names are UNPREFIXED (`--primary`, `--border`) while the old aliases above are
- * `--color-*`, so the two can coexist. The one exception is shadcn's `accent`: it means
- * the subtle background a row takes on hover, and `--accent` above is the colour the
- * admin picked. So it is `--shadcn-accent` here, and index.css maps `bg-accent` to it;
- * sharing the name would paint every highlighted menu row in solid cyan.
- *
- * `--primary` is the filled button, so it follows `--color-btn`.
+ * The one name that is not shadcn's own is `--shadcn-accent`: shadcn's `accent` is the subtle
+ * background a row takes on hover, and `--accent` above is the colour the admin picked.
+ * index.css maps `bg-accent` to it; sharing the name would paint every highlighted menu row
+ * in solid cyan.
  */
 :root,
 [data-theme="dark"],
 [data-theme="light"] {
-  --background: var(--color-surface);
-  --foreground: var(--color-ink);
-  --card: var(--color-surface-raised);
-  --card-foreground: var(--color-ink);
-  --popover: var(--color-surface-overlay);
-  --popover-foreground: var(--color-ink);
-  --primary: var(--color-btn);
-  --primary-foreground: var(--color-on-primary);
-  --secondary: var(--color-surface-overlay);
-  --secondary-foreground: var(--color-ink);
-  --muted: var(--color-surface-raised);
-  --muted-foreground: var(--color-ink-muted);
+  --background: var(--bg);
+  --foreground: var(--text-1);
+  --card: var(--surface-1);
+  --card-foreground: var(--text-1);
+  --popover: var(--surface-1);
+  --popover-foreground: var(--text-1);
+  --primary: var(--accent-fill);
+  --primary-foreground: var(--on-accent);
+  --secondary: var(--surface-1);
+  --secondary-foreground: var(--text-1);
+  --muted: var(--surface-1);
+  --muted-foreground: var(--text-3);
   --shadcn-accent: var(--surface-2);
-  --shadcn-accent-foreground: var(--color-ink);
-  --destructive: var(--color-danger);
-  --destructive-foreground: var(--color-on-danger);
-  --border: var(--color-border);
+  --shadcn-accent-foreground: var(--text-1);
+  --destructive: var(--bad);
+  --destructive-foreground: var(--bg);
+  --border: var(--line);
   --input: var(--control-line);
-  --ring: var(--color-primary);
-  --radius: var(--radius-button);
-  /* Type aliases so index.css can map Tailwind's --font-sans/--font-display
-     without naming itself on both sides of the assignment. */
-  --font-body: var(--font-sans);
-  --font-heading: var(--font-display);
+  --ring: var(--accent);
+  --radius: var(--r-sm);
 }
 
-/* Smooth theme transition.
- * Scoped to the surfaces and text that actually re-colour on a theme flip,
- * rather than every node in the tree (which put a 4-prop transition — including
- * the paint-heavy box-shadow — on SVG internals, spacers, motion wrappers, etc.
- * permanently). Same fade for the surfaces that already animated; just no longer
- * a universal selector. */
+/* Smooth theme transition, on the surfaces and text that re-colour when the theme flips.
+ * Not a universal selector: that put a transition on every SVG path and spacer for good. */
 body,
-h1, h2, h3, h4, p, a, span, small, label, button, input, select, textarea, pre,
-.glass, .glass-raised, .glass-inset, .glass-dock,
-.btn, .panel, .input, .select, .icon-btn,
-.tag, .toast, .dock-item, .card, .stat-card, .app-card, .app-icon,
-.page-title, .page-sub, .section-title, .panel-title, .hint {
+h1, h2, h3, h4, p, a, span, small, label, button, input, select, textarea, pre {
   transition:
     background-color 0.2s ease,
     border-color 0.2s ease,

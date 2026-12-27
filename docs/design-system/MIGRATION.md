@@ -3,6 +3,10 @@
 
 # Design-system migration log
 
+> **A record of the 2026 migration, not of how the dashboard looks now.** The console redesign has since
+> removed the wallpapers, the frosted glass, the dock, the app cards and the second typeface. How it looks
+> today: [THEMING.md](../THEMING.md).
+
 OpenMasjidOS is the reference implementation. Every other app inherits the same package, theme
 and primitives — see [CONSUMING.md](./CONSUMING.md).
 

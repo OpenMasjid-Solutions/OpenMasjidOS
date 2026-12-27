@@ -448,7 +448,7 @@ finished. Nothing was changed.*, or *OpenMasjidOS is being updated right now. Pl
 app once it has finished. Nothing was changed.* Two different apps can still be updated at once.
 
 Each counts as under way **until OpenMasjidOS has actually restarted**, not just until it has
-handed the restart over: the old OpenMasjidOS goes on running for about twelve seconds after that,
+handed the restart over: the old OpenMasjidOS goes on running for a few seconds after that,
 and work started in those seconds used to be cut off by the restart. In those last moments,
 whatever is held back says so plainly — *OpenMasjidOS is restarting to finish an update. Please
 try again in a minute or two. Nothing was changed.*, or *OpenMasjidOS is restarting to finish
@@ -661,8 +661,8 @@ These are known and accepted, not overlooked.
   there, open in the same browser, none of which gets it into the dashboard:
   - sign the dashboard out, or make wrong sign-in attempts that lock your connection out for
     fifteen minutes — a nuisance, not a way in;
-  - change how the dashboard looks in that browser — theme, wallpaper, the apps pinned to the dock
-    — which are kept in the browser, not on the box;
+  - change how the dashboard looks in that browser — its theme and colour — which is kept in the
+    browser, not on the box;
   - show a fake sign-in page that sits at the same address as the real one. The real one is only
     ever at the address itself, `https://omos.example.org/`, with nothing after the name; never
     type your password and code into a page under an app's path.
@@ -846,7 +846,7 @@ Each of these is accepted, and none reaches anything that needs the key:
   lockout (`auth/ip-lockout.ts`), which can lock the admin out of signing in from outside for
   fifteen minutes. A nuisance, not access.
 - **Write this origin's `localStorage`**, which on the remote dashboard holds only display
-  preferences (`lib/prefs.ts`: theme, accent, wallpaper, pinned apps, each looked up in a fixed
+  preferences (`lib/prefs.ts`: theme, accent, clock, each looked up in a fixed
   table or rendered through React) — the look of the dashboard in that browser.
 - **Show a convincing fake sign-in page** at the same address as the real one. On a separate
   hostname a phishing page would have had to sit at a different name; here it sits at a different
@@ -1206,8 +1206,7 @@ loading its page from the dashboard would only be refused.
 
 ## What a stranger can make the box read
 
-The dashboard listener accepts 25 MB of JSON, because a signed-in admin uploads wallpapers and
-pastes compose files. Handing it the internet's requests unread made that available to anyone who
+The dashboard listener accepts 25 MB of JSON, because a signed-in admin pastes compose files. Handing it the internet's requests unread made that available to anyone who
 could reach the sign-in page — a handful of concurrent 25 MB posts is a memory-exhaustion attack on
 a Raspberry Pi running as root, and when that process dies so does every public page the masjid
 serves. A stranger needs to send a sign-in and a code: a few hundred bytes. So:
@@ -1537,9 +1536,9 @@ the restore off part-way and left every app stopped.
 milliseconds more keep the key held, released by an `unref`'d timer; a failure (a throw) never
 holds. `runUpdate` holds for `restarting`, `runRestore` for `restarting` and
 `restarting-with-problems`, each for `HOLD_UNTIL_REPLACED_MS` (5 minutes). The old core goes on
-running for about 12 seconds after handing its replacement to the helper — the helper's
-`sleep 2`, then compose's 10-second stop timeout, because the core runs `node` as PID 1 (the
-image's entrypoint) with no SIGTERM handler, so the signal is ignored — and releasing the lock at
+running for a few seconds after handing its replacement to the helper — about 12 when a review
+found this, because the core ignored the signal to stop until it was killed; since then it saves
+its history and stops at once (`saveOnStop`) — and releasing the lock at
 the hand-off accepted a restore, an app update or a second core update in that gap, which the
 replacement then killed part-way: a review launched three helpers at once, and cut a restore off
 with one app's data half put back and every app left stopped. The new core starts with no locks,
@@ -1677,7 +1676,7 @@ channel switch said *"Now updating OpenMasjidOS itself"* over an OS step that ch
   text boxes keep what was typed, to be corrected.
 - **From outside** the panel locks the tunnel's own controls: its switch, the apps' address, the
   token, Save and Remove (`disabled={remote}`, `isRemoteSession()` from `auth.me` → `remote`).
-  Turning remote administration off stays available there, behind a `ConfirmDialog`; on the LAN it
+  Turning remote administration off stays available there, behind a `Confirm`; on the LAN it
   is one click, because there it does not cut off the connection in use. These locks are the
   screen's: the server still accepts an address, the switch and Remove from outside, and refuses
   only a different token. Turning remote administration on is always the explanatory dialog.

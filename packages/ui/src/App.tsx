@@ -6,9 +6,8 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { trpc } from './lib/trpc';
 import { makeTrpcClient } from './lib/trpcClient';
+import { isSignedOut } from './lib/errors';
 import { clearCsrf } from './lib/session';
-import { SceneBackground } from './components/SceneBackground';
-import { ToastProvider } from './components/ToastProvider';
 import { LeaveGuard } from './console/LeaveGuard';
 import { Toaster } from './console/Toast';
 import { PageLoadFailed, Root } from './Root';
@@ -45,20 +44,12 @@ const router = createBrowserRouter([
     ),
     // Without one the router shows its own, with the error's stack in it.
     errorElement: (
-      <div className="auth-wrap">
+      <div className="signin">
         <PageLoadFailed />
       </div>
     ),
   },
 ]);
-
-// True when a tRPC error means "not signed in" (expired session, or a missing/
-// stale dashboard key). We read a couple of shapes the client may expose.
-function isUnauthorized(err: unknown): boolean {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TRPCClientError shape isn't statically known here
-  const e = err as any;
-  return e?.data?.code === 'UNAUTHORIZED' || e?.shape?.data?.code === 'UNAUTHORIZED';
-}
 
 export function App() {
   const [queryClient] = useState(() => {
@@ -66,7 +57,7 @@ export function App() {
     // On any "not signed in" response, drop the dashboard key and re-check auth
     // so the gate falls back to the login screen instead of showing dead data.
     const onError = (err: unknown) => {
-      if (!isUnauthorized(err)) return;
+      if (!isSignedOut(err)) return;
       clearCsrf();
       holder.qc?.invalidateQueries({
         predicate: (q) => {
@@ -96,9 +87,8 @@ export function App() {
           deliver it. That stylesheet's `@media (prefers-reduced-motion: reduce)` block
           collapses CSS animation and transition durations — but Motion animates by writing
           inline styles from JavaScript, which no CSS duration override can reach. So every
-          spring in the app (modal scale + blur, the splash rotate, the staggered card
-          entrances in lib/motion.ts) kept running at full amplitude for someone who had
-          explicitly asked the OS for less.
+          slide in the app (the detail panel) kept running at full amplitude for someone who
+          had explicitly asked the OS for less.
 
           Motion's own default is `reducedMotion: "never"` — it ignores the preference
           unless told, and the omission is invisible to anyone who has not set it.
@@ -107,10 +97,7 @@ export function App() {
           asks for. One wrapper, at the top, so no component has to remember.
         */}
         <MotionConfig reducedMotion="user">
-          <SceneBackground />
-          <ToastProvider>
-            <RouterProvider router={router} />
-          </ToastProvider>
+          <RouterProvider router={router} />
           <Toaster />
         </MotionConfig>
       </QueryClientProvider>

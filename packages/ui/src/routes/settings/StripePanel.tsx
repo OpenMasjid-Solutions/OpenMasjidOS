@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CreditCard } from 'lucide-react';
 import { trpc } from '../../lib/trpc';
@@ -16,6 +16,7 @@ import { Notice } from '../../console/Notice';
 import { StatusDot } from '../../console/StatusDot';
 import { Tag } from '../../console/Tag';
 import { showToast } from '../../console/Toast';
+import { markUnsaved } from '../../console/unsaved';
 import { CardTitle, Loaded } from './shared';
 
 type StripeAccount = RouterOutputs['stripe']['list'][number];
@@ -202,6 +203,7 @@ function StripeAccountForm({ account, isFirst, onClose }: {
   });
   const typed =
     label !== (account?.label ?? '') || publishableKey !== (account?.publishableKey ?? '') || !!secretKey || !!webhookSecret || ticked !== null;
+  useEffect(() => (typed ? markUnsaved() : undefined), [typed]);
 
   function submit() {
     save.mutate({

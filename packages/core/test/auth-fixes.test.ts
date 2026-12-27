@@ -73,7 +73,8 @@ test('A WHATSAPP NUMBER THAT IS NOT A WHOLE NUMBER IS REFUSED — it used to cle
     email: 'admin@masjid.test',
     phone: '15550101234',
   });
-  for (const typed of ['+1 555 010', '1234567', '+1 555 010 1234 5678 9']) {
+  // With +92 picked and only a 5 typed, or a pasted +44 and nothing after it, it was still cleared.
+  for (const typed of ['+1 555 010', '1234567', '+1 555 010 1234 5678 9', '925', '+44', '971', '1']) {
     await assert.rejects(me.updateProfile({ phone: typed }), NOT_A_NUMBER, typed);
     assert.equal(store.getAdminPhone(), '15550101234', `${typed} changed the number on file`);
   }
@@ -81,9 +82,10 @@ test('A WHATSAPP NUMBER THAT IS NOT A WHOLE NUMBER IS REFUSED — it used to cle
   assert.equal((await me.updateProfile({ name: 'admin' })).email, 'admin@masjid.test');
 });
 
-test('an empty phone field, or one holding only its dial code, clears the number', async () => {
+test('an empty phone field clears the number', async () => {
+  // A country chosen with no number after it is sent as empty: phone-format.test.ts.
   const me = caller(sessions.createSession('admin', sessions.currentCredential()));
-  for (const cleared of ['', '1', '+44', '971']) {
+  for (const cleared of ['', '  ']) {
     await me.updateProfile({ phone: '+1 555 010 1234' });
     assert.equal((await me.updateProfile({ phone: cleared })).phone, '', JSON.stringify(cleared));
     assert.equal(store.getAdminPhone(), '', JSON.stringify(cleared));

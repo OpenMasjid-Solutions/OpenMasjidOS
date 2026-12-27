@@ -316,6 +316,160 @@ test("A STRIPE KEY JUST SAVED SHOWS ITS OWN STATUS, NOT THE OLD KEY'S", async ()
   );
 });
 
+// ── the masjid's own details (Settings → Masjid profile) ─────────────────────────
+
+const EMPTY = { name: '', address: '', timezone: '', currency: '', email: '', phone: '', website: '', latitude: null, longitude: null };
+const settingsStore = req('../src/settings/store') as typeof import('../src/settings/store');
+const { settingsRouter } = req('../src/trpc/routers/settings') as typeof import('../src/trpc/routers/settings');
+const saveMasjid = (p: Partial<Record<keyof typeof EMPTY, unknown>>) =>
+  settingsRouter.createCaller(dashboardContext()).saveMasjid({ ...EMPTY, ...p } as never);
+
+test("AN APP READS THE MASJID'S DETAILS WITH ITS OWN SECRET, AND NOTHING ELSE DOES", async (t) => {
+  fabric.__resetFabricRateForTests();
+  const PLAIN = `plain-secret-${'q'.repeat(40)}`;
+  installApp('plain', PLAIN, {}); // it asked for nothing in its manifest
+  const app = await fabricServer();
+  const ask = (headers: Record<string, string>) => app.inject({ method: 'GET', url: '/api/fabric/masjid', remoteAddress: BUS, headers });
+  const said: string[] = [];
+  for (const way of ['log', 'warn', 'error', 'info'] as const) t.mock.method(console, way, (...a: unknown[]) => void said.push(a.join(' ')));
+  try {
+    for (const headers of [{}, { 'x-openmasjid-app-secret': '' }, { 'x-openmasjid-app-secret': `${PLAIN}x` }]) {
+      assert.equal((await ask(headers as Record<string, string>)).statusCode, 403);
+    }
+    const mine = { 'x-openmasjid-app-secret': PLAIN };
+    assert.deepEqual((await ask(mine)).json(), { v: 1, ...EMPTY, hasLogo: false }, 'a new install says nothing is filled in');
+
+    const env = path.join(DATA, 'apps', 'plain', '.env');
+    fs.writeFileSync(env, 'CURRENCY=usd\n');
+    const before = fs.readFileSync(path.join(DATA, 'apps', 'plain', 'meta.json'), 'utf8');
+    await saveMasjid({ name: 'Masjid An-Noor', timezone: 'Europe/London', currency: 'GBP', phone: '+44 20 7946 0958', latitude: 51.5, longitude: -0.12 });
+    const r = await ask({ ...mine, origin: 'http://192.168.1.50:8080' });
+    assert.deepEqual(r.json(), {
+      v: 1,
+      ...EMPTY,
+      name: 'Masjid An-Noor',
+      timezone: 'Europe/London',
+      currency: 'gbp',
+      phone: '+442079460958',
+      latitude: 51.5,
+      longitude: -0.12,
+      hasLogo: false,
+    });
+    assert.equal(r.headers['access-control-allow-origin'], undefined, 'contact details are not for a page');
+    assert.equal(fs.readFileSync(env, 'utf8'), 'CURRENCY=usd\n', "saving it wrote into an app's settings");
+    assert.equal(fs.readFileSync(path.join(DATA, 'apps', 'plain', 'meta.json'), 'utf8'), before);
+    assert.doesNotMatch(said.join('\n'), /Noor|7946|London/, 'and none of it is in the log');
+
+    // Read by the next start, and a file from before there was one has none.
+    settingsStore.reloadSettings();
+    assert.equal(settingsStore.getSettings().masjid.name, 'Masjid An-Noor');
+    fs.writeFileSync(path.join(DATA, 'config', 'settings.json'), '{"allowCustomApps":true}');
+    settingsStore.reloadSettings();
+    assert.deepEqual(settingsStore.getSettings().masjid, EMPTY);
+    assert.deepEqual((await ask(mine)).json(), { v: 1, ...EMPTY, hasLogo: false });
+  } finally {
+    settingsStore.updateSettings({ masjid: EMPTY });
+    await app.close();
+  }
+});
+
+test("THE MASJID'S DETAILS ARE CHECKED, and every one may be left empty", async () => {
+  assert.deepEqual(await saveMasjid({}), EMPTY);
+  assert.deepEqual(
+    await saveMasjid({
+      name: '  مسجد النور  ',
+      address: '12 High Street, Leeds',
+      timezone: 'Asia/Karachi',
+      currency: ' PKR ',
+      email: ' office@example.org ',
+      phone: '+1 (555) 010-1234',
+      website: 'www.example.org/visit',
+      latitude: -90,
+      longitude: 180,
+    }),
+    {
+      name: 'مسجد النور',
+      address: '12 High Street, Leeds',
+      timezone: 'Asia/Karachi',
+      currency: 'pkr',
+      email: 'office@example.org',
+      phone: '15550101234',
+      website: 'https://www.example.org/visit',
+      latitude: -90,
+      longitude: 180,
+    },
+  );
+
+  const kept = settingsStore.getSettings().masjid;
+  const bad: Array<[Partial<Record<keyof typeof EMPTY, unknown>>, RegExp]> = [
+    [{ name: 'x'.repeat(121) }, /^The name is too long/],
+    [{ name: 'Masjid\u0000An-Noor' }, /^The name has a character/],
+    [{ address: '12 High Street\nLeeds' }, /^The address has a character/],
+    [{ timezone: 'Mars/Olympus' }, /time zone/],
+    [{ timezone: '+05:30' }, /time zone/],
+    [{ currency: 'pounds' }, /^The currency is three letters/],
+    [{ currency: '£' }, /^The currency is three letters/],
+    [{ email: 'office@' }, /valid email/],
+    [{ phone: '0113 496 0000' }, /country code/],
+    [{ phone: '4412' }, /check the country code and the number/], // +44 was picked: it is not the code that is missing
+    [{ phone: '925' }, /check the country code and the number/], // this one was dropped, and the page said "saved"
+    [{ website: 'ftp://example.org' }, /website/],
+    [{ website: 'javascript:alert(1)' }, /website/],
+    [{ website: 'https://someone:secret@example.org' }, /website/],
+    [{ website: 'example' }, /website/],
+    [{ website: 'https://example.org/"><b>' }, /website/],
+    [{ latitude: 90.1, longitude: 0 }, /^The latitude is a number between -90 and 90/],
+    [{ latitude: 0, longitude: -181 }, /^The longitude is a number between -180 and 180/],
+    [{ latitude: '51.5', longitude: 0 }, /^The latitude is a number/],
+    [{ latitude: 51.5 }, /both the latitude and the longitude/],
+    [{ longitude: 0 }, /both the latitude and the longitude/],
+  ];
+  for (const [patch, says] of bad) {
+    await assert.rejects(saveMasjid(patch), (error: never) => {
+      // As the page gets it: the words, and which box they belong beside. Half a pair belongs to neither.
+      const { message, data } = settingsRouter._def._config.errorFormatter({
+        error,
+        shape: { message: 'raw', code: -32600, data: { code: 'BAD_REQUEST', httpStatus: 400 } },
+        type: 'mutation',
+        path: 'saveMasjid',
+        input: patch,
+        ctx: undefined,
+      });
+      assert.match(message, says, JSON.stringify(patch));
+      assert.doesNotMatch(message, /[—–]/);
+      const box = Object.keys(patch).find((k) => k !== 'latitude' || message.includes(k));
+      assert.deepEqual(data.fields, message.includes('both') ? {} : { [box!]: message }, JSON.stringify(patch));
+      return true;
+    });
+  }
+  assert.deepEqual(settingsStore.getSettings().masjid, kept, 'a refused save changes nothing');
+  await saveMasjid({});
+});
+
+test('TWO WRONG BOXES ARE BOTH NAMED, and a refusal that is not about a box names none', async () => {
+  const fieldsOf = async (call: Promise<unknown>) => {
+    const error = (await call.then(() => assert.fail('it was accepted'), (e: unknown) => e)) as never;
+    const shape = { message: 'raw', code: -32600, data: { code: 'BAD_REQUEST', httpStatus: 400 } } as const;
+    return settingsRouter._def._config.errorFormatter({ error, shape, type: 'mutation', path: 'saveMasjid', input: {}, ctx: undefined }).data.fields;
+  };
+  assert.deepEqual(Object.keys(await fieldsOf(saveMasjid({ email: 'bad', latitude: 999, longitude: 0 }))).sort(), ['email', 'latitude']);
+  const signedOut = settingsRouter.createCaller({ ...(dashboardContext() as object), username: null } as never);
+  assert.deepEqual(await fieldsOf(signedOut.get()), {});
+});
+
+test('SAVING ONE FIELD OF THE PROFILE LEAVES THE OTHERS AS ANOTHER DEVICE SAVED THEM', async () => {
+  // The page sent all of it: one left open since before put the old email and number back.
+  await saveMasjid({ name: 'Masjid A', email: 'new@example.org', phone: '447700900999', latitude: 53.8, longitude: -1.5 });
+  const part = settingsRouter.createCaller(dashboardContext()).saveMasjid;
+  const now = { ...EMPTY, name: 'Masjid B', email: 'new@example.org', phone: '447700900999', latitude: 53.8, longitude: -1.5 };
+  assert.deepEqual(await part({ name: 'Masjid B' }), now, 'and the answer is all of it, for the page to show');
+  // Half of a place is no place, whatever the other half on file is.
+  for (const half of [{ latitude: 51.5 }, { longitude: 0 }, { latitude: null }, { latitude: null, longitude: 0 }])
+    await assert.rejects(part(half), /both the latitude and the longitude/, JSON.stringify(half));
+  assert.deepEqual(await part({ latitude: null, longitude: null }), { ...now, latitude: null, longitude: null });
+  await saveMasjid({});
+});
+
 // ── the address monitor ─────────────────────────────────────────────────────────
 
 const POSIX_ONLY = { skip: process.platform === 'win32' ? 'needs a POSIX shell for the fake docker — run the suite in WSL' : false } as const;

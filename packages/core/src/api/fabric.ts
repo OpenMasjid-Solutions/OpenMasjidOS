@@ -12,7 +12,7 @@
  *                                 cross-origin page can't read another user's
  *                                 auth status. Bound to the calling app's identity.
  *   GET /api/public/appearance  — the dashboard's presentation prefs (theme,
- *                                 wallpaper, accent, lang) so an app can match
+ *                                 accent, lang) so an app can match
  *                                 the masjid's look. No masjid data, low
  *                                 sensitivity → public + CORS so an app's
  *                                 browser can poll it for live theme changes.
@@ -462,6 +462,28 @@ export function registerFabric(server: FastifyInstance): void {
     };
   });
 
+  // The masjid's own details (Settings → Masjid profile), for an app to start its own fields
+  // with. Any app with its secret may ask. They are contact details: never logged, no CORS.
+  server.get('/api/fabric/masjid', async (req, reply) => {
+    const { app, limited } = fabricCaller(req);
+    if (limited) return reply.code(429).send({ error: 'Too many requests.' });
+    if (!app) return reply.code(403).send({ error: "This app is not allowed to read the masjid's details." });
+    const { name, address, timezone, currency, email, phone, website, latitude, longitude } = getSettings().masjid;
+    return {
+      v: 1,
+      name,
+      address,
+      timezone,
+      currency,
+      email,
+      phone: phone && `+${phone}`, // stored as digits, as every number here is
+      website,
+      latitude,
+      longitude,
+      hasLogo: hasLogo(),
+    };
+  });
+
   // A2 — public presentation prefs, readable cross-origin by apps. `logo` is the
   // path to the masjid logo (empty when none set); an app resolves it against the
   // same origin it fetched appearance from, so it can brand its own pages/receipts.
@@ -470,8 +492,10 @@ export function registerFabric(server: FastifyInstance): void {
     return {
       v: 1,
       theme: a.theme,
-      wallpaper: a.wallpaper,
-      wallpaperImage: a.wallpaperImage,
+      // There are no wallpapers. Said out loud, not left out: an app may have kept the
+      // picture it was last given, and this is what clears it.
+      wallpaper: 'none',
+      wallpaperImage: '',
       accent: a.accent,
       lang: a.lang,
       logo: hasLogo() ? '/api/public/logo' : '',

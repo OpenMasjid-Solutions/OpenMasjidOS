@@ -3,6 +3,10 @@
 
 # OpenMasjidOS — React Bits Pro migration audit
 
+> **A record of September 2026, not of how the dashboard looks now.** The console redesign has since
+> removed the wallpapers, the frosted glass, the dock, the app cards and the second typeface. How it looks
+> today: [THEMING.md](../THEMING.md).
+
 OpenMasjidOS is the self-hosted **platform** a masjid runs on its own hardware: a Node/Fastify +
 tRPC daemon (`packages/core`) that manages Docker apps, and a single-page dashboard
 (`packages/ui`) that the daemon also serves as static assets. It is **not** the masjid-facing

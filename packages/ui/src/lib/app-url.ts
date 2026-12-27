@@ -39,6 +39,39 @@ export interface OpenableApp {
  *  is only a choice. `cf` is `cloudflare.status`; not known yet is not "no". */
 export const sharesOnline = (cf?: { enabled: boolean; domain: string }) => !cf || (cf.enabled && !!cf.domain);
 
+/**
+ * May a link ask for this place inside an app? The server's own rule (core apps/paths.ts
+ * `isAppTarget`), copied because this bundle takes no server code: test/jump-links.test.ts
+ * holds the two together.
+ */
+export function isAppTarget(to: string): boolean {
+  return (
+    to.length <= 2048 &&
+    /^\/(?:[\w~-][\w.~-]*(?:\/[\w~-][\w.~-]*)*\/?)?(?:\?[\x21-\x7e]*)?$/.test(to) &&
+    !/[\\#]|\/\//.test(to)
+  );
+}
+
+/**
+ * What a link to `/open/<app>?to=` can do: go there, or the reason it can't. `app`: the installed one.
+ *
+ * From outside it only ASKS. Going there signs this browser in to that app, on an address every
+ * app shares, so a page of one app could send the admin round the others and then act in them.
+ * None can press the button: the dashboard refuses to be framed, and cuts itself off from
+ * whatever opened it.
+ */
+export function openStep(
+  app: (OpenableApp & { running: boolean }) | undefined,
+  to: string,
+  remote: boolean,
+): 'go' | 'ask' | 'missing' | 'off' | 'no-page' | 'bad-place' {
+  if (!app) return 'missing';
+  if (!app.running) return 'off'; // before its page: one that is off has no port to show for it
+  if (app.openPort == null) return 'no-page';
+  if (!isAppTarget(to)) return 'bad-place';
+  return remote ? 'ask' : 'go';
+}
+
 export interface Viewpoint {
   /** This dashboard is the remote one (auth.me → remote, which follows the front
    *  door's hand-over, not a header). */

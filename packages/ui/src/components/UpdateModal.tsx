@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * One-click live updater: opening this modal starts the update and streams it.
+ * One-click live updater: opening this dialog starts the update and streams it.
  * When the core restarts (the WS drops), it waits for the new version to come
  * back online, then offers a reload — so an admin never touches a terminal.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal } from './Modal';
+import { Button } from '../console/Button';
+import { Dialog } from '../console/Dialog';
 import { LogStream } from './LogStream';
 import { getCsrf } from '../lib/session';
 
@@ -118,52 +119,49 @@ export function UpdateModal({
     set(cameBackSame ? 'same' : 'unsure');
   }
 
-  const finished = (text: string, primary: boolean) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-      <span>{text}</span>
-      {primary ? (
-        <button className="btn btn--primary" onClick={() => window.location.reload()}>
-          {t('update.reload')}
-        </button>
-      ) : (
-        <button className="btn" onClick={onClose}>
-          {t('common.close')}
-        </button>
-      )}
-    </div>
-  );
+  // How it ended, once it has: everything but an update still under way.
+  const ended =
+    phase === 'unreachable'
+      ? t('update.unreachable')
+      : phase === 'unchanged'
+        ? t('update.unchanged')
+        : phase === 'unsure'
+          ? t('update.unsure')
+          : phase === 'same'
+            ? t('update.same', { version: newVersion })
+            : phase === 'done'
+              ? newVersion
+                ? t('update.done', { version: newVersion })
+                : t('update.doneGeneric')
+              : null;
 
   return (
     // Locked until the update has finished. Leaving mid-update and pressing Update again
     // started a SECOND one over the first — two helpers recreating the same container,
     // which is how a masjid's box stopped coming back at all. The server refuses a second
     // run regardless (system/update-lock.ts); this stops the admin reaching for it.
-    <Modal
+    <Dialog
       open={open}
       onClose={onClose}
-      wide
       locked={phase === 'running' || phase === 'restarting'}
       title={t('update.title')}
+      actions={
+        <>
+          <Button kind="quiet" disabled={ended === null} onClick={onClose}>
+            {t('common.close')}
+          </Button>
+          {ended !== null && phase !== 'unchanged' && phase !== 'unreachable' && (
+            <Button kind="solid" onClick={() => window.location.reload()}>
+              {t('update.reload')}
+            </Button>
+          )}
+        </>
+      }
     >
-      {open && <LogStream wsPath="/api/update" onClosed={onClosed} />}
-      {(phase === 'running' || phase === 'restarting') && (
-        <p className="hint" style={{ marginTop: '0.6rem' }}>
-          {t('update.dontClose')}
-        </p>
-      )}
-      <div style={{ marginTop: '0.85rem', minHeight: '2rem' }}>
-        {phase === 'restarting' && (
-          <p style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span className="status-dot" /> {t('update.restarting')}
-          </p>
-        )}
-        {phase === 'unchanged' && finished(t('update.unchanged'), false)}
-        {phase === 'unreachable' && finished(t('update.unreachable'), false)}
-        {phase === 'unsure' && finished(t('update.unsure'), true)}
-        {phase === 'same' && finished(t('update.same', { version: newVersion }), true)}
-        {phase === 'done' &&
-          finished(newVersion ? t('update.done', { version: newVersion }) : t('update.doneGeneric'), true)}
-      </div>
-    </Modal>
+      <LogStream wsPath="/api/update" onClosed={onClosed} />
+      <p role="status">
+        {phase === 'running' ? t('update.dontClose') : phase === 'restarting' ? t('update.restarting') : ended}
+      </p>
+    </Dialog>
   );
 }

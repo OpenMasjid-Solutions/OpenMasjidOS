@@ -1,31 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * Platform settings only (CLAUDE.md §13): appearance, account, email, WhatsApp, payments,
- * remote access and this server. No masjid/prayer config ever lives here; that belongs to
- * apps. This file is the shell: the section list, the search, and the dialogs that must
+ * Platform settings only (CLAUDE.md §13): who the masjid is, appearance, account, email,
+ * WhatsApp, payments, remote access and this server. Prayer times never live here; they
+ * belong to apps. This file is the shell: the section list, the search, and the dialogs that must
  * survive leaving a section. Each section is a file of its own in routes/settings/.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  BellRing,
-  Binoculars,
-  CreditCard,
-  Globe,
-  KeyRound,
-  Mail,
-  MessageCircle,
-  Palette,
-  SlidersHorizontal,
-  type LucideIcon,
-} from 'lucide-react';
 import { trpc } from '../lib/trpc';
 import { getCsrf } from '../lib/session';
 import { isRemoteSession } from '../lib/apps';
 import { REMOTE_UPLOAD_LIMIT } from '../lib/files';
 import { errorText, ShownError } from '../lib/errors';
+import { aim } from '../lib/search';
 import { Page } from '../console/Page';
 import { Button } from '../console/Button';
 import { Dialog } from '../console/Dialog';
@@ -34,6 +23,7 @@ import { showToast } from '../console/Toast';
 import { UpdateModal } from '../components/UpdateModal';
 import { RestoreModal } from '../components/RestoreModal';
 import { OverviewPane } from './settings/OverviewPane';
+import { ProfilePane } from './settings/ProfilePane';
 import { AppearancePane } from './settings/AppearancePane';
 import { AccountPane } from './settings/AccountPane';
 import { EmailPanel } from './settings/EmailPanel';
@@ -41,24 +31,9 @@ import { WhatsAppPanel } from './settings/WhatsAppPanel';
 import { StripePanel } from './settings/StripePanel';
 import { CloudflarePanel } from './settings/CloudflarePanel';
 import { AdvancedPane } from './settings/AdvancedPane';
+import { pointAt } from './settings/pointAt';
+import { SECTIONS, useSettingsSections, type SectionId } from './settings/sections';
 import './settings/settings.css';
-
-/**
- * The sections of Settings, in nav order. Each has its own address, so anything in the
- * product can link straight to the setting it means. `group` draws the lines between them.
- */
-const SECTIONS = [
-  { id: 'overview', icon: Binoculars, group: 0 },
-  { id: 'appearance', icon: Palette, group: 1 },
-  { id: 'account', icon: KeyRound, group: 1 },
-  { id: 'email', icon: Mail, group: 2 },
-  { id: 'whatsapp', icon: MessageCircle, group: 2 },
-  { id: 'payments', icon: CreditCard, group: 3 },
-  { id: 'remote', icon: Globe, group: 3 },
-  { id: 'advanced', icon: SlidersHorizontal, group: 4 },
-] as const;
-
-type SectionId = (typeof SECTIONS)[number]['id'];
 
 const DEFAULT_SECTION: SectionId = 'overview';
 
@@ -66,131 +41,10 @@ function isSectionId(v: string | undefined): v is SectionId {
   return SECTIONS.some((s) => s.id === v);
 }
 
-interface NavItem {
-  id: string;
-  to: string;
-  icon: LucideIcon;
-  group: number;
-  label: string;
-  /** What is inside, so a search for "certificate" finds This server's Advanced. */
-  inside: string[];
-}
-
-/** Written out rather than built as `settings.nav.${id}`: i18n-keys.test.ts can only check a key it can read. */
-function useNavItems(): NavItem[] {
-  const { t } = useTranslation();
-  const words: Record<SectionId, { label: string; inside: string[] }> = {
-    overview: { label: t('settings.nav.overview'), inside: [] },
-    appearance: {
-      label: t('settings.nav.appearance'),
-      inside: [
-        t('settings.theme'),
-        t('settings.accent'),
-        t('settings.wallpaper'),
-        t('settings.dashboardName'),
-        t('settings.showClock'),
-        t('settings.clockFormat'),
-        t('settings.timezone'),
-        t('settings.showSplash'),
-        t('settings.logo'),
-      ],
-    },
-    account: {
-      label: t('settings.nav.account'),
-      inside: [
-        t('settings.accountName'),
-        t('settings.accountEmail'),
-        t('settings.accountPhone'),
-        t('settings.changePassword'),
-        t('settings.twoFactor.title'),
-        t('settings.twoFactor.appTitle'),
-        t('settings.twoFactor.backupTitle'),
-        t('settings.twoFactor.emailTitle'),
-      ],
-    },
-    email: {
-      label: t('settings.nav.email'),
-      inside: [
-        t('settings.emailProvider'),
-        t('settings.emailFrom'),
-        t('settings.emailFromName'),
-        t('settings.emailSmtpHost'),
-        t('settings.emailResendKey'),
-        t('settings.emailTest'),
-      ],
-    },
-    whatsapp: {
-      label: t('settings.nav.whatsapp'),
-      inside: [
-        t('settings.whatsappLink'),
-        t('settings.whatsappKey'),
-        t('settings.whatsappSession'),
-        t('settings.whatsappUrl'),
-        t('settings.whatsappTest'),
-        t('settings.whatsappGroups'),
-        t('settings.commands'),
-      ],
-    },
-    payments: {
-      label: t('settings.nav.payments'),
-      inside: [
-        t('settings.payments'),
-        t('settings.stripePublishable'),
-        t('settings.stripeSecret'),
-        t('settings.stripeWebhook'),
-        t('settings.stripeApps'),
-      ],
-    },
-    remote: {
-      label: t('settings.nav.remote'),
-      inside: [
-        t('settings.remoteAccess'),
-        t('settings.cfToken'),
-        t('settings.cfDomain'),
-        t('settings.cfRemoteAdmin'),
-        t('settings.cfColShared'),
-        t('console.settings.blocked'),
-      ],
-    },
-    advanced: {
-      label: t('settings.nav.advanced'),
-      inside: [
-        t('settings.updates'),
-        t('settings.channel'),
-        t('settings.address'),
-        t('settings.reconnect'),
-        t('console.settings.certificate'),
-        t('settings.ssh'),
-        t('settings.customApps'),
-        t('settings.webTerminal'),
-        t('settings.rootTerminal'),
-        t('settings.backup'),
-        t('settings.offsiteBackups'),
-        t('settings.storage'),
-        t('settings.freeSpace'),
-        t('settings.reboot'),
-        t('settings.sourceCode'),
-        t('settings.version'),
-      ],
-    },
-  };
-  const items: NavItem[] = SECTIONS.map((s) => ({ ...s, to: `/settings/${s.id}`, ...words[s.id] }));
-  // Alerts is a page of its own, but this is where people have always looked for it.
-  items.splice(5, 0, {
-    id: 'alerts',
-    to: '/alerts',
-    icon: BellRing,
-    group: 2,
-    label: t('console.pages.alerts'),
-    inside: [t('console.alerts.where'), t('settings.notificationsGeneric'), t('settings.notificationsUrl')],
-  });
-  return items;
-}
-
 function SettingsNav({ active }: { active: SectionId }) {
   const { t } = useTranslation();
   const sysInfo = trpc.system.info.useQuery();
-  const items = useNavItems();
+  const items = useSettingsSections();
   const [search, setSearch] = useState('');
   const nav = useRef<HTMLElement>(null);
 
@@ -213,7 +67,7 @@ function SettingsNav({ active }: { active: SectionId }) {
         const first = item.group !== found[i - 1]?.group;
         return (
           <NavEntry key={item.id} line={first && i > 0} heading={first && item.group === 4 ? t('console.settings.thisServer') : null}>
-            <Link to={item.to} aria-current={item.id === active ? 'page' : undefined}>
+            <Link to={item.to} {...aim(search, item)} aria-current={item.id === active ? 'page' : undefined}>
               <Icon className="c-icon" aria-hidden />
               {item.label}
             </Link>
@@ -251,7 +105,7 @@ export function Settings() {
   const { section: sectionParam } = useParams();
   const section: SectionId = isSectionId(sectionParam) ? sectionParam : DEFAULT_SECTION;
   const show = (id: SectionId) => section === id;
-  const title = useNavItems().find((i) => i.id === section)?.label ?? t('settings.title');
+  const title = useSettingsSections().find((i) => i.id === section)?.label ?? t('settings.title');
 
   const sysInfo = trpc.system.info.useQuery();
   const [updateOpen, setUpdateOpen] = useState(false);
@@ -267,6 +121,14 @@ export function Settings() {
   useEffect(() => {
     pane.current?.parentElement?.scrollTo(0, 0);
   }, [section]);
+
+  // A link to one thing in the section says which. By `key`: the section may be open already.
+  const { key, state } = useLocation();
+  useEffect(() => {
+    const find = (state as { find?: string } | null)?.find;
+    if (find) return pointAt(pane.current!, find);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
   const reboot = trpc.system.reboot.useMutation({
     onError: (e) => showToast(errorText(e, t('errors.generic')), { tone: 'bad' }),
@@ -310,6 +172,7 @@ export function Settings() {
           asking the server (WhatsApp, email, payments and remote access each poll). */}
       <div className="settings-pane" ref={pane}>
         {show('overview') && <OverviewPane />}
+        {show('profile') && <ProfilePane />}
         {show('appearance') && <AppearancePane />}
         {show('account') && <AccountPane />}
         {show('email') && <EmailPanel />}

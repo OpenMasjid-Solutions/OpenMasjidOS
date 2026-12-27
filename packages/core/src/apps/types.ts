@@ -300,6 +300,8 @@ export interface InstalledApp {
   icon?: string;
   category?: string;
   running: boolean;
+  /** Docker could not be asked, so `running: false` and no ports only mean "not known". */
+  unread?: true;
   ports: number[];
   createdAt: string;
   /** True when this app is served over HTTPS (a Stripe app behind the TLS proxy). */

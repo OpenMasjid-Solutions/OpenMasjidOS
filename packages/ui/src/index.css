@@ -36,10 +36,6 @@
  * bridge in styles/tokens.css, which in turn resolves to a real token. That
  * keeps one source of truth for values and satisfies the design gate that says
  * colours live in tokens.css and nowhere else.
- *
- * Nothing renders differently for having this block: no Tailwind utility class
- * is used anywhere in the app yet. It exists so the shadcn primitives added
- * from Slice 5 onward land already themed.
  */
 @theme inline {
   --color-background: var(--background);
@@ -69,11 +65,5 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  /* Type: the same two self-hosted families the rest of the app already uses,
-     so a shadcn component and a hand-written panel set type identically.
-     Routed through --font-body/--font-heading rather than written as
-     `--font-sans: var(--font-sans)`, which names itself on both sides and reads
-     as circular even though `inline` mode makes it resolve. */
-  --font-sans: var(--font-body);
-  --font-display: var(--font-heading);
+  --font-sans: var(--font);
 }
