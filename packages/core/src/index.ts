@@ -22,6 +22,7 @@ import { HOST, PORT, TLS_PORT, UI_DIR, CONFIG_DIR, APPS_DIR } from './config';
 import { VERSION } from './version';
 import { recordStart } from './activity/store';
 import { startRemoteWatch } from './activity/remote-watch';
+import { noteAnswers, noteError } from './activity/sign-ins';
 import { ensureCert, loadCert, setLiveServer } from './system/tls';
 import { adoptStripeAccounts, restoreAppProxies } from './apps/manager';
 import { log } from './logger';
@@ -188,11 +189,17 @@ async function main() {
       // carry hundreds of sign-in attempts. The dashboard's client splits at 20.
       maxBatchSize: 40,
       createContext,
-      onError({ path, error }) {
+      onError({ path, error, ctx }) {
+        noteError(path, error.code, ctx?.handedOver === true);
         const line = `tRPC error${path ? ` on "${path}"` : ''}: ${error.message}`;
         // A signed-out tab still asking (its live stats, say) is not a fault of the server's.
         if (error.code === 'UNAUTHORIZED') log.debug(line);
         else log.error(line);
+      },
+      // Only looks, for the activity log: an empty answer changes no header and no status.
+      responseMeta({ paths, data, ctx }) {
+        noteAnswers(paths, data, ctx?.handedOver === true);
+        return {};
       },
     },
   };

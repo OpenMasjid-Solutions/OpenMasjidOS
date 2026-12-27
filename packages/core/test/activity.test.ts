@@ -654,3 +654,185 @@ test('activity.list is for somebody signed in', async () => {
   const caller = appRouter.createCaller({ username: null, sessionToken: null, csrf: null, handedOver: false } as never);
   await assert.rejects(caller.activity.list({ range: '1D' }), (e: { code?: string }) => e.code === 'UNAUTHORIZED');
 });
+
+// ── signing in, watched from outside ────────────────────────────────────────────
+
+const signIns = req('../src/activity/sign-ins') as typeof import('../src/activity/sign-ins');
+const { createContext } = req('../src/trpc/context') as typeof import('../src/trpc/context');
+const { fastifyTRPCPlugin } = req('@trpc/server/adapters/fastify') as typeof import('@trpc/server/adapters/fastify');
+const tf = req('../src/auth/twofactor') as typeof import('../src/auth/twofactor');
+const ra = req('../src/system/remote-admin') as typeof import('../src/system/remote-admin');
+const { CSRF_HEADER } = req('../src/auth/sessions') as typeof import('../src/auth/sessions');
+const { WebSocket } = req('ws') as typeof import('ws');
+
+/** The two options exactly as index.ts passes them: its own text, not a copy that could drift. */
+const INDEX = fs.readFileSync(path.join(__dirname, '../src/index.ts'), 'utf8');
+const WIRING = /^ {6}onError\([\s\S]*?^ {6}\},\n(?= {4}\},)/m.exec(INDEX)?.[0] ?? '';
+const quietly = { debug() {}, error() {} };
+const watching = new Function('noteError', 'noteAnswers', 'log', `return {${WIRING}}`)(signIns.noteError, signIns.noteAnswers, quietly) as object;
+
+const open: { close(): unknown }[] = [];
+after(() => Promise.all(open.map((a) => a.close())));
+async function dashboard(options: object) {
+  const app = Fastify();
+  app.addHook('onRequest', (r, _reply, done) => {
+    if (r.headers['x-test-handed-over']) ra.markHandedOver(r.raw); // stands in for the front door
+    done();
+  });
+  await app.register(req('@fastify/cookie'));
+  await app.register(req('@fastify/websocket'));
+  await app.register(fastifyTRPCPlugin, { prefix: '/trpc', useWSS: true, trpcOptions: { router: appRouter, createContext, ...options } });
+  open.push(app);
+  return app;
+}
+type App = Awaited<ReturnType<typeof dashboard>>;
+const OUT = {
+  'cf-ray': '7a1b2c3d4e5f-LHR',
+  'cf-visitor': '{"scheme":"https"}',
+  'cf-connecting-ip': PRIVATE.address,
+  host: 'omos.example.org',
+  'x-test-handed-over': '1',
+};
+const post = (app: App, calls: string, body: unknown, headers: object = {}) =>
+  app.inject({ method: 'POST', url: `/trpc/${calls}`, headers: { ...headers }, payload: body as object });
+const data = (r: { json(): never }) => (r.json() as { result: { data: Record<string, never> } }).result.data;
+
+const PASSWORD = 'Bismillah-1447-hijri';
+const ADMIN = { username: 'Imam Zayd', password: PASSWORD };
+const WRONG = { username: PRIVATE.user, password: `${PASSWORD}!` };
+const failed = (where: string, count?: number) => ({ event: 'account.failed', params: { where, ...(count ? { count } : {}) } });
+const signedIn = (where: string) => ({ event: 'account.signedIn', params: { where } });
+/** What `fn` wrote down, in a log of its own so that nothing is counted on an earlier entry. */
+async function account(fn: () => unknown): Promise<object[]> {
+  store.recordActivity('app.removed', { app: 'Marker' });
+  await atTime(Date.now() + 11 * MIN * ++later, async () => void (await fn()));
+  const items = all(store);
+  return items
+    .slice(0, items.findIndex((e) => e.params.app === 'Marker'))
+    .reverse()
+    .map(({ event, params }) => ({ event, params }));
+}
+let later = 0;
+let app: App;
+
+test('index.ts hands the observer a name, a code and the hand-over, and gives tRPC nothing back', async () => {
+  assert.ok(WIRING.includes('noteError(path, error.code, ctx?.handedOver === true);'));
+  assert.match(WIRING, /responseMeta\(\{ paths, data, ctx \}\) \{\s+noteAnswers\(paths, data, ctx\?\.handedOver === true\);\s+return \{\};\s+\}/);
+  // What was typed is in `input`, and `viaTunnel` is also true behind a proxy at the masjid.
+  assert.doesNotMatch(WIRING, /\binput\b|viaTunnel|remoteIp|username/);
+  app = await dashboard(watching);
+});
+
+test('the account set up, signed in to, and its password changed', async () => {
+  const seen = await account(async () => {
+    const setup = await post(app, 'auth.setup', { name: ADMIN.username, email: 'imam@masjid.example', password: PASSWORD });
+    assert.equal(setup.statusCode, 200);
+    const login = await post(app, 'auth.login', ADMIN);
+    const auth = { cookie: String(login.headers['set-cookie']).split(';')[0], [CSRF_HEADER]: data(login).csrf };
+    assert.equal((await post(app, 'auth.changePassword', { currentPassword: 'not it at all', newPassword: `${PASSWORD}-2` }, auth)).statusCode, 401);
+    const changed = await post(app, 'auth.changePassword', { currentPassword: PASSWORD, newPassword: PASSWORD }, auth);
+    assert.equal(changed.statusCode, 200, changed.body);
+    // Asking who is signed in is not signing in, and nor is signing out.
+    await app.inject({ method: 'GET', url: '/trpc/auth.me', headers: { cookie: String(changed.headers['set-cookie']).split(';')[0]! } });
+    await post(app, 'auth.logout', undefined, auth);
+  });
+  assert.deepEqual(seen, [signedIn('here'), signedIn('here'), { event: 'account.password', params: {} }]);
+});
+
+test('A WRONG PASSWORD IS A FAILED SIGN-IN, one at a time, in a batch and over the WebSocket', async () => {
+  assert.deepEqual(await account(() => post(app, 'auth.login', WRONG)), [failed('here')]);
+  // Three calls in one request: two wrong, one right.
+  const batch = await account(async () => {
+    const r = await post(app, 'auth.login,auth.login,auth.login?batch=1', { 0: WRONG, 1: ADMIN, 2: WRONG });
+    assert.equal(r.statusCode, 207);
+  });
+  assert.deepEqual(new Set(batch.map((e) => JSON.stringify(e))), new Set([failed('here', 2), signedIn('here')].map((e) => JSON.stringify(e))));
+  // A streamed answer, which the dashboard never asks for: a wrong password is seen, and a
+  // right one is not, but it hands out no cookie either.
+  const stream = { 'trpc-accept': 'application/jsonl' };
+  assert.deepEqual(await account(async () => (await post(app, 'auth.login?batch=1', { 0: WRONG }, stream), await settled())), [failed('here')]);
+  assert.equal((await post(app, 'auth.login?batch=1', { 0: ADMIN }, stream)).headers['set-cookie'], undefined);
+  // Nothing typed at all is not an attempt.
+  assert.deepEqual(await account(() => post(app, 'auth.login', { username: '', password: '' })), []);
+
+  const at = await app.listen({ port: 0, host: '127.0.0.1' });
+  const ws = new WebSocket(`${at.replace('http', 'ws')}/trpc`, { origin: at });
+  await new Promise((r, no) => ws.once('open', r).once('error', no));
+  assert.deepEqual(
+    await account(async () => {
+      ws.send(JSON.stringify({ id: 1, jsonrpc: '2.0', method: 'mutation', params: { path: 'auth.login', input: WRONG } }));
+      const answer = JSON.parse(String(await new Promise((r) => ws.once('message', r)))) as { error?: object };
+      assert.ok(answer.error);
+    }),
+    [failed('here')],
+  );
+  ws.terminate();
+});
+
+test('FROM OUTSIDE, THE PASSWORD ALONE IS NOT A SIGN-IN: the code is', async () => {
+  settings.updateCloudflare({ enabled: true, remoteAdmin: true, domain: OUT.host });
+  const totp = req('../src/auth/totp') as typeof import('../src/auth/totp');
+  const { secret } = tf.beginEnrolment('admin');
+  const backup = tf.confirmEnrolment(totp.totp(secret, Date.now()))!;
+  assert.equal(ra.remoteAdminEnabled(), true);
+  const challenge = async () => String(data(await post(app, 'auth.login', ADMIN, OUT)).challenge);
+  const code = (challenge: string, code: string) => post(app, 'auth.completeLogin', { challenge, code }, OUT);
+
+  let held = '';
+  assert.deepEqual(await account(challenge), [], 'half a sign-in was written down as one');
+  assert.deepEqual(
+    await account(async () => {
+      held = await challenge();
+      assert.equal((await code(held, '000000')).statusCode, 401);
+      assert.equal(data(await code(held, backup[0]!)).authenticated, true);
+      assert.equal(data(await code(held, backup[1]!)).restart, true, 'spent');
+    }),
+    [failed('outside', 2), signedIn('outside')],
+  );
+  // Five wrong codes: four are refused, and the fifth sends them back to the start.
+  const five = await account(async () => {
+    held = await challenge();
+    for (let i = 0; i < 5; i++) await code(held, '000000');
+  });
+  assert.deepEqual(five, [failed('outside', 5)]);
+  assert.equal(all(store)[0]!.importance, 3);
+  assert.deepEqual(await account(() => post(app, 'auth.login', WRONG, OUT)), [failed('outside')]);
+  // Through a reverse proxy at the masjid: it looks like the tunnel, and is not outside.
+  const { 'x-test-handed-over': _, ...proxied } = OUT;
+  assert.deepEqual(await account(() => post(app, 'auth.login', WRONG, proxied)), [failed('here')]);
+  // Above all: none of what was typed, nor where from.
+  Object.assign(PRIVATE, { password: PASSWORD, admin: ADMIN.username, code: backup[0], code2: backup[1], challenge: held, session: 'omos_session' });
+  await holdsNothingPrivate();
+});
+
+test('WATCHING CHANGES NOTHING ABOUT AN ANSWER: status, headers, body', async () => {
+  const plain = await dashboard({ onError() {} });
+  const calls: [string, unknown, object?][] = [
+    ['auth.login', WRONG],
+    ['auth.login', ADMIN],
+    ['auth.login', ADMIN, OUT],
+    ['auth.login', {}],
+    ['auth.login,auth.logout?batch=1', { 0: WRONG }],
+    ['auth.completeLogin', { challenge: 'none', code: '123456' }],
+    ['auth.setup', { name: 'Again', email: 'a@b.example', password: PASSWORD }],
+    ['auth.nothing', {}],
+  ];
+  const seen = async (a: App, [call, body, headers]: (typeof calls)[number]) => {
+    const r = await post(a, call, body, headers);
+    // Random on every answer: the key, the token, the challenge.
+    const same = (s: string) => s.replace(/("csrf":|"challenge":|_session=)"?[\w-]{20,}"?/g, '$1*');
+    return { status: r.statusCode, headers: same(JSON.stringify({ ...r.headers, date: '' })), body: same(r.body) };
+  };
+  for (const call of calls) assert.deepEqual(await seen(app, call), await seen(plain, call), call[0]);
+});
+
+test('the observer never throws, whatever it is shown', async () => {
+  const odd: unknown[] = [null, undefined, 5, '', [], {}, { result: null }, { result: { data: null } }, { error: {} }];
+  for (const path of [undefined, '', 'auth.login', 'auth.changePassword', '__proto__']) {
+    for (const answer of odd) assert.equal(signIns.seenInAnswer(path, answer), null);
+    signIns.noteAnswers(path === undefined ? undefined : [path], odd, false);
+  }
+  assert.equal(signIns.seenInError(undefined, 'FORBIDDEN'), null);
+  assert.equal(signIns.seenInError('auth.me', 'UNAUTHORIZED'), null);
+  assert.equal(signIns.seenInError('auth.login', 'BAD_REQUEST'), null);
+});
