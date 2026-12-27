@@ -296,7 +296,7 @@ OpenMasjidOS/
 │       │   │   ├── apps.ts             # Open: the LAN port, or `apps.openRemote` from outside
 │       │   │   ├── update-endings.ts   # what an app update's close code means; React-free
 │       │   │   │                       #   so a core test holds it to the server's (§13.4)
-│       │   │   ├── attention.ts        # what "Needs attention" lists, worst first; React-free too
+│       │   │   ├── attention.ts        # the order of "Needs attention"; React-free too
 │       │   │   ├── session.ts          # the dashboard key: this origin's storage on the LAN, memory only from outside (§15)
 │       │   │   ├── files.ts            # File Explorer transfers + the 100 MB limit from outside
 │       │   │   └── i18n/               # en.json + helpers (RTL aware)
@@ -704,7 +704,8 @@ server is and how it is now: name, address, uptime, version, temperature, proces
 remote access, whether the internet works, how quickly, and who provides it. Beside it, in this order:
 
 1. **Needs attention:** only problems somebody can fix, worst first, and each row opens the exact place to
-   fix it. At most six, then a link to the rest; only devices are ever left out. On a phone it comes before
+   fix it. The rows come together once the first answers are in; the two that are known later (alerts, Stripe)
+   are always last, so a row never moves under a finger. At most six, then a link to the rest; only devices are ever left out. On a phone it comes before
    the rail. "The internet isn't working" is the one row that opens nothing: it is put right at the router,
    and leaving it out made the list say that nothing needed attention while the masjid was offline.
 2. **On screens now:** what each screen shows and its next change. No next change is promised while the
