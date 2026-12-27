@@ -15,8 +15,12 @@ const OURS = ['display', 'donations', 'students', 'kiosk', 'companion'];
 
 test('an app is known by its id, a copy the masjid added itself included', () => {
   for (const id of OURS) assert.equal(knownApp(id), id);
-  for (const id of ['openmasjid-kiosk', 'custom-kiosk', 'custom-openmasjid-kiosk-2', 'community-openmasjid-kiosk']) assert.equal(knownApp(id), 'kiosk', id);
+  for (const id of ['openmasjid-kiosk', 'custom-openmasjid-kiosk-2', 'community-openmasjid-kiosk']) assert.equal(knownApp(id), 'kiosk', id);
   for (const id of ['constructor', '__proto__', 'custom-', 'digital-display', 'kiosk-mode', 'nextcloud']) assert.equal(knownApp(id), undefined, id);
+});
+
+test('AN APP THAT ONLY SHARES A NAME WITH ONE OF OURS KEEPS ITS OWN ICON', () => {
+  for (const id of ['custom-display', 'custom-kiosk', 'custom-kiosk-2', 'community-students', 'custom-whatsapp']) assert.equal(knownApp(id), undefined, id);
 });
 
 test('EVERY PLACE THAT SHOWS AN INSTALLED APP USES THE ONE SYMBOL, and only the App Store shows the logos', () => {

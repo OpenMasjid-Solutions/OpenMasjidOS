@@ -4,8 +4,9 @@
 const KNOWN = ['display', 'donations', 'companion', 'kiosk', 'students', 'whatsapp', 'openwa'] as const;
 export type KnownApp = (typeof KNOWN)[number];
 
-/** By the app's id. A copy the masjid added itself counts too: `custom-openmasjid-kiosk-2` is a kiosk. */
+/** By the app's id. A copy the masjid added itself counts too: `custom-openmasjid-kiosk-2` is a kiosk,
+ *  but `custom-kiosk` is only something somebody called "Kiosk". */
 export function knownApp(id: string): KnownApp | undefined {
-  const name = id.replace(/^(?:custom|community)-/, '').replace(/^openmasjid-/, '').replace(/-\d+$/, '');
+  const name = id.replace(/^(?:(?:custom|community)-)?openmasjid-/, '').replace(/-\d+$/, '');
   return KNOWN.find((known) => known === name);
 }
