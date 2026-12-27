@@ -2,15 +2,16 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { lazy, Suspense, useState } from 'react';
 import { QueryClient, QueryClientProvider, QueryCache, MutationCache } from '@tanstack/react-query';
-import { BrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { trpc } from './lib/trpc';
 import { makeTrpcClient } from './lib/trpcClient';
 import { clearCsrf } from './lib/session';
 import { SceneBackground } from './components/SceneBackground';
 import { ToastProvider } from './components/ToastProvider';
+import { LeaveGuard } from './console/LeaveGuard';
 import { Toaster } from './console/Toast';
-import { Root } from './Root';
+import { PageLoadFailed, Root } from './Root';
 // After design-system.css (main.tsx), whose reset it builds on. The Naskh face is only
 // downloaded by a page that has Arabic or Urdu on it (unicode-range).
 import '@fontsource-variable/noto-naskh-arabic';
@@ -21,6 +22,35 @@ import './styles/console.css';
 const ConsoleKit = import.meta.env.DEV
   ? lazy(() => import('./console/ConsoleKit').then((m) => ({ default: m.ConsoleKit })))
   : null;
+
+/**
+ * One route around everything; Root.tsx has the pages. Made here and not in App, because
+ * StrictMode would make two and both would follow the address. It is this kind of router
+ * because no other can ask before the Back button leaves a page (LeaveGuard).
+ */
+const router = createBrowserRouter([
+  {
+    path: '*',
+    element: (
+      <>
+        {ConsoleKit && window.location.pathname === '/console-kit' ? (
+          <Suspense>
+            <ConsoleKit />
+          </Suspense>
+        ) : (
+          <Root />
+        )}
+        <LeaveGuard />
+      </>
+    ),
+    // Without one the router shows its own, with the error's stack in it.
+    errorElement: (
+      <div className="auth-wrap">
+        <PageLoadFailed />
+      </div>
+    ),
+  },
+]);
 
 // True when a tRPC error means "not signed in" (expired session, or a missing/
 // stale dashboard key). We read a couple of shapes the client may expose.
@@ -79,15 +109,7 @@ export function App() {
         <MotionConfig reducedMotion="user">
           <SceneBackground />
           <ToastProvider>
-            <BrowserRouter>
-              {ConsoleKit && window.location.pathname === '/console-kit' ? (
-                <Suspense>
-                  <ConsoleKit />
-                </Suspense>
-              ) : (
-                <Root />
-              )}
-            </BrowserRouter>
+            <RouterProvider router={router} />
           </ToastProvider>
           <Toaster />
         </MotionConfig>

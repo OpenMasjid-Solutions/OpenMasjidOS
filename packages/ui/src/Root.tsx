@@ -135,7 +135,7 @@ export function Root() {
 }
 
 /** A page whose code could not be fetched — usually a dashboard updated since this tab loaded. */
-function PageLoadFailed() {
+export function PageLoadFailed() {
   const { t } = useTranslation();
   return (
     <div className="glass panel">
