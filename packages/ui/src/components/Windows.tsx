@@ -101,8 +101,8 @@ export function WindowsProvider({ children }: { children: ReactNode }) {
   const focus = useCallback(
     (id: number) => {
       // Already in front and showing: nothing to change. Every pointerdown inside a
-      // window lands here, and a new list re-rendered the dock, the dashboard and every
-      // app card on each click in a terminal.
+      // window lands here, and a new list re-rendered the top bar and the page behind
+      // it on each click in a terminal.
       const win = ref.current.find((w) => w.id === id);
       if (win && !win.minimized && ref.current.every((w) => w.z <= win.z)) return;
       const z = ++zRef.current;

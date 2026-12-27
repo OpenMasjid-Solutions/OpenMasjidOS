@@ -397,7 +397,7 @@
     "rebooting": "Restarting… This page will be unavailable for a minute or two, then refresh.",
     "freedSpace": "Freed up {{amount}}.",
     "freedNone": "Nothing to clean up. You're all tidy.",
-    "showClock": "Show a clock on the dashboard",
+    "showClock": "Show a clock in the top bar",
     "clockFormat": "Time format",
     "clock12h": "12-hour",
     "clock24h": "24-hour",

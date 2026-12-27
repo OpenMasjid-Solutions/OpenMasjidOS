@@ -20,8 +20,8 @@
 .apps-who { display: flex; align-items: center; gap: var(--gap); }
 .apps-who > :last-child { min-inline-size: 0; }
 .apps-who + * { margin-block-start: calc(var(--gap) * 1.25); }
-/* The two pages' own panels. The old dashboard loads this file for the logs, so no rule here may
-   be about every panel. */
+/* The two pages' own panels. Settings loads this file for the logs, so no rule here may be about
+   every panel. */
 .apps-panel { display: contents; }
 /* Each line reads in its own direction, on the page's side. */
 .apps-panel .c-card--panel > p { margin-block: var(--gap); color: var(--text-3); text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }

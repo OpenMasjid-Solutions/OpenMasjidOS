@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-/** Helpers for installed-app cards/dock. */
+/** Opening an installed app. */
 import { prefsStore } from './prefs';
 import { appBaseUrl, appOpenUrl, isAppTarget, type OpenableApp, type Viewpoint } from './app-url';
 

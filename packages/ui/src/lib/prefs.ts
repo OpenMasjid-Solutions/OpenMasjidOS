@@ -14,7 +14,7 @@ export interface Prefs {
   dashboardName: string;
   language: string;
   pinnedApps: string[];
-  /** Show the glass clock widget on the dashboard. */
+  /** Show the clock in the top bar. */
   showClock: boolean;
   /** 24-hour clock when true, else 12-hour. */
   clock24h: boolean;
@@ -134,7 +134,7 @@ export const prefsStore = {
     persist();
     emit();
   },
-  /** Replace the pinned order (drag-to-reorder in the dock). The caller passes
+  /** Replace the pinned order (dragging a tab in the top bar). The caller passes
    *  the full intended order. */
   setPins(ids: string[]) {
     state = { ...state, pinnedApps: ids };

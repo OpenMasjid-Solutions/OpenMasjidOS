@@ -393,7 +393,7 @@ function WhatsApp({ cfg }: { cfg: WhatsAppConfig }) {
                 label={gw.running ? t('console.settings.running') : t('settings.whatsappGatewayStopped')}
               />
               <span className="st-acts">
-                {/* The gateway is hidden from the dashboard grid and the dock, which also took
+                {/* The gateway is hidden from the Apps page and the top bar, which also took
                     away the only Start button in the product, so a masjid whose gateway stopped
                     had no way to start it again short of a root terminal, exactly when they can
                     least afford one. */}
