@@ -108,19 +108,30 @@ function isInside(root: string, p: string): boolean {
   return p === root || p.startsWith(root + path.sep);
 }
 
-const PLATFORM_NAMES = new Set(
-  [CONFIG_ROOT, APPS_ROOT, RECORDS_DIR, STAGING_ROOT, RESTORE_UPLOAD, RESTORE_STAGING].map((p) => path.basename(p)),
-);
+const PLATFORM_PATHS = [CONFIG_ROOT, APPS_ROOT, RECORDS_DIR, STAGING_ROOT, RESTORE_UPLOAD, RESTORE_STAGING];
+const PLATFORM_NAMES = new Set(PLATFORM_PATHS.map((p) => path.basename(p)));
 
-/** The same path with the platform's own spelling of the folder it starts in. On a disk that
- *  ignores capitals `APPS` IS the apps folder; on any other it is one of the masjid's own. */
+/** Where a folder of the platform's really is: `apps` may be a link to a second disk inside the
+ *  data folder. Read once, because a disk is only seen in here from a start of the container. */
+const REAL_PATHS = new Map(PLATFORM_PATHS.map((p) => [p, fs.existsSync(p) ? fs.realpathSync(p) : p]));
+
+/** The same path with the platform's own spelling of the folder it is in: the one it was moved
+ *  to is the same folder, and on a disk that ignores capitals so is `APPS`, which on any other
+ *  is one of the masjid's own. */
 function canonical(full: string): string {
+  for (const [own, real] of REAL_PATHS) {
+    if (isInside(real, full)) return path.join(own, path.relative(real, full));
+  }
   const [top = '', ...rest] = path.relative(ROOT, full).split(path.sep);
   const own = top.toLowerCase();
   if (top === own || !PLATFORM_NAMES.has(own)) return full;
   const [a, b] = [top, own].map((name) => fs.statSync(path.join(ROOT, name), { bigint: true, throwIfNoEntry: false }));
   return a && b && a.ino === b.ino && a.dev === b.dev ? path.join(ROOT, own, ...rest) : full;
 }
+
+/** The apps folder, or one it is somewhere inside once it was moved. */
+const holdsApps = (full: string): boolean =>
+  canonical(full) === APPS_ROOT || isInside(full, REAL_PATHS.get(APPS_ROOT)!);
 
 /** Why the explorer must not touch this absolute path, APP_DIR_SENTINEL for app folders
  *  that stay browsable but not removable, or null if it's fair game. */
@@ -174,11 +185,11 @@ const APP_DIR_SENTINEL = '\u0000app-dir';
  *  call this. The links on the way there are followed first; the entry itself is not, because
  *  removing a link to the apps folder removes only the link. */
 function assertNotPlatformDir(asked: string, refused: 'renamed' | 'deleted'): void {
-  const full = canonical(path.join(fs.realpathSync(path.dirname(asked)), path.basename(asked)));
-  if (full === APPS_ROOT) {
+  const real = path.join(fs.realpathSync(path.dirname(asked)), path.basename(asked));
+  if (holdsApps(real)) {
     throw new FileError(`That folder can't be ${refused}, because your apps are stored in it.`, 'PROTECTED');
   }
-  if (classifyProtected(full) === APP_DIR_SENTINEL) {
+  if (classifyProtected(real) === APP_DIR_SENTINEL) {
     throw new FileError(
       "This is an app's own folder, so it can't be removed or renamed here. Uninstall the app from its own page instead.",
       'PROTECTED',
@@ -309,7 +320,7 @@ export async function listDir(rel: string): Promise<{ path: string; entries: Fil
           size: s.size,
           modified: s.mtime.toISOString(),
           ...(locked ? { protected: true } : {}),
-          ...(why === APP_DIR_SENTINEL || canonical(child) === APPS_ROOT ? { keep: true } : {}),
+          ...(why === APP_DIR_SENTINEL || holdsApps(child) ? { keep: true } : {}),
         };
       } catch {
         return null; // skip entries we can't stat
