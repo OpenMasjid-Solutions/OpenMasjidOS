@@ -2,7 +2,7 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
  * The Signal gateway client: finding the gateway, listening for commands, answering them,
- * and linking the masjid's account.
+ * and registering the masjid's number as an account of its own.
  *
  * The gateway is signal-cli-rest-api behind a small proxy that asks for a key on every
  * route (docs/SIGNAL_GATEWAY.md). signal-cli-rest-api itself asks for NOTHING: whoever can
@@ -34,10 +34,6 @@ const MAX_FRAME_BYTES = 1024 * 1024;
 const CHECKED_MS = 60_000;
 /** A connection that lasted this long was a working one, so the next retry starts small. */
 const STABLE_MS = 60_000;
-/** signal-cli waits two minutes for a scan; the code itself dies after about ninety seconds. */
-const LINK_WAIT_MS = 3 * 60_000;
-/** Shown in the phone's list of linked devices. */
-const DEVICE_NAME = 'OpenMasjidOS';
 
 const timings = {
   tickMs: 30_000,
@@ -74,7 +70,7 @@ export type SignalState =
   | 'no-gateway'
   | 'open-gateway'
   | 'bad-key'
-  | 'not-linked'
+  | 'not-registered'
   | 'connecting'
   | 'connected'
   | 'waiting';
@@ -122,7 +118,7 @@ export async function resolveSignalGateway(): Promise<{ gw: SignalGateway } | Ga
   // Docker not answering would otherwise read as "installed but not running".
   if (!discoveryOk) return problem('no-gateway', "Couldn't check the Signal gateway just now. Trying again shortly.");
   const app = apps.find((a) => a.id === SIGNAL_APP_ID);
-  if (!app) return problem('no-gateway', "The Signal gateway isn't installed yet. Install it from the App Store.");
+  if (!app) return problem('no-gateway', "The Signal app isn't installed yet.");
   if (!app.running) return problem('no-gateway', 'The Signal gateway is installed but not running. Switch Signal off and on again to start it.');
   const port = app.ports[0];
   if (!port) return problem('no-gateway', "The Signal gateway is running, but this server can't reach it. Remove it and install it again.");
@@ -145,11 +141,12 @@ interface AskOptions {
   maxBytes?: number;
 }
 const NOTHING = Buffer.alloc(0);
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 /** One request. `key: null` asks as a stranger would. */
 async function ask(
   gw: { url: string; key: string | null },
-  method: 'GET' | 'POST' | 'DELETE',
+  method: Method,
   path: string,
   { body, timeoutMs = HTTP_TIMEOUT_MS, maxBytes = MAX_JSON_BYTES }: AskOptions = {},
 ): Promise<Answer> {
@@ -217,7 +214,7 @@ async function gateway(fresh = false): Promise<{ gw: SignalGateway } | GatewayPr
 
 /** Ask the masjid's own gateway, which has been checked. */
 async function call(
-  method: 'GET' | 'POST' | 'DELETE',
+  method: Method,
   path: string,
   opts?: AskOptions,
 ): Promise<Answer & { problem?: GatewayProblem }> {
@@ -249,20 +246,36 @@ export async function listAccounts(gw?: SignalGateway): Promise<Account[] | null
   });
 }
 
-/** Is the account still linked to the phone? 'unknown' is every answer but a clear one, and
- *  even 'lost' is not certain: signal-cli says the same of an account it could not load
- *  because Signal could not be reached, which puts itself right. So nobody is told to unlink
- *  on the strength of it, only to look at the phone. */
-export async function accountHealth(): Promise<'linked' | 'lost' | 'unknown'> {
+/** Does the gateway still have the account? 'unknown' is every answer but a clear one, and
+ *  even 'lost' is not certain: the list is only what signal-cli has loaded, and it skips an
+ *  account when Signal could not be reached as it started, which puts itself right. So nobody
+ *  is told to register again on the strength of one look. */
+export async function accountHealth(): Promise<'ok' | 'lost' | 'unknown'> {
   const { account } = getSignalConfig();
   if (!account) return 'unknown';
-  // The one question that goes through to Signal, and makes the gateway try again to load
-  // an account it could not load before. Its own list is only what it has loaded.
-  const r = await call('GET', `/v1/devices/${encodeURIComponent(account)}`);
-  if (r.status === 200) return 'linked';
-  if (r.status !== 400 || obj(parse(r.body)).error !== 'Specified account does not exist') return 'unknown';
   const accounts = await listAccounts();
-  return accounts && !accounts.some((a) => a.id === account) ? 'lost' : 'unknown';
+  if (!accounts) return 'unknown';
+  if (accounts.some((a) => a.id === account)) return 'ok';
+  await askToLoad(account);
+  return 'lost';
+}
+
+const receiver = (gw: SignalGateway, account: string) =>
+  // `ws` follows no redirect unless it is told to.
+  new WebSocket(`${gw.url.replace(/^http/, 'ws')}/v1/receive/${encodeURIComponent(account)}`, {
+    headers: { authorization: `Bearer ${gw.key}` },
+    maxPayload: MAX_FRAME_BYTES,
+    handshakeTimeout: HTTP_TIMEOUT_MS,
+  });
+
+/** Listening for an account is what makes signal-cli try again to load one it skipped. The
+ *  next look at the list says whether it worked. */
+async function askToLoad(account: string): Promise<void> {
+  const found = await gateway();
+  if (!found.gw) return;
+  const ws = receiver(found.gw, account);
+  ws.on('error', () => undefined);
+  ws.on('open', () => ws.close());
 }
 
 // ── sending ──────────────────────────────────────────────────────────────────────
@@ -273,7 +286,7 @@ export async function sendSignalMessage(accountId: string, text: string): Promis
   if (!to) return { ok: false, error: 'bad-recipient' };
   const { account } = getSignalConfig();
   if (!isSignalOn()) return { ok: false, error: 'off' };
-  if (!account) return { ok: false, error: 'not-linked' };
+  if (!account) return { ok: false, error: 'not-registered' };
   const r = await call('POST', '/v2/send', {
     body: { number: account, recipients: [to], message: text, text_mode: 'normal' },
     timeoutMs: SEND_TIMEOUT_MS,
@@ -370,34 +383,19 @@ async function connect(): Promise<void> {
     if (found.state === 'no-gateway') return setState(found.state, found.detail);
     return retry(found.state, found.detail);
   }
-  if (!account) {
-    // The admin may have left the page while the phone was still finishing.
-    if (linking) await linkState();
-    return setState('not-linked', 'No Signal account is linked yet.');
-  }
+  if (!account) return setState('not-registered', 'No phone number is registered with Signal yet.');
   // Listening for an account the gateway does not have is accepted, and then silent for ever.
   const accounts = await listAccounts();
   if (!accounts) return retry('waiting', "The Signal gateway didn't answer. Trying again shortly.");
   const mine = accounts.find((a) => a.id === account);
   if (!mine) {
-    // Asking also makes the gateway load an account it skipped at start, so the next try finds it.
-    if ((await accountHealth()) === 'lost') {
-      return retry(
-        'not-linked',
-        "The gateway can't use your Signal account. Check the internet connection first. If that is fine, look at Linked devices on the phone: if OpenMasjidOS is not there, unlink Signal here and link it again.",
-      );
-    }
-    return retry('waiting', "The gateway hasn't loaded your Signal account yet. Trying again shortly.");
+    await askToLoad(account);
+    return retry('not-registered', "The gateway doesn't have your Signal account ready. Trying again shortly.");
   }
 
   // Still 'connected' means this only renews the connection, which is nothing to report.
   if (state !== 'connected') setState('connecting', 'Connecting to Signal…');
-  // `ws` follows no redirect unless it is told to.
-  const ws = new WebSocket(`${found.gw.url.replace(/^http/, 'ws')}/v1/receive/${encodeURIComponent(account)}`, {
-    headers: { authorization: `Bearer ${found.gw.key}` },
-    maxPayload: MAX_FRAME_BYTES,
-    handshakeTimeout: HTTP_TIMEOUT_MS,
-  });
+  const ws = receiver(found.gw, account);
   socket = ws;
   openedWith = settings;
   ws.on('open', () => {
@@ -490,7 +488,7 @@ export function startSignal(onCommand: CommandHandler): void {
 
 // ── reading a message ────────────────────────────────────────────────────────────
 
-/** Anything else an envelope can carry: what the masjid's own phone did, edits, receipts. */
+/** Anything else an envelope can carry: what the account itself sent, edits, receipts. */
 const OTHER_ENVELOPES = ['syncMessage', 'editMessage', 'storyMessage', 'callMessage', 'receiptMessage', 'typingMessage'];
 /** What makes a "data message" something other than a person writing to us. */
 const NOT_WRITING = [
@@ -586,7 +584,7 @@ async function onFrame(raw: string, mine: Account): Promise<void> {
     // somebody who has taken over the number. Nothing arrives to answer, so say it here.
     setState(
       'connected',
-      'Listening, but somebody on your list has set Signal up again on a new phone, so their messages are not trusted. If it is really them, unlink Signal here and link it again.',
+      'Listening, but somebody on your list has set Signal up again on a new phone, so their messages are ignored for safety. If it is really them, unregister the number here and register it again.',
     );
     return;
   }
@@ -623,69 +621,162 @@ function discard(ids: Iterable<string>): void {
   })();
 }
 
-// ── linking ──────────────────────────────────────────────────────────────────────
+// ── registering the number ───────────────────────────────────────────────────────
+//
+// The captcha, the code, the PIN and the number are never logged, and the PIN is never
+// stored. Nor are the gateway's own words shown or logged: they can quote the request.
 
-/** The accounts the gateway had before the code was shown: a new one is the masjid's. */
-let linking: { before: Set<string>; until: number } | null = null;
+/** Signal is slow to answer these, and asked twice it counts two tries. */
+const REGISTER_TIMEOUT_MS = 60_000;
 
-/** Delete this server's own copy of an account. The phone is not told: only its owner can
- *  remove a linked device from it. */
-async function deleteAccountData(id: string): Promise<boolean> {
-  const r = await call('DELETE', `/v1/devices/${encodeURIComponent(id)}/local-data`, { body: { ignore_registered: true } });
-  return worked(r.status);
+/** The number a code has been asked for. In memory: after a restart a new code is asked for. */
+let pending: string | null = null;
+export const pendingNumber = (): string | null => pending;
+/** Start again with another number. */
+export function cancelRegistration(): void {
+  pending = null;
 }
 
-/** Ask Signal for a code to scan. Until it is used or expires, whoever has `uri` can link
- *  this server to their account, so it goes to the admin's screen and nowhere else. */
-export async function startSignalLink(): Promise<{ uri: string }> {
-  // The last code may have just been scanned. Taken for a leftover, that account would be
-  // deleted below; at a gateway elsewhere it would never be recognised again.
-  if (linking) await linkState();
-  const { account, baseUrl } = getSignalConfig();
-  if (account) throw new Error('Signal is already linked. Unlink it first, then link it again.');
+const NO_ANSWER = "The Signal gateway didn't answer. Please try again in a minute.";
+/** Why nothing came back that Signal said, or null when it did answer. */
+function notAsked(r: Answer & { problem?: GatewayProblem }): string | null {
+  if (r.problem) return r.problem.detail;
+  if (r.timedOut) return 'Signal took too long to answer. Please try again in a minute.';
+  if (r.status === 0) return NO_ANSWER;
+  if (refused(r.status)) return "The Signal gateway didn't accept the key.";
+  return r.status === 404 ? "This Signal gateway can't do that. It may need an update." : null;
+}
+const said = (r: Answer): string => {
+  const { error } = obj(parse(r.body));
+  return typeof error === 'string' ? error : '';
+};
+const TOO_MANY = 'Signal has had too many tries for this number. Please wait a few hours, then try again.';
+
+function whyNoCode(r: Answer, voice: boolean): string {
+  const why = said(r);
+  if (/invalid captcha/i.test(why)) return "Signal didn't accept that captcha link. Each one works once, and only for a few minutes. Please get a new one.";
+  if (/rate limit/i.test(why)) return TOO_MANY;
+  if (/captcha required/i.test(why)) return 'Signal wants another captcha. Please get a new link and try again.';
+  if (/use_voice|InvalidTransport|SMS verification/i.test(why)) {
+    return voice
+      ? 'Signal wants to try a text message first. Ask for one, wait a minute, then ask for a call.'
+      : "Signal couldn't send a text message to that number. Wait a minute, then choose a voice call.";
+  }
+  return "Signal wouldn't send a code to that number. Check it is right, and try again in a few minutes.";
+}
+
+function whyNotVerified(r: Answer): string {
+  const why = said(r);
+  if (/pin data has been deleted/i.test(why)) return 'This number is locked with a PIN that Signal no longer keeps. The lock ends after a week without use. Try again then.';
+  if (/locked with a pin/i.test(why)) return 'This number was locked with a PIN before. Type that one as the existing PIN and try again. If nobody knows it, the lock ends after a week without use.';
+  if (/invalid pin/i.test(why)) {
+    const tries = /tries remaining: (\d+)/i.exec(why)?.[1];
+    return `That is not the PIN this number was locked with.${tries ? ` Tries left: ${tries}.` : ''}`;
+  }
+  if (/rate limit/i.test(why)) return TOO_MANY;
+  if (/no registration verification session/i.test(why)) return 'That code has run out. Please ask for a new one.';
+  return "That code wasn't accepted. Check it, or ask for a new one.";
+}
+
+const at = (what: string, number: string) => `/v1/${what}/${encodeURIComponent(number)}`;
+const isListed = async (number: string) => (await listAccounts())?.some((a) => a.id === number) === true;
+
+function useAccount(number: string, adopted: boolean): void {
+  saveSignalConfig({ account: number, displayName: '', adopted });
+  pending = null;
+  log.info('Signal: a number is registered.');
+  reconcileSignal();
+}
+
+/** Ask Signal to send a code to `number` (+E.164), or start using it at once when the
+ *  gateway already has it. */
+export async function startRegistration(number: string, captcha: string, voice: boolean): Promise<{ registered: boolean }> {
+  if (getSignalConfig().account) throw new Error('A number is already registered. Unregister it first.');
   const found = await gateway(true);
   if (!found.gw) throw new Error(found.detail);
   const accounts = await listAccounts();
-  if (!accounts) throw new Error("The Signal gateway didn't answer. Please try again in a minute.");
-  const before = new Set<string>();
-  for (const { id } of accounts) {
-    // Left behind by an unlink the gateway missed: linking the same phone again would fail
-    // without a word. Only at our own app; a gateway elsewhere may hold somebody else's.
-    if (baseUrl || !(await deleteAccountData(id))) before.add(id);
+  if (!accounts) throw new Error(NO_ANSWER);
+  if (accounts.some((a) => a.id === number)) {
+    // At a gateway elsewhere, something else may be using it.
+    useAccount(number, getSignalConfig().baseUrl !== '');
+    return { registered: true };
   }
-  const r = await call('GET', `/v1/qrcodelink/raw?device_name=${DEVICE_NAME}`, { timeoutMs: SEND_TIMEOUT_MS });
-  const uri = r.status === 200 ? obj(parse(r.body)).device_link_uri : null;
-  if (typeof uri !== 'string' || !/^sgnl:\/\/linkdevice\?[\x21-\x7e]{1,1000}$/.test(uri)) {
-    throw new Error("Signal didn't give us a code to scan. Please try again in a minute.");
+  const r = await call('POST', at('register', number), { body: { captcha, use_voice: voice }, timeoutMs: REGISTER_TIMEOUT_MS });
+  if (!worked(r.status)) throw new Error(notAsked(r) ?? whyNoCode(r, voice));
+  // Signal takes back a number this gateway registered before without sending a code.
+  if (await isListed(number)) {
+    useAccount(number, false);
+    return { registered: true };
   }
-  linking = { before, until: Date.now() + LINK_WAIT_MS };
-  return { uri };
+  pending = number;
+  return { registered: false };
 }
 
-/** Has the phone been linked yet? Records the account when it appears. */
-export async function linkState(): Promise<{ linked: boolean; account: string | null }> {
-  if (linking && Date.now() > linking.until) linking = null;
-  if (!linking) {
-    const { account } = getSignalConfig();
-    return { linked: account !== '', account: account || null };
-  }
-  const { before } = linking;
-  const added = (await listAccounts())?.find((a) => !before.has(a.id));
-  if (!added) return { linked: false, account: null };
-  saveSignalConfig({ account: added.id, adopted: false });
-  linking = null;
-  log.info('Signal: an account was linked.');
-  reconcileSignal();
-  return { linked: true, account: added.id };
+export interface FinishRegistration {
+  code: string;
+  /** The one the number was locked with before, if it was. */
+  existingPin?: string;
+  pin: string;
+  name: string;
 }
 
-/** Forget the account, here and at the gateway unless it was there before us. `cleared:
- *  false` = the gateway could not be told, so its copy is still there. */
-export async function unlinkSignal(): Promise<{ cleared: boolean }> {
+/** Prove the number with its code, then lock it and name it. Once the code is accepted the
+ *  number IS registered, so what fails after that is reported and never undoes it. */
+export async function finishRegistration({ code, existingPin, pin, name }: FinishRegistration): Promise<{ pinSet: boolean; nameSet: boolean }> {
+  const number = pending;
+  if (!number) throw new Error('Please ask for a new code first.');
+  const r = await call('POST', `${at('register', number)}/verify/${encodeURIComponent(code)}`, {
+    body: existingPin ? { pin: existingPin } : {},
+    timeoutMs: REGISTER_TIMEOUT_MS,
+  });
+  // An answer that got lost on the way back is not a wrong code.
+  if (!worked(r.status) && !(await isListed(number))) throw new Error(notAsked(r) ?? whyNotVerified(r));
+  useAccount(number, false);
+  const ok = (p: Promise<void>) => p.then(() => true, () => false);
+  return { pinSet: await ok(setSignalPin(pin)), nameSet: await ok(setSignalName(name)) };
+}
+
+const registered = (): string => {
+  const { account } = getSignalConfig();
+  if (!account) throw new Error('Register a phone number first.');
+  return account;
+};
+
+/** The PIN that stops somebody else registering the number. */
+export async function setSignalPin(pin: string): Promise<void> {
+  const r = await call('POST', `${at('accounts', registered())}/pin`, { body: { pin }, timeoutMs: SEND_TIMEOUT_MS });
+  if (!worked(r.status)) throw new Error(notAsked(r) ?? "Signal didn't accept that PIN. Please try again in a minute.");
+}
+
+/** The name people see beside the masjid's messages. */
+export async function setSignalName(name: string): Promise<void> {
+  const r = await call('PUT', at('profiles', registered()), { body: { name }, timeoutMs: SEND_TIMEOUT_MS });
+  if (!worked(r.status)) throw new Error(notAsked(r) ?? "Signal didn't accept that name. Please try again in a minute.");
+  saveSignalConfig({ displayName: name });
+}
+
+/**
+ * Take the number off Signal, delete the gateway's copy of the account, and forget it here.
+ * An account that was at the masjid's own gateway before us is only forgotten.
+ *
+ * The account's keys are only at the gateway, so while it has the account they are kept
+ * unless Signal agreed. `force` is for removing Signal altogether, where they go with the
+ * app. `cleared: false` = something may be left at Signal or at the gateway.
+ */
+export async function unregisterSignal({ force = false } = {}): Promise<{ cleared: boolean }> {
   const { account, adopted } = getSignalConfig();
-  const cleared = account !== '' && (adopted || (await deleteAccountData(account)));
-  linking = null;
-  saveSignalConfig({ account: '', adopted: false });
+  let cleared = true;
+  if (account && !adopted) {
+    const r = await call('POST', at('unregister', account), { timeoutMs: REGISTER_TIMEOUT_MS });
+    const accounts = worked(r.status) || force ? [] : await listAccounts();
+    if (!accounts || accounts.some((a) => a.id === account)) {
+      throw new Error(`${notAsked(r) ?? "Signal didn't confirm that the number was unregistered. Please try again in a minute."} Nothing was changed.`);
+    }
+    const gone = await call('DELETE', `${at('devices', account)}/local-data`, { body: { ignore_registered: true } });
+    cleared = worked(r.status) && worked(gone.status);
+  }
+  pending = null;
+  saveSignalConfig({ account: '', displayName: '', adopted: false });
   reconcileSignal();
   return { cleared };
 }

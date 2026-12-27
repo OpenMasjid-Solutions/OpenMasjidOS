@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * Tells the admin, by email and webhook, when the Signal account stops working here: the
- * device was removed on the phone, or Signal dropped it after some weeks without use. The
- * gateway goes on accepting a listener for an account it no longer has, so nothing else
- * would show it. It says the same of an account it could not load for want of internet,
- * so the alert says to look at the phone, not to unlink.
+ * Tells the admin, by email and webhook, when the masjid's Signal account stops working
+ * here: the number was registered on a phone, say, or the gateway lost its data. The gateway
+ * goes on accepting a listener for an account it no longer has, so nothing else would show
+ * it. An account it could not load for want of internet looks the same, so the alert says to
+ * check that first.
  *
  * The rules are system/whatsapp-monitor.ts's: two agreeing looks before acting, "could not
  * ask" is never an answer, and what is known is saved BEFORE the alert goes out, so a crash
@@ -43,16 +43,16 @@ function save(next: SignalIncident): void {
     writeJson(STATE_PATH, next);
   } catch {
     // A full disk must not stop the alert.
-    log.warn('Signal health: could not save the state of the link; it will not survive a restart.');
+    log.warn('Signal health: could not save the state of the account; it will not survive a restart.');
   }
 }
 
-/** The lost link, for Settings. */
+/** The lost account, for Settings. */
 export function signalIncident(): SignalIncident {
   return incident;
 }
 
-/** It was linked again, or switched off: there is nothing left to warn about. */
+/** It works again, or was switched off: there is nothing left to warn about. */
 export function clearSignalIncident(): void {
   suspected = false;
   if (incident.down) save(FINE);
@@ -66,9 +66,9 @@ export async function checkSignalHealthNow(): Promise<void> {
   if (!isSignalOn() || !account) return clearSignalIncident();
 
   const health = await accountHealth().catch(() => 'unknown' as const);
-  // Unlinked, switched off or linked to another number while we were asking.
+  // Unregistered, switched off or another number registered while we were asking.
   if (!isSignalOn() || getSignalConfig().account !== account) return;
-  if (health === 'linked') return clearSignalIncident();
+  if (health === 'ok') return clearSignalIncident();
   if (health === 'unknown') {
     suspected = false;
     return;
@@ -89,10 +89,10 @@ export async function checkSignalHealthNow(): Promise<void> {
     text: summary,
     summary,
     detail:
-      'This happens when OpenMasjidOS is removed from the linked devices on the phone, or when the link has not been used for some weeks. It can also happen after the internet has been off, and then it puts itself right.',
+      "This happens when the masjid's number is registered with Signal on a phone or another app, which takes it off this server. It can also happen after the internet has been off, and then it puts itself right.",
     action: {
       label: 'Open OpenMasjidOS',
-      note: 'On the phone that has the Signal account, look at Settings, Linked devices. If OpenMasjidOS is not there, open Signal under Messaging in the dashboard, press Unlink, and link the phone again.',
+      note: 'If the internet is working and Signal has not come back within half an hour, open Signal under Messaging in the dashboard, unregister the number, and register it again.',
       path: '/settings/messaging/signal',
     },
   }).catch(() => log.warn('Signal health: could not deliver the alert.'));

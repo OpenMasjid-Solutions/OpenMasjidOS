@@ -37,9 +37,17 @@ import { isSignalOn } from './signal';
 
 const COMMANDS_PATH = path.join(CONFIG_DIR, 'commands.json');
 
-/** The `!` that starts every command. Not configurable: a per-masjid prefix is a
- *  setting nobody documents and every app author then has to ask about. */
-export const COMMAND_PREFIX = '!';
+/** What starts every command until the admin picks something else. */
+export const DEFAULT_PREFIX = '!';
+
+/** One to three punctuation marks or symbols. Never a quote or a backtick, which keyboards
+ *  rewrite and chat apps turn into formatting, and nothing that cannot be seen (U+2800 is a
+ *  blank that Unicode counts as a symbol). */
+const PREFIX_RE = /^(?:(?![\p{Pi}\p{Pf}'"`´„‚＂＇｀\u2800])[\p{P}\p{S}]){1,3}$/u;
+
+export function isCommandPrefix(v: unknown): v is string {
+  return typeof v === 'string' && PREFIX_RE.test(v);
+}
 
 /** The namespace word for the platform's own commands. */
 export const OS_SCOPE_WORD = 'os';
@@ -81,6 +89,8 @@ export interface CommandPerson {
 
 export interface CommandConfig {
   enabled: boolean;
+  /** What a command starts with, on every chat app. */
+  prefix: string;
   people: CommandPerson[];
 }
 
@@ -88,7 +98,7 @@ interface CommandFile {
   commands: CommandConfig;
 }
 
-const DEFAULT_CONFIG: CommandConfig = { enabled: false, people: [] };
+const DEFAULT_CONFIG: CommandConfig = { enabled: false, prefix: DEFAULT_PREFIX, people: [] };
 
 function sanitizeScopes(v: unknown): string[] {
   if (!Array.isArray(v)) return [];
@@ -164,6 +174,7 @@ function withDefaults(c: Partial<CommandConfig> | undefined): CommandConfig {
     // lesson as isTruthyFlag in the compose gate, pointing the other way — there we
     // must not miss a truthy danger flag, here we must not accept a non-`true` as on.
     enabled: c?.enabled === true,
+    prefix: isCommandPrefix(c?.prefix) ? c.prefix : DEFAULT_PREFIX,
     people: sanitizePeople(c?.people),
   };
 }
@@ -264,6 +275,19 @@ export function authoriseSender(
 
 export function setCommandsEnabled(on: boolean): CommandConfig {
   commit({ ...cache, enabled: on === true });
+  return cache;
+}
+
+/** What a command starts with right now. Read per message and per reply, never kept. */
+export function getCommandPrefix(): string {
+  return cache.prefix;
+}
+
+export function setCommandPrefix(prefix: string): CommandConfig {
+  if (!isCommandPrefix(prefix)) {
+    throw new Error('Use one to three symbols, such as ! or ? or :: — no letters, numbers, spaces or quotes.');
+  }
+  commit({ ...cache, prefix });
   return cache;
 }
 

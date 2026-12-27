@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Download } from 'lucide-react';
@@ -8,16 +8,17 @@ import { trpc } from '../../lib/trpc';
 import { errorText } from '../../lib/errors';
 import { formatPhone } from '../../lib/phone';
 import type { RouterOutputs } from '../../lib/types';
-import { QrCode } from '../../components/QrCode';
+import { PhoneField } from '../../components/PhoneField';
 import { Button } from '../../console/Button';
 import { Confirm } from '../../console/Dialog';
-import { Input } from '../../console/fields';
+import { Input, RadioGroup } from '../../console/fields';
 import { FormRow } from '../../console/FormRow';
 import { Notice } from '../../console/Notice';
 import { SaveBar } from '../../console/SaveBar';
 import { StatusDot } from '../../console/StatusDot';
 import { showToast } from '../../console/Toast';
 import { Toggle } from '../../console/Toggle';
+import { markUnsaved } from '../../console/unsaved';
 import { chatTone } from './channels';
 import { AlertPerson } from './PeoplePanel';
 import { Group, Loaded, Row } from './shared';
@@ -27,8 +28,8 @@ const SIGNAL_APP_ID = 'signal-gateway';
 
 type SignalConfig = RouterOutputs['signal']['get'];
 
-/** Settings → Messaging → Signal: the gateway app that holds the Signal account, linking a
- *  phone to it, and who gets alerts there. */
+/** Settings → Messaging → Signal: the gateway app that holds the masjid's own Signal
+ *  account, registering a phone number with it, and who gets alerts there. */
 export function SignalPanel() {
   const cfg = trpc.signal.get.useQuery(undefined, { refetchInterval: 10_000 });
   return <Loaded query={cfg}>{(data) => <Signal cfg={data} />}</Loaded>;
@@ -39,10 +40,7 @@ const formOf = (d: SignalConfig) => ({ baseUrl: d.baseUrl, token: '', alertPerso
 function Signal({ cfg }: { cfg: SignalConfig }) {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
-  const [qr, setQr] = useState<RouterOutputs['signal']['link']['qr'] | null>(null);
   const catalog = trpc.store.catalog.useQuery(undefined, { enabled: cfg.enabled });
-  // Asked only while a code is on screen: somebody is standing there with the phone.
-  const linking = trpc.signal.linkStatus.useQuery(undefined, { enabled: qr !== null, refetchInterval: 3_000 });
 
   // What the boxes were filled with, once: asking again never overwrites what is being typed,
   // and only what differs from it is sent.
@@ -51,7 +49,9 @@ function Signal({ cfg }: { cfg: SignalConfig }) {
   const set = (part: Partial<typeof form>) => setForm((f) => ({ ...f, ...part }));
   const [own, setOwn] = useState(cfg.baseUrl !== '');
   const [askEnable, setAskEnable] = useState(false);
-  const [askUnlink, setAskUnlink] = useState(false);
+  const [askUnregister, setAskUnregister] = useState(false);
+  // What did not take when the number was registered: it stays on the page until it is done.
+  const [notSet, setNotSet] = useState({ pin: false, name: false });
   const [askRemove, setAskRemove] = useState(false);
 
   const refresh = () => {
@@ -61,21 +61,6 @@ function Signal({ cfg }: { cfg: SignalConfig }) {
     return utils.signal.get.invalidate();
   };
   const onError = (e: unknown) => showToast(errorText(e, t('errors.generic')), { tone: 'bad' });
-
-  useEffect(() => {
-    if (qr && linking.data?.linked) {
-      setQr(null);
-      void refresh();
-      showToast(t('messaging.signal.linkedNow'));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the rest are stable.
-  }, [qr, linking.data?.linked]);
-  // Signal's linking code is dead within a couple of minutes, so it is not left up.
-  useEffect(() => {
-    if (!qr) return;
-    const timer = setTimeout(() => setQr(null), 90_000);
-    return () => clearTimeout(timer);
-  }, [qr]);
 
   const setEnabled = trpc.signal.setEnabled.useMutation({
     // Refused halfway, it may still be on: the gateway app is started after the switch is saved.
@@ -94,40 +79,30 @@ function Signal({ cfg }: { cfg: SignalConfig }) {
     },
     onError,
   });
-  const link = trpc.signal.link.useMutation({
-    onSuccess: async (r) => {
-      // The answer from the last time still says "linked", and would close this code at once.
-      await utils.signal.linkStatus.reset();
-      setQr(r.qr);
-    },
-    // It may be refused because the last code has just been used.
-    onError: (e) => {
-      onError(e);
-      void refresh();
-    },
-  });
-  const unlink = trpc.signal.unlink.useMutation({
+  const unregister = trpc.signal.unregister.useMutation({
     onSuccess: ({ cleared }) => {
-      if (cleared) showToast(t('messaging.signal.unlinkedNow'));
-      else showToast(t('messaging.signal.unlinkedPart'), { tone: 'bad' });
+      if (cfg.adopted) showToast(t('messaging.signal.forgotten'));
+      else if (cleared) showToast(t('messaging.signal.unregisteredNow'));
+      else showToast(t('messaging.signal.unregisteredPart'), { tone: 'bad' });
+      setNotSet({ pin: false, name: false });
       return refresh();
     },
   });
   const test = trpc.signal.test.useMutation({ onSuccess: () => showToast(t('messaging.testSent')), onError });
   const remove = trpc.signal.remove.useMutation({
-    onSuccess: () => {
+    onSuccess: ({ cleared }) => {
+      if (!cleared) showToast(t('messaging.signal.removedPart'), { tone: 'bad' });
       const empty = { baseUrl: '', token: '', alertPersonId: null };
       setWas(empty);
       setForm(empty);
       setOwn(false);
-      setQr(null);
       void utils.alerts.list.invalidate();
     },
     // The settings go before the app does, so a failure may still have deleted them.
     onSettled: refresh,
   });
 
-  const { enabled, account, baseUrl, tokenSet, status, incident, gatewayInstalled } = cfg;
+  const { enabled, account, adopted, baseUrl, tokenSet, status, incident, gatewayInstalled } = cfg;
   const inStore = catalog.data?.some((a) => a.id === SIGNAL_APP_ID && !a.comingSoon) ?? false;
   const hasGateway = gatewayInstalled || baseUrl !== '';
   const address = form.baseUrl.trim();
@@ -168,7 +143,7 @@ function Signal({ cfg }: { cfg: SignalConfig }) {
         <Group title={t('messaging.signal.gatewayTitle')}>
           <Row
             label={t('console.settings.status')}
-            hint={inStore || catalog.isLoading ? t('messaging.signal.gatewayHint') : t('messaging.signal.gatewayMissing')}
+            hint={inStore || !catalog.data ? t('messaging.signal.gatewayHint') : t('messaging.signal.gatewayMissing')}
           >
             <StatusDot status="idle" showLabel label={t('console.settings.notInstalled')} />
             {inStore && (
@@ -212,52 +187,40 @@ function Signal({ cfg }: { cfg: SignalConfig }) {
         </Group>
       )}
 
-      {enabled && hasGateway && !account && (
-        <Group title={t('messaging.signal.linkTitle')}>
-          <p className="st-note">{t('messaging.signal.linkHint')}</p>
-          {qr ? (
-            <>
-              <div className="st-qr">
-                <QrCode grid={qr} label={t('messaging.signal.qrLabel')} />
-              </div>
-              <p className="st-note" role="status">
-                {t('messaging.signal.qrHint')}
-              </p>
-              <Button className="st-gap" kind="quiet" onClick={() => setQr(null)}>
-                {t('common.cancel')}
-              </Button>
-            </>
-          ) : (
-            <Button className="st-gap" busy={link.isPending} onClick={() => link.mutate()}>
-              {t('messaging.signal.showQr')}
-            </Button>
-          )}
-        </Group>
-      )}
+      {enabled && hasGateway && !account && <Register pending={cfg.pendingNumber} onDone={setNotSet} onChanged={refresh} />}
 
       {account && (
         <Group title={t('messaging.signal.account')}>
-          <Row label={t('messaging.signal.linkedTo')} hint={t('messaging.signal.expires')}>
+          {(notSet.pin || notSet.name) && (
+            <Notice tone="warn">
+              {notSet.pin && <p>{t('messaging.signal.pinNotSet')}</p>}
+              {notSet.name && <p>{t('messaging.signal.nameNotSet')}</p>}
+            </Notice>
+          )}
+          <Row label={t('messaging.signal.accountNumber')}>
             {/* A gateway may know its account only by an id, which tells nobody anything. */}
             {account.startsWith('+') ? (
               <bdi className="st-value st-strong" dir="ltr">
                 {formatPhone(account.slice(1))}
               </bdi>
             ) : (
-              <span className="st-value">{t('messaging.signal.linkedNow')}</span>
+              <span className="st-value">{t('messaging.signal.accountReady')}</span>
             )}
-            <Button kind="quiet" onClick={() => setAskUnlink(true)}>
-              {t('messaging.signal.unlink')}
+            <Button kind="danger" onClick={() => setAskUnregister(true)}>
+              {adopted ? t('messaging.signal.forget') : t('messaging.signal.unregister')}
             </Button>
           </Row>
           {enabled && (
-            <AlertPerson
-              channel="signal"
-              value={form.alertPersonId}
-              onChange={(alertPersonId) => set({ alertPersonId })}
-              onTest={(personId) => test.mutate({ personId })}
-              testing={test.isPending}
-            />
+            <>
+              <NameAndPin name={cfg.displayName} onSet={(what) => setNotSet((n) => ({ ...n, [what]: false }))} onChanged={refresh} />
+              <AlertPerson
+                channel="signal"
+                value={form.alertPersonId}
+                onChange={(alertPersonId) => set({ alertPersonId })}
+                onTest={(personId) => test.mutate({ personId })}
+                testing={test.isPending}
+              />
+            </>
           )}
         </Group>
       )}
@@ -301,13 +264,13 @@ function Signal({ cfg }: { cfg: SignalConfig }) {
         onConfirm={() => setEnabled.mutateAsync({ enabled: true }).catch(onError)}
       />
       <Confirm
-        open={askUnlink}
-        onClose={() => setAskUnlink(false)}
-        title={t('messaging.signal.unlinkTitle')}
-        body={t('messaging.signal.unlinkBody')}
-        action={t('messaging.signal.unlink')}
+        open={askUnregister}
+        onClose={() => setAskUnregister(false)}
+        title={adopted ? t('messaging.signal.forgetTitle') : t('messaging.signal.unregisterTitle')}
+        body={adopted ? t('messaging.signal.forgetBody') : t('messaging.signal.unregisterBody')}
+        action={adopted ? t('messaging.signal.forget') : t('messaging.signal.unregister')}
         danger
-        onConfirm={() => unlink.mutateAsync()}
+        onConfirm={() => unregister.mutateAsync()}
       />
       <Confirm
         open={askRemove}
@@ -318,6 +281,182 @@ function Signal({ cfg }: { cfg: SignalConfig }) {
         danger
         onConfirm={() => remove.mutateAsync()}
       />
+    </>
+  );
+}
+
+interface RegisterProps {
+  /** The number a code was asked for: step 2, also after the page was loaded again. */
+  pending: string | null;
+  onDone: (notSet: { pin: boolean; name: boolean }) => void;
+  onChanged: () => Promise<void>;
+}
+
+/** Registering the masjid's number: Signal sends it a code, and the code proves it is theirs. */
+function Register({ pending, onDone, onChanged }: RegisterProps) {
+  const { t } = useTranslation();
+  const masjid = trpc.settings.get.useQuery().data?.masjid.name ?? '';
+  const [number, setNumber] = useState('');
+  const [captcha, setCaptcha] = useState('');
+  const [how, setHow] = useState<'sms' | 'voice'>('sms');
+  const [code, setCode] = useState('');
+  const [pin, setPin] = useState('');
+  const [existingPin, setExistingPin] = useState('');
+  // Null = not touched, so the masjid's own name fills it in.
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const name = typedName ?? masjid.slice(0, 60);
+  const howName = useId();
+
+  const onError = (e: unknown) => showToast(errorText(e, t('errors.generic')), { tone: 'bad' });
+  const register = trpc.signal.register.useMutation({
+    onSuccess: ({ registered }) => {
+      // The link works once.
+      setCaptcha('');
+      if (registered) showToast(t('messaging.signal.alreadyThere'));
+      return onChanged();
+    },
+    onError,
+  });
+  const verify = trpc.signal.verify.useMutation({
+    onSuccess: ({ pinSet, nameSet }) => {
+      onDone({ pin: !pinSet, name: !nameSet });
+      showToast(t('messaging.signal.registeredNow'));
+      return onChanged();
+    },
+    onError,
+  });
+  const cancel = trpc.signal.cancelRegister.useMutation({
+    onSuccess: () => {
+      setCode('');
+      return onChanged();
+    },
+    onError,
+  });
+
+  const unsaved = pending ? code !== '' || pin !== '' : captcha !== '';
+  useEffect(() => (unsaved ? markUnsaved() : undefined), [unsaved]);
+
+  if (pending) {
+    const ready = code.trim() !== '' && pin.trim() !== '' && name.trim() !== '';
+    const finish = () => ready && !verify.isPending && verify.mutate({ code, pin, existingPin: existingPin.trim() || undefined, name });
+    return (
+      <Group title={t('messaging.signal.registerTitle')}>
+        <p className="st-note" role="status">
+          {t('messaging.signal.codeSent', { number: `\u2066${formatPhone(pending.slice(1))}\u2069` })}
+        </p>
+        <FormRow label={t('messaging.signal.code')} hint={t('messaging.signal.codeHint')}>
+          <Input dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={12} value={code} onChange={(e) => setCode(e.target.value)} />
+        </FormRow>
+        <FormRow label={t('messaging.signal.pin')} hint={t('messaging.signal.pinHint')}>
+          <Input dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={20} value={pin} onChange={(e) => setPin(e.target.value)} />
+        </FormRow>
+        <FormRow label={t('messaging.signal.existingPin')} hint={t('messaging.signal.existingPinHint')}>
+          <Input dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={100} value={existingPin} onChange={(e) => setExistingPin(e.target.value)} />
+        </FormRow>
+        <FormRow label={t('messaging.signal.name')} hint={t('messaging.signal.nameHint')}>
+          <Input autoComplete="off" maxLength={60} value={name} onChange={(e) => setTypedName(e.target.value)} />
+        </FormRow>
+        <Row label="">
+          <Button kind="solid" busy={verify.isPending} disabled={!ready || cancel.isPending} onClick={finish}>
+            {t('messaging.signal.finish')}
+          </Button>
+          <Button kind="quiet" busy={cancel.isPending} disabled={verify.isPending} onClick={() => cancel.mutate()}>
+            {t('messaging.signal.startAgain')}
+          </Button>
+        </Row>
+      </Group>
+    );
+  }
+
+  return (
+    <Group title={t('messaging.signal.registerTitle')}>
+      <Notice tone="warn">
+        <p className="st-strong">{t('messaging.signal.warnTitle')}</p>
+        <p>{t('messaging.signal.warn')}</p>
+      </Notice>
+      <PhoneField label={t('messaging.signal.number')} value={number} onChange={setNumber} disabled={register.isPending} />
+      <Row label={t('messaging.signal.captchaTitle')}>
+        <div className="st-stack">
+          <ol className="st-steps">
+            <li>{t('messaging.signal.captchaStep1')}</li>
+            <li>{t('messaging.signal.captchaStep2')}</li>
+            <li>{t('messaging.signal.captchaStep3')}</li>
+          </ol>
+          <a className="c-link" href="https://signalcaptchas.org/registration/generate.html" target="_blank" rel="noopener noreferrer">
+            {t('messaging.signal.openCaptcha')}
+          </a>
+        </div>
+      </Row>
+      <FormRow label={t('messaging.signal.captcha')} hint={t('messaging.signal.captchaHint')}>
+        <Input dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="signalcaptcha://" value={captcha} onChange={(e) => setCaptcha(e.target.value)} />
+      </FormRow>
+      <Row label={t('messaging.signal.how')} hint={t('messaging.signal.howHint')}>
+        <RadioGroup
+          name={howName}
+          label={t('messaging.signal.how')}
+          value={how}
+          onChange={setHow}
+          options={[
+            { value: 'sms', label: t('messaging.signal.sms') },
+            { value: 'voice', label: t('messaging.signal.voice') },
+          ]}
+        />
+      </Row>
+      <Row label="">
+        <Button
+          kind="solid"
+          busy={register.isPending}
+          disabled={number.length < 8 || captcha.trim() === ''}
+          onClick={() => register.mutate({ number, captcha, voice: how === 'voice' })}
+        >
+          {t('messaging.signal.sendCode')}
+        </Button>
+      </Row>
+    </Group>
+  );
+}
+
+/** The registered number's name and PIN. Signal is told at once, so neither waits for Save. */
+function NameAndPin({ name, onSet, onChanged }: { name: string; onSet: (what: 'pin' | 'name') => void; onChanged: () => Promise<void> }) {
+  const { t } = useTranslation();
+  // Null = not being changed.
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const [pin, setPin] = useState('');
+  const onError = (e: unknown) => showToast(errorText(e, t('errors.generic')), { tone: 'bad' });
+  const setName = trpc.signal.setName.useMutation({
+    onSuccess: async () => {
+      onSet('name');
+      showToast(t('messaging.signal.nameSaved'));
+      await onChanged();
+      setTypedName(null);
+    },
+    onError,
+  });
+  const savePin = trpc.signal.setPin.useMutation({
+    onSuccess: () => {
+      onSet('pin');
+      setPin('');
+      showToast(t('messaging.signal.pinSaved'));
+    },
+    onError,
+  });
+  const nameChanged = typedName !== null && typedName.trim() !== name;
+  const unsaved = nameChanged || pin !== '';
+  useEffect(() => (unsaved ? markUnsaved() : undefined), [unsaved]);
+  return (
+    <>
+      <FormRow label={t('messaging.signal.name')} hint={t('messaging.signal.nameHint')}>
+        <Input autoComplete="off" maxLength={60} value={typedName ?? name} onChange={(e) => setTypedName(e.target.value)} />
+        <Button busy={setName.isPending} disabled={!nameChanged || !typedName?.trim()} onClick={() => setName.mutate({ name: typedName ?? '' })}>
+          {t('common.save')}
+        </Button>
+      </FormRow>
+      <FormRow label={t('messaging.signal.newPin')} hint={t('messaging.signal.newPinHint')}>
+        <Input dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={20} value={pin} onChange={(e) => setPin(e.target.value)} />
+        <Button busy={savePin.isPending} disabled={pin.trim() === ''} onClick={() => savePin.mutate({ pin })}>
+          {t('messaging.signal.setPin')}
+        </Button>
+      </FormRow>
     </>
   );
 }

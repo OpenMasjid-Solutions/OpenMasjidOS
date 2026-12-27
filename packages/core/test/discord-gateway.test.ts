@@ -60,6 +60,8 @@ const APP = '198622483471925248';
 const BOT = '198622483471925249';
 const YUSUF = '223456789012345678';
 const STRANGER = '323456789012345678';
+const GUILD = '623456789012345678';
+const CHANNEL = '523456789012345678';
 const SLASH_TOKEN = 'aW50ZXJhY3Rpb24-secret_token';
 
 // ── the clock, the log and the network ───────────────────────────────────────────
@@ -109,6 +111,9 @@ const world = {
   links: [] as Link[],
   answers: {} as Record<string, (c: Call) => { status: number; body?: unknown }>,
   remaining: 1000,
+  /** The application's flags. This one says Message Content Intent is on, as it is for a bot in
+   *  a few servers. */
+  flags: 1 << 19,
   acks: true,
   beatMs: 5_000,
   resumeUrl: '',
@@ -155,7 +160,7 @@ function usual(c: Call): { status: number; body?: unknown } {
       },
     };
   }
-  if (c.url === '/applications/@me') return { status: 200, body: { id: APP, interactions_endpoint_url: null, bot_require_code_grant: false } };
+  if (c.url === '/applications/@me') return { status: 200, body: { id: APP, flags: world.flags, interactions_endpoint_url: null, bot_require_code_grant: false } };
   if (c.url === '/users/@me') return { status: 200, body: { id: BOT, username: 'masjid-bot', global_name: null } };
   if (c.url === `/applications/${APP}/commands`) {
     // As Discord does: POST adds or replaces the one of that name.
@@ -243,9 +248,12 @@ const voiceMessage = (file: string, over: Record<string, unknown> = {}, attachme
     attachments: [{ id: '1', filename: 'voice-message.ogg', size: 9, url: file, proxy_url: file, content_type: 'audio/ogg', duration_secs: 2.5, ...attachment }],
     ...over,
   });
+/** The same, written in a channel of a server, where everybody else can read it. */
+const inServer = (content: string, over: Record<string, unknown> = {}) =>
+  dm(content, { guild_id: GUILD, channel_id: CHANNEL, channel_type: 0, member: { nick: 'Yusuf' }, ...over });
 function slash(command: string, over: Record<string, unknown> = {}): Record<string, unknown> {
   const id = idAt(Date.now());
-  return { id, application_id: APP, type: 2, token: SLASH_TOKEN, version: 1, channel_id: '523456789012345678', guild_id: '623456789012345678', member: { user: { id: YUSUF } }, data: { id: '1', name: 'omos', type: 1, options: [{ name: 'command', type: 3, value: command }] }, ...over };
+  return { id, application_id: APP, type: 2, token: SLASH_TOKEN, version: 1, channel_id: CHANNEL, guild_id: GUILD, member: { user: { id: YUSUF } }, data: { id: '1', name: 'omos', type: 1, options: [{ name: 'command', type: 3, value: command }] }, ...over };
 }
 
 let outcomes: Outcome[] = [];
@@ -290,7 +298,7 @@ before(async () => {
 });
 
 beforeEach(() => {
-  Object.assign(world, { calls: [], links: [], answers: {}, remaining: 1000, acks: true, beatMs: 5_000, resumeUrl: '', missed: [], resumable: true, downloads: [] });
+  Object.assign(world, { calls: [], links: [], answers: {}, remaining: 1000, flags: 1 << 19, acks: true, beatMs: 5_000, resumeUrl: '', missed: [], resumable: true, downloads: [] });
   outcomes = [];
   act = async () => {};
   voiceOn = false;
@@ -300,6 +308,7 @@ beforeEach(() => {
   for (const p of [...people.listCommandPeople()]) people.removeCommandPerson(p.id);
   people.addCommandPerson(null, 'Yusuf', ['os:read']);
   people.setPersonIdentity(people.listCommandPeople()[0]!.id, 'discord', YUSUF);
+  people.setCommandPrefix('!');
   convo.resetConversations();
 });
 
@@ -320,7 +329,7 @@ after(() => {
 
 // ── the connection ───────────────────────────────────────────────────────────────
 
-test('it logs in for direct messages only, stays alive, and hands over a listed person\'s command', async () => {
+test('it logs in for messages and nothing else, stays alive, and hands over a listed person\'s command', async () => {
   world.beatMs = 200;
   const l = await online();
   assert.equal(l.url, '/?v=10&encoding=json');
@@ -328,7 +337,7 @@ test('it logs in for direct messages only, stays alive, and hands over a listed 
   assert.equal(world.calls[0]!.auth, `Bot ${TOKEN}`);
   assert.match(world.calls[0]!.agent!, /^DiscordBot \(https:.+, .+\)$/);
   const identify = l.frames.find((f) => f.op === 2)!;
-  assert.equal(identify.d.intents, 4096, 'DIRECT_MESSAGES and not one bit more');
+  assert.equal(identify.d.intents, 37376, 'GUILD_MESSAGES, DIRECT_MESSAGES, MESSAGE_CONTENT and not one bit more');
   assert.equal(identify.d.token, TOKEN);
 
   await until(() => l.frames.filter((f) => f.op === 1).length >= 2, 'heartbeats');
@@ -357,7 +366,7 @@ test('NOTHING BUT A LISTED PERSON\'S OWN DIRECT MESSAGE IS EVER ACTED ON', async
     'Discord itself': from({ id: YUSUF, system: true }),
     'a webhook': dm('os stats', { webhook_id: '723456789012345678' }),
     'our own message': from({ id: BOT }),
-    'a server channel': dm('os stats', { guild_id: '623456789012345678', channel_type: 0 }),
+    'talk in a server channel': dm('os stats', { guild_id: GUILD, channel_type: 0 }),
     'a group chat': dm('os stats', { channel_type: 3 }),
     'a chat of no stated kind': dm('os stats', { channel_type: undefined }),
     'a notice': dm('os stats', { type: 7 }),
@@ -461,6 +470,7 @@ test('WITH THE DAY\'S LOGINS NEARLY SPENT IT DOES NOT LOG IN', async () => {
 });
 
 test('A REFUSED TOKEN OR BOT STOPS IT FOR GOOD, until the admin asks again', async () => {
+  world.flags = 0; // with it on, 4014 is something it can do without: see below
   for (const [code, state] of [[4004, 'bad-token'], [4014, 'refused']] as const) {
     const l = await online();
     world.calls = [];
@@ -483,6 +493,126 @@ test('A REFUSED TOKEN OR BOT STOPS IT FOR GOOD, until the admin asks again', asy
   await until(() => bot.discordStatus().state === 'bad-token', 'bad token');
   await settle();
   assert.equal(calls('GET /gateway/bot').filter((c) => c.auth === `Bot ${OTHER_TOKEN}`).length, 1);
+});
+
+const intents = (l: Link) => l.frames.find((f) => f.op === 2)!.d.intents as number;
+const INTENT_IS_OFF = /"Message Content Intent" is on.+Developer Portal/;
+
+test('IT ASKS TO READ CHANNEL MESSAGES ONLY WHEN DISCORD SAYS IT MAY, and says what is missing when it may not', async () => {
+  for (const [flags, asked] of [[1 << 18, 37376], [1 << 19, 37376], [(1 << 19) | (1 << 23), 37376], [0, 4608], [1 << 23, 4608], [undefined, 4608]] as const) {
+    world.answers['GET /applications/@me'] = () => ({ status: 200, body: { id: APP, flags } });
+    assert.equal(intents(await online()), asked, `flags ${flags}`);
+    const { problems } = bot.discordStatus();
+    assert.equal(problems.length, asked === 4608 ? 1 : 0, `flags ${flags}`);
+    if (asked === 4608) assert.match(problems[0]!, INTENT_IS_OFF);
+    config.clearDiscordConfig();
+    bot.reconcileDiscord();
+  }
+  // Not being able to ask is not an answer: log in for less, and claim nothing.
+  world.answers['GET /applications/@me'] = () => ({ status: 503 });
+  assert.equal(intents(await online()), 4608);
+});
+
+test('REFUSED FOR ASKING TO READ CHANNEL MESSAGES, IT LOGS IN AGAIN WITHOUT, and says so', async () => {
+  const l = await online();
+  assert.equal(intents(l), 37376);
+  l.ws.close(4014);
+  await until(() => world.links.length === 2 && bot.discordStatus().state === 'connected', 'logged in for less');
+  assert.equal(intents(link()), 4608, 'whatever its flags still say');
+  assert.match(bot.discordStatus().problems[0]!, INTENT_IS_OFF);
+  // What does not need it goes on working, and it does not ask again by itself.
+  ahead += 10_000;
+  await deliver(link(), 'MESSAGE_CREATE', dm('!os stats'), inServer(`<@${BOT}> os apps`));
+  assert.deepEqual(bodies(), ['!os stats', 'os apps']);
+  world.resumable = false;
+  link().send(9, false);
+  await until(() => world.links.length === 3 && bot.discordStatus().state === 'connected', 'a third login');
+  assert.equal(intents(link()), 4608);
+  // Switched off and on by the admin, who may have just put it right.
+  config.saveDiscordConfig({ enabled: false });
+  bot.reconcileDiscord();
+  assert.equal(intents(await online()), 37376);
+  assert.deepEqual(bot.discordStatus().problems, []);
+});
+
+// ── in a server's channel ────────────────────────────────────────────────────────
+
+test('IN A SERVER CHANNEL IT READS ONLY WHAT STARTS WITH ITS NAME OR THE PREFIX', async () => {
+  const l = await online();
+  for (const [said, body, addressed] of [
+    [`<@${BOT}> os stats`, 'os stats', true],
+    [`<@!${BOT}>, os stats`, 'os stats', true],
+    [`  <@${BOT}>: !os stats`, '!os stats', true],
+    [`<@${BOT}>`, '!', true], // its name alone asks what there is
+    ['!os stats', '!os stats', false],
+    ['!', '!', false],
+  ] as const) {
+    outcomes = [];
+    await deliver(l, 'MESSAGE_CREATE', inServer(said));
+    assert.deepEqual(bodies(), [body], said);
+    const { msg } = outcomes[0]!;
+    assert.deepEqual([msg!.addressed, msg!.shared, msg!.replyVia], [addressed, true, undefined], said);
+  }
+  outcomes = [];
+  convo.resetConversations();
+  await deliver(l, 'MESSAGE_CREATE', ...[
+    'os stats', 'is the server ok?', `ask <@${BOT}> os stats`, `<@${STRANGER}> os stats`, '@everyone !os stats', '?os stats', '',
+  ].map((s) => inServer(s)));
+  assert.deepEqual(outcomes, []);
+});
+
+test('A PREFIX CHOSEN IN SETTINGS IS THE ONE IT ANSWERS TO, from the next message', async () => {
+  const l = await online();
+  people.setCommandPrefix('?');
+  await deliver(l, 'MESSAGE_CREATE', inServer('!os stats'), inServer('?os stats'), inServer('??'), inServer(`<@${BOT}>`));
+  assert.deepEqual(bodies(), ['?os stats', '??', '?']);
+});
+
+test('A STRANGER IN A SERVER CHANNEL GETS SILENCE, and so does somebody allowed nothing', async () => {
+  const l = await online();
+  people.addCommandPerson(null, 'Nobody yet', []);
+  const idle = people.listCommandPeople().find((p) => p.label === 'Nobody yet')!;
+  people.setPersonIdentity(idle.id, 'discord', '823456789012345678');
+  world.calls = [];
+  const from = logged.length;
+  for (const author of [{ id: STRANGER }, { id: '823456789012345678' }, { id: YUSUF, bot: true }]) {
+    await deliver(l, 'MESSAGE_CREATE', ...['!os stats', `<@${BOT}> os stats`, `<@${BOT}>`].map((s) => inServer(s, { author })));
+  }
+  await deliver(l, 'MESSAGE_CREATE', inServer('!os stats', { webhook_id: '723456789012345678' }));
+  assert.deepEqual(outcomes, []);
+  assert.deepEqual(world.calls, []);
+  assert.equal(logged.slice(from), '', 'and other bots\' commands do not fill the log');
+});
+
+test('ONLY THE CHANNELS THE ADMIN CHOSE ARE READ, and its own messages always are', async () => {
+  const l = await online();
+  config.saveDiscordConfig({ allowedChannels: ['923456789012345678'] });
+  world.calls = [];
+  await deliver(l, 'MESSAGE_CREATE', inServer('!os one'), inServer(`<@${BOT}> os two`));
+  assert.deepEqual(outcomes, []);
+  assert.deepEqual(world.calls, []);
+  await deliver(l, 'MESSAGE_CREATE', inServer('!os three', { channel_id: '923456789012345678' }), dm('!os four'));
+  assert.deepEqual(bodies(), ['!os three', '!os four']);
+});
+
+test('WHAT IS ASKED IN A CHANNEL IS ANSWERED BY DIRECT MESSAGE, AND NEVER IN THE CHANNEL', async () => {
+  const { handleInboundCommand } = req('../src/commands/execute') as typeof import('../src/commands/execute');
+  act = handleInboundCommand;
+  const l = await online();
+  const dmTo = `/channels/9${YUSUF.slice(1)}/messages`;
+  for (const said of ['!help', `<@${BOT}> help`, `<@${BOT}>`]) {
+    world.calls = [];
+    l.send(0, inServer(said), 'MESSAGE_CREATE');
+    await until(() => calls('POST /channels').length === 1, said);
+    assert.equal(calls('POST /channels')[0]!.url, dmTo, said);
+  }
+  // They take no direct messages: they hear nothing, rather than everybody hearing it.
+  world.calls = [];
+  world.answers['POST /channels/9'] = () => ({ status: 403, body: { code: 50007 } });
+  l.send(0, inServer('!help'), 'MESSAGE_CREATE');
+  await until(() => calls('POST /channels').length > 0, 'the attempt');
+  await settle();
+  assert.ok(world.calls.every((c) => !c.url.includes(CHANNEL)), JSON.stringify(world.calls.map((c) => c.url)));
 });
 
 test('NOT BEING ABLE TO ASK DISCORD IS NOT A REFUSAL — it keeps trying', async () => {
@@ -687,11 +817,23 @@ test('/omos IN A CHANNEL THAT IS NOT ALLOWED runs nothing, and only a listed per
   await until(() => outcomes.length === 2, 'both');
 });
 
-test('a linking code works through /omos, and is answered there', async () => {
+test('A LINKING CODE COUNTS ONLY WHERE NOBODY ELSE CAN READ IT', async () => {
+  const l = await online();
+  const { code } = pairing.createPairing('discord', people.listCommandPeople()[0]!.id, Date.now());
+  world.calls = [];
+  await deliver(l, 'INTERACTION_CREATE', slash(code, { member: { user: { id: STRANGER } } }));
+  await deliver(l, 'MESSAGE_CREATE', ...[code, `!${code}`, `<@${BOT}> ${code}`].map((s) => inServer(s, { author: { id: STRANGER } })));
+  assert.deepEqual(outcomes, []);
+  assert.deepEqual(world.calls, [], 'and whoever sent it there is told nothing');
+  await deliver(l, 'MESSAGE_CREATE', dm(code, { author: { id: STRANGER } }));
+  assert.deepEqual(bodies(), ['pairing-code'], 'in a direct message it still works');
+});
+
+test('a linking code works through /omos in the bot\'s own messages, and is answered there', async () => {
   const l = await online();
   const { code } = pairing.createPairing('discord', people.listCommandPeople()[0]!.id, Date.now());
   act = say('Linked.');
-  l.send(0, slash(code, { member: { user: { id: STRANGER } } }), 'INTERACTION_CREATE');
+  l.send(0, slash(code, { guild_id: undefined, member: undefined, user: { id: STRANGER } }), 'INTERACTION_CREATE');
   await until(() => calls('PATCH /webhooks').length === 1, 'the answer');
   assert.deepEqual(bodies(), ['pairing-code']);
   assert.equal((outcomes[0] as { senderId: string }).senderId, STRANGER);
@@ -843,7 +985,7 @@ test('A TOKEN DISCORD REFUSES IS NOT SAVED, and nothing else in that save is eit
 
 test('THE TOKEN IS WRITE-ONLY, and saving anything else keeps it', async () => {
   const [yusuf] = people.listCommandPeople();
-  world.answers['GET /applications/@me'] = () => ({ status: 200, body: { id: APP, interactions_endpoint_url: 'https://example.org/i', bot_require_code_grant: true } });
+  world.answers['GET /applications/@me'] = () => ({ status: 200, body: { id: APP, flags: 1 << 18, interactions_endpoint_url: 'https://example.org/i', bot_require_code_grant: true } });
   const saved = await admin().save({ token: TOKEN });
   assert.equal(saved.status.problems.length, 2);
   assert.deepEqual([saved.tokenSet, saved.botName, saved.enabled, saved.status.state], [true, 'masjid-bot', false, 'off']);

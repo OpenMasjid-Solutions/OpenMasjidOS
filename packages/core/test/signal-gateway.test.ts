@@ -6,8 +6,8 @@
  *
  * What must never happen: a gateway that asks for no key being used; the key going
  * anywhere but the gateway; somebody not on the list being listened to or having their
- * voice note fetched; "could not ask" being read as "signed out"; and a key, a link code,
- * a message or a whole number leaving in a log line.
+ * voice note fetched; "could not ask" being read as "the account is gone"; and a key, a
+ * captcha, a code, a PIN, a message or a whole number leaving in a log line.
  */
 import { after, afterEach, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -89,7 +89,10 @@ const MY_ACI = '0a0a0a0a-1111-4222-8333-444444444444';
 const YUSUF = 'b5b5b5b5-1111-4222-8333-555555555555';
 const YUSUF_PHONE = '447700900123';
 const STRANGER = 'c6c6c6c6-1111-4222-8333-666666666666';
-const LINK_CODE = 'sgnl://linkdevice?uuid=bGluay1zZWNyZXQ%3D&pub_key=BQsecretpart';
+const CAPTCHA = 'signalcaptcha://signal-hcaptcha.5fad97ac.registration.captcha-secretpart';
+const CODE = '482913';
+const PIN = 'pin-7731';
+const OLD_PIN = 'pin-0042';
 const APP = 'signal-gateway';
 
 // ── the clock, the log and the network ───────────────────────────────────────────
@@ -146,6 +149,10 @@ const fresh = () => ({
   open: false,
   key: KEY,
   accounts: [{ number: ME, aci: MY_ACI }] as { number: string; aci: string }[],
+  /** Accounts signal-cli skipped as it started, until somebody listens for them. */
+  skipped: [] as { number: string; aci: string }[],
+  /** The PIN the number was locked with before. */
+  lockedWith: '',
   /** Bytes sent of an attachment that never ends. */
   sent: 0,
   socketMoved: '',
@@ -154,24 +161,34 @@ let world = fresh();
 let url = '';
 let foreignUrl = '';
 const foreignVisits: { url: string; auth: string | undefined }[] = [];
-const devices = (c: { url: string }) => {
-  const id = decodeURIComponent(c.url.split('/')[3]!);
-  return world.accounts.some((a) => (a.number || a.aci) === id);
-};
+const idIn = (c: { url: string }) => decodeURIComponent(c.url.split('/')[3]!);
+const isThere = (c: { url: string }) => world.accounts.some((a) => (a.number || a.aci) === idIn(c));
+const NO_ACCOUNT = { status: 400, body: { error: 'Specified account does not exist' } };
+const said = (error: string) => () => ({ status: 400, body: { error } });
+
+/** The answers are the ones signal-cli-rest-api 0.102 gives in this mode. */
+function registering(c: Call): Reply {
+  const code = /\/verify\/([^/]*)$/.exec(c.url)?.[1];
+  if (code === undefined) return { status: 201 };
+  if (code !== CODE) return said('Verify error: StatusCode: 403')();
+  if (world.lockedWith && !c.body?.pin) return said('Verification failed! This number is locked with a pin. Hours remaining until reset: 160')();
+  if (world.lockedWith && c.body.pin !== world.lockedWith) return said('Verification failed! Invalid pin, tries remaining: 9')();
+  world.accounts.push({ number: idIn(c), aci: MY_ACI });
+  return { status: 201 };
+}
 
 function usual(c: Call): Reply {
   if (c.url === '/v1/about') return { status: 200, body: { versions: ['v1', 'v2'], build: 2, mode: 'json-rpc', version: '0.102' } };
   if (c.url === '/v1/accounts') return { status: 200, body: world.accounts };
   if (c.url.endsWith('/local-data')) {
-    if (!devices(c)) return { status: 400, body: { error: 'Specified account does not exist' } };
-    const id = decodeURIComponent(c.url.split('/')[3]!);
-    world.accounts = world.accounts.filter((a) => (a.number || a.aci) !== id);
+    if (!isThere(c)) return NO_ACCOUNT;
+    world.accounts = world.accounts.filter((a) => (a.number || a.aci) !== idIn(c));
     return { status: 204 };
   }
-  if (c.url.startsWith('/v1/devices/')) {
-    return devices(c) ? { status: 200, body: [] } : { status: 400, body: { error: 'Specified account does not exist' } };
-  }
-  if (c.url.startsWith('/v1/qrcodelink/raw')) return { status: 200, body: { device_link_uri: LINK_CODE } };
+  if (c.method === 'POST' && c.url.startsWith('/v1/register/')) return registering(c);
+  if (c.method === 'POST' && c.url.startsWith('/v1/unregister/')) return isThere(c) ? { status: 204 } : NO_ACCOUNT;
+  if (c.method === 'POST' && /^\/v1\/accounts\/[^/]+\/pin$/.test(c.url)) return isThere(c) ? { status: 201 } : NO_ACCOUNT;
+  if (c.method === 'PUT' && c.url.startsWith('/v1/profiles/')) return isThere(c) ? { status: 204 } : NO_ACCOUNT;
   if (c.url === '/v2/send') return { status: 201, body: { timestamp: '1' } };
   if (c.url.startsWith('/v1/attachments/') && c.method === 'DELETE') return { status: 204 };
   return { status: 404, body: { error: 'not found' } };
@@ -221,6 +238,7 @@ server.on('upgrade', (rq, raw, head) => {
     const link: Link = { url: rq.url!, auth: given, ws, open: true };
     ws.on('close', () => (link.open = false));
     world.links.push(link);
+    world.accounts.push(...world.skipped.splice(0));
   });
 });
 
@@ -328,7 +346,7 @@ afterEach(async () => {
   await until(() => state() === 'off' && world.links.every((l) => !l.open), 'every connection closed');
   assert.deepEqual(elsewhere, [], 'something tried to reach the internet');
   assert.deepEqual(foreignVisits, [], 'a redirect was followed');
-  for (const secret of [KEY, OTHER_KEY, LINK_CODE, 'secretpart', ME, ME.slice(1), YUSUF, YUSUF_PHONE, STRANGER, MY_ACI, 'os stats', '!mark']) {
+  for (const secret of [KEY, OTHER_KEY, CAPTCHA, 'secretpart', CODE, PIN, OLD_PIN, ME, ME.slice(1), YUSUF, YUSUF_PHONE, STRANGER, MY_ACI, 'os stats', '!mark']) {
     assert.ok(!logged.includes(secret), `the log says ${secret}`);
   }
 });
@@ -350,7 +368,7 @@ test('A GATEWAY THAT ANSWERS WITHOUT A KEY IS REFUSED, and is never sent the key
   assert.match(signal.signalStatus().detail, /anyone on your network/);
   assert.deepEqual(await signal.sendSignalMessage(YUSUF, 'hello'), { ok: false, error: 'open-gateway' });
   config.saveSignalConfig({ account: '' });
-  await assert.rejects(signal.startSignalLink(), /answers without a key/);
+  await assert.rejects(signal.startRegistration(ME, CAPTCHA, false), /answers without a key/);
   assert.ok(world.calls.length >= 3);
   assert.ok(world.calls.every((c) => c.auth === undefined && c.method === 'GET' && c.url === '/v1/about'));
   assert.equal(world.links.length, 0);
@@ -494,19 +512,23 @@ test('a message larger than any real one ends the connection rather than being r
   assert.deepEqual(bodies(), []);
 });
 
-test('an account the gateway cannot use is waited for, and nobody is told it was signed out', async () => {
+test('an account the gateway does not list is waited for, and LISTENING FOR IT IS WHAT BRINGS IT BACK', async () => {
   world.accounts = [];
-  world.answers['GET /v1/devices/'] = () => ({ status: 500, body: { error: 'no network' } });
   on();
-  await until(() => state() === 'waiting' && calls('GET /v1/devices/').length > 0, 'waiting');
-  assert.match(signal.signalStatus().detail, /hasn't loaded your Signal account yet/);
-  assert.equal(world.links.length, 0, 'a listener for it would be accepted, and hear nothing');
-  delete world.answers['GET /v1/devices/'];
-  await until(() => state() === 'not-linked', 'signed out');
-  // The very same answer as for an account it could not load for want of internet.
-  assert.match(signal.signalStatus().detail, /Check the internet connection first/);
-  world.accounts = [{ number: ME, aci: MY_ACI }];
+  await until(() => state() === 'not-registered' && world.links.length > 1, 'waiting');
+  assert.match(signal.signalStatus().detail, /doesn't have your Signal account ready/);
+  assert.ok(world.links.every((l) => l.auth === `Bearer ${KEY}`));
+  await until(() => world.links.slice(0, -1).every((l) => !l.open), 'none of them kept: it would hear nothing');
+  // signal-cli started without the internet, and tries again only when it is asked for the account.
+  world.skipped = [{ number: ME, aci: MY_ACI }];
   await until(() => state() === 'connected', 'back by itself');
+});
+
+test('no Signal account says so, and nothing is listened for', async () => {
+  on({ account: '' });
+  await until(() => state() === 'not-registered', 'no number');
+  assert.match(signal.signalStatus().detail, /No phone number is registered/);
+  assert.equal(world.links.length, 0);
 });
 
 // ── who is listened to ───────────────────────────────────────────────────────────
@@ -676,21 +698,21 @@ test('A VOICE NOTE LARGER THAN THE LIMIT IS CUT OFF THERE, and is still deleted'
   assert.ok(sent < 20_000_000, `${sent} bytes`);
 });
 
-// ── the lost link ────────────────────────────────────────────────────────────────
+// ── the lost account ─────────────────────────────────────────────────────────────
 
 const lost = () => {
   world.accounts = [];
 };
 
-test('A LOOK THAT GOT NO ANSWER NEVER COUNTS AS A LOST LINK', async () => {
+test('A LOOK THAT GOT NO ANSWER NEVER COUNTS AS A LOST ACCOUNT', async () => {
   await online();
   const cannotAsk: Record<string, (c: Call) => Reply>[] = [
-    { 'GET /v1/devices/': () => ({ status: 0 }) },
-    { 'GET /v1/devices/': () => ({ status: 500 }) },
-    { 'GET /v1/devices/': () => ({ status: 401 }) },
-    { 'GET /v1/devices/': () => ({ status: 400, body: { error: 'Failed to connect to Signal' } }) },
-    { 'GET /v1/devices/': () => ({ status: 400, body: { error: 'Specified account does not exist' } }), 'GET /v1/accounts': () => ({ status: 500 }) },
-    { 'GET /v1/devices/': () => ({ status: 400, body: { error: 'Specified account does not exist' } }) }, // still listed
+    { 'GET /v1/accounts': () => ({ status: 0 }) },
+    { 'GET /v1/accounts': () => ({ status: 500 }) },
+    { 'GET /v1/accounts': () => ({ status: 401 }) },
+    { 'GET /v1/accounts': () => ({ status: 404 }) },
+    { 'GET /v1/accounts': () => ({ status: 200, body: { error: 'not a list' } }) },
+    {}, // still listed
   ];
   for (const answers of cannotAsk) {
     world.answers = answers;
@@ -704,7 +726,7 @@ test('A LOOK THAT GOT NO ANSWER NEVER COUNTS AS A LOST LINK', async () => {
   world.answers = {};
   lost();
   await monitor.checkSignalHealthNow();
-  world.answers['GET /v1/devices/'] = () => ({ status: 0 });
+  world.answers['GET /v1/accounts'] = () => ({ status: 0 });
   await monitor.checkSignalHealthNow();
   world.answers = {};
   await monitor.checkSignalHealthNow();
@@ -722,6 +744,7 @@ test('TWO LOOKS THAT AGREE ARE ONE ALERT: saved before it is sent, and not sent 
   assert.equal(alert.alertId, 'signal-link-lost');
   assert.equal((saved as { down: boolean }).down, true, 'a crash while sending cannot send it twice');
   assert.ok(!JSON.stringify(alert).includes(ME.slice(1)), 'no number in an alert');
+  assert.doesNotMatch(JSON.stringify(alert), /linked device|unlink|scan/i, 'there is no phone to look at');
   for (let i = 0; i < 3; i++) await monitor.checkSignalHealthNow();
 
   const restarted = loadMonitor();
@@ -735,7 +758,7 @@ test('TWO LOOKS THAT AGREE ARE ONE ALERT: saved before it is sent, and not sent 
   assert.equal(onDisk(HEALTH_FILE).down, false);
 });
 
-test('a restore, or Signal being switched off, is not a lost link', async () => {
+test('a restore, or Signal being switched off, is not a lost account', async () => {
   await online();
   lost();
   await lock.withUpdateLock('restore', 'busy', async () => {
@@ -746,51 +769,134 @@ test('a restore, or Signal being switched off, is not a lost link', async () => 
   assert.deepEqual(alerts, []);
 });
 
-// ── linking ──────────────────────────────────────────────────────────────────────
+// ── registering the masjid's number ──────────────────────────────────────────────
 
-test('the account that appears after the code was shown is the one that is linked', async () => {
-  world.accounts = [{ number: '+15550100077', aci: STRANGER }]; // somebody else's, at a gateway of their own
-  on({ account: '' });
-  await until(() => state() === 'not-linked', 'nothing linked');
-  assert.deepEqual(await signal.startSignalLink(), { uri: LINK_CODE });
-  assert.equal(calls('GET /v1/qrcodelink/raw')[0]!.url, '/v1/qrcodelink/raw?device_name=OpenMasjidOS');
-  assert.deepEqual(calls('DELETE'), [], 'nothing is deleted at a gateway that is not ours');
-  assert.deepEqual(await signal.linkState(), { linked: false, account: null });
-  world.accounts.push({ number: ME, aci: MY_ACI });
-  assert.deepEqual(await signal.linkState(), { linked: true, account: ME });
-  assert.equal(onDisk(SIGNAL_FILE).signal.account, ME);
-  await until(() => state() === 'connected', 'listening');
-  await assert.rejects(signal.startSignalLink(), /already linked/);
-});
+const finish = { code: CODE, pin: PIN, name: 'Masjid An-Noor' };
+const bodyOf = (start: string) => calls(start).map((c) => c.body);
+const at = (what: string, rest = '') => `${what}/${encodeURIComponent(ME)}${rest}`;
 
-test('a scan is noticed even when the page has been closed', async () => {
+test('A NUMBER IS REGISTERED IN TWO STEPS: a code, then the PIN and the name, and it is listened to at once', async () => {
   world.accounts = [];
   on({ account: '' });
-  await signal.startSignalLink();
-  world.accounts.push({ number: ME, aci: MY_ACI });
+  assert.deepEqual(await signal.startRegistration(ME, CAPTCHA, false), { registered: false });
+  assert.equal(signal.pendingNumber(), ME, 'the page may be loaded again before the code comes');
+  assert.equal(config.getSignalConfig().account, '', 'not ours until the code proves it');
+  assert.deepEqual(await signal.finishRegistration(finish), { pinSet: true, nameSet: true });
+  assert.deepEqual(
+    world.calls.filter((c) => c.method !== 'GET').map((c) => [c.method, c.url, c.body]),
+    [
+      ['POST', at('/v1/register'), { captcha: CAPTCHA, use_voice: false }],
+      ['POST', at('/v1/register', `/verify/${CODE}`), {}],
+      ['POST', at('/v1/accounts', '/pin'), { pin: PIN }],
+      ['PUT', at('/v1/profiles'), { name: 'Masjid An-Noor' }],
+    ],
+  );
+  const saved = onDisk(SIGNAL_FILE).signal;
+  assert.deepEqual([saved.account, saved.displayName, saved.adopted], [ME, 'Masjid An-Noor', false]);
+  assert.ok(!JSON.stringify(saved).includes(PIN), 'the PIN is never kept');
+  assert.equal(signal.pendingNumber(), null);
   await until(() => state() === 'connected', 'listening');
-  assert.equal(config.getSignalConfig().account, ME);
+  await assert.rejects(signal.startRegistration(ME, CAPTCHA, false), /already registered/);
 });
 
-test('ASKING FOR ANOTHER CODE JUST AFTER A SCAN KEEPS THE ACCOUNT THAT WAS SCANNED', async () => {
-  installed();
+test('a call is asked for when it is chosen, and a number locked before needs its old PIN', async () => {
   world.accounts = [];
-  on({ baseUrl: '', token: '', account: '' });
-  signal.__timingsForTests.tickMs = 20;
-  await signal.startSignalLink();
-  world.accounts.push({ number: ME, aci: MY_ACI });
-  await assert.rejects(signal.startSignalLink(), /already linked/);
-  assert.equal(config.getSignalConfig().account, ME);
-  assert.deepEqual(calls('DELETE'), []);
+  world.lockedWith = OLD_PIN;
+  on({ account: '' });
+  await signal.startRegistration(ME, CAPTCHA, true);
+  assert.deepEqual(bodyOf('POST /v1/register/'), [{ captcha: CAPTCHA, use_voice: true }]);
+  await assert.rejects(signal.finishRegistration(finish), /locked with a PIN before/);
+  await assert.rejects(signal.finishRegistration({ ...finish, existingPin: 'wrong' }), /not the PIN.*Tries left: 9/);
+  assert.deepEqual([config.getSignalConfig().account, signal.pendingNumber()], ['', ME], 'and it can be tried again');
+  assert.deepEqual(await signal.finishRegistration({ ...finish, existingPin: OLD_PIN }), { pinSet: true, nameSet: true });
+  assert.deepEqual(bodyOf('POST /v1/accounts/'), [{ pin: PIN }], 'locked with the new one from now on');
 });
 
-test('a code that is not Signal\'s is never shown', async () => {
+test("SIGNAL'S OWN WORDS ARE NEVER SHOWN: every refusal is said plainly, and changes nothing", async () => {
+  world.accounts = [];
   on({ account: '' });
-  for (const body of [{}, { device_link_uri: 'https://example.org/' }, { device_link_uri: 5 }, 'text', { device_link_uri: 'sgnl://linkdevice?a b' }]) {
-    world.answers['GET /v1/qrcodelink/raw'] = () => ({ status: 200, body });
-    await assert.rejects(signal.startSignalLink(), /didn't give us a code/);
+  const noCode: [string, RegExp][] = [
+    ['Captcha required for verification (null)', /another captcha/],
+    ['Invalid captcha given.\nNext Captcha may be provided at 2026-12-27', /Each one works once/],
+    ['Rate limit reached\nNext attempt may be tried at 2026-12-28', /too many tries/],
+    ['Couldn\'t use SMS verification to register the specified number. Wait 60 seconds and try again with {"use_voice": true}', /choose a voice call/],
+    [`Failed to register: ${ME} ${CAPTCHA}`, /wouldn't send a code/],
+  ];
+  for (const [error, words] of noCode) {
+    world.answers['POST /v1/register/'] = said(error);
+    await assert.rejects(signal.startRegistration(ME, CAPTCHA, false), (e: Error) => {
+      assert.match(e.message, words);
+      assert.ok(!e.message.includes(ME) && !e.message.includes('secretpart'));
+      return true;
+    });
   }
-  assert.deepEqual(await signal.linkState(), { linked: false, account: null });
+  world.answers['POST /v1/register/'] = said('Before requesting voice verification you need to request SMS verification and wait a minute.');
+  await assert.rejects(signal.startRegistration(ME, CAPTCHA, true), /text message first/);
+  world.answers['POST /v1/register/'] = () => ({ status: 404 });
+  await assert.rejects(signal.startRegistration(ME, CAPTCHA, false), /may need an update/);
+  world.answers['POST /v1/register/'] = () => ({ status: 0 });
+  await assert.rejects(signal.startRegistration(ME, CAPTCHA, false), /didn't answer/);
+  assert.equal(signal.pendingNumber(), null);
+  await assert.rejects(signal.finishRegistration(finish), /ask for a new code first/);
+
+  world.answers = {};
+  await signal.startRegistration(ME, CAPTCHA, false);
+  await assert.rejects(signal.finishRegistration({ ...finish, code: '000000' }), /wasn't accepted/);
+  world.answers['POST /v1/register/'] = said('Verify error: No registration verification session active');
+  await assert.rejects(signal.finishRegistration(finish), /run out/);
+  world.answers['POST /v1/register/'] = said('Account is pin locked, but pin data has been deleted on the server.');
+  await assert.rejects(signal.finishRegistration(finish), /no longer keeps/);
+  assert.equal(config.getSignalConfig().account, '');
+  assert.deepEqual([...calls('POST /v1/accounts/'), ...calls('PUT ')], [], 'no PIN and no name for a number that is not ours');
+  signal.cancelRegistration();
+  assert.equal(signal.pendingNumber(), null);
+});
+
+test('A NUMBER WHOSE CODE WAS ACCEPTED IS REGISTERED, whatever fails after that', async () => {
+  world.accounts = [];
+  on({ account: '' });
+  await signal.startRegistration(ME, CAPTCHA, false);
+  // The gateway did it, and its answer was lost on the way back.
+  world.answers['POST /v1/register/'] = (c) => {
+    registering(c);
+    return { status: 0 };
+  };
+  world.answers['POST /v1/accounts/'] = () => ({ status: 400 });
+  world.answers['PUT '] = () => ({ status: 500 });
+  assert.deepEqual(await signal.finishRegistration(finish), { pinSet: false, nameSet: false });
+  assert.deepEqual([config.getSignalConfig().account, config.getSignalConfig().displayName], [ME, '']);
+});
+
+test('a number the gateway already has is used as it is, and Signal is not asked for a code', async () => {
+  installed();
+  on({ baseUrl: '', token: '', account: '' });
+  assert.deepEqual(await signal.startRegistration(ME, CAPTCHA, false), { registered: true });
+  assert.deepEqual([config.getSignalConfig().account, config.getSignalConfig().adopted], [ME, false], 'left at our own app');
+  config.saveSignalConfig({ baseUrl: url, token: KEY, account: '' });
+  assert.deepEqual(await signal.startRegistration(ME, CAPTCHA, false), { registered: true });
+  assert.equal(config.getSignalConfig().adopted, true, "somebody else may use it at the masjid's own gateway");
+  assert.deepEqual(calls('POST'), []);
+});
+
+test('NOTHING OF THE OLD WAY IS LEFT: no route but the ones the gateway allows is ever asked for', async () => {
+  world.accounts = [];
+  on({ account: '' });
+  await signal.startRegistration(ME, CAPTCHA, false);
+  await signal.finishRegistration(finish);
+  await until(() => state() === 'connected', 'listening');
+  await signal.sendSignalMessage(YUSUF, 'hello');
+  await monitor.checkSignalHealthNow();
+  await signal.unregisterSignal();
+  const allowed = [
+    /^GET \/v1\/(about|accounts)$/, /^POST \/v1\/register\/[^/]+(\/verify\/[^/]+)?$/, /^(POST|DELETE) \/v1\/accounts\/[^/]+\/pin$/,
+    /^PUT \/v1\/profiles\/[^/]+$/, /^POST \/v1\/unregister\/[^/]+$/, /^DELETE \/v1\/devices\/[^/]+\/local-data$/, /^POST \/v2\/send$/,
+    /^(GET|DELETE) \/v1\/attachments\/[^/]+$/,
+  ];
+  for (const c of world.calls) assert.ok(allowed.some((r) => r.test(`${c.method} ${c.url}`)), `${c.method} ${c.url}`);
+  const root = path.join(__dirname, '../..');
+  for (const f of ['core/src/notify/signal-gateway.ts', 'core/src/trpc/routers/signal.ts', 'core/src/system/signal-monitor.ts', 'ui/src/routes/settings/SignalPanel.tsx']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(root, f), 'utf8'), /qrcode|linked devices?\b|linkdevice|scan/i, f);
+  }
 });
 
 test('an account with no phone number is known by its account id', async () => {
@@ -799,14 +905,9 @@ test('an account with no phone number is known by its account id', async () => {
   world.answers['GET /v1/accounts'] = () => ({ status: 500 });
   assert.equal(await signal.listAccounts({ url, key: KEY }), null, 'could not ask is not an empty list');
 
-  // Linking one is kept: it used to be reported as linked and then dropped by the store.
+  // One found at the masjid's own gateway is kept, though it is not a phone number.
   delete world.answers['GET /v1/accounts'];
-  world.accounts = [];
-  on({ account: '' });
-  await signal.startSignalLink();
-  world.accounts.push({ number: '', aci: MY_ACI });
-  assert.deepEqual(await signal.linkState(), { linked: true, account: MY_ACI });
-  assert.equal(onDisk(SIGNAL_FILE).signal.account, MY_ACI);
+  assert.equal((await admin().save({ baseUrl: url, token: KEY })).account, MY_ACI);
 });
 
 // ── the app on this machine ──────────────────────────────────────────────────────
@@ -837,17 +938,6 @@ test('what is wrong with the installed app is said plainly, and Docker not answe
   await until(() => state() === 'connected', 'found by the ordinary check, once it runs');
 });
 
-test('an account left behind at our own app is cleared before a new link, or the phone could not be linked again', async () => {
-  installed();
-  on({ baseUrl: '', token: '', account: '' });
-  await signal.startSignalLink();
-  assert.deepEqual(calls('DELETE').map((c) => [c.url, c.body]), [
-    [`/v1/devices/${encodeURIComponent(ME)}/local-data`, { ignore_registered: true }],
-  ]);
-  world.accounts.push({ number: ME, aci: MY_ACI });
-  await until(() => state() === 'connected', 'the same phone, linked again');
-});
-
 // ── Settings ─────────────────────────────────────────────────────────────────────
 
 function admin() {
@@ -861,7 +951,7 @@ const refusedWith = (code: string, words: RegExp) => (e: unknown) => {
   const err = e as { code: string; message: string };
   assert.equal(err.code, code, err.message);
   assert.match(err.message, words);
-  for (const secret of [KEY, OTHER_KEY, 'secretpart', YUSUF]) assert.ok(!err.message.includes(secret));
+  for (const secret of [KEY, OTHER_KEY, 'secretpart', PIN, OLD_PIN, YUSUF]) assert.ok(!err.message.includes(secret));
   return true;
 };
 const personId = () => people.listCommandPeople()[0]!.id;
@@ -869,8 +959,9 @@ const personId = () => people.listCommandPeople()[0]!.id;
 test('nobody who is not signed in can ask or change anything', async () => {
   const caller = signalRouter.createCaller({ username: null, sessionToken: null, csrf: null } as never);
   for (const call of [
-    () => caller.get(), () => caller.setEnabled({ enabled: true }), () => caller.save({}), () => caller.link(),
-    () => caller.linkStatus(), () => caller.unlink(), () => caller.test({ personId: 'x' }), () => caller.remove(),
+    () => caller.get(), () => caller.setEnabled({ enabled: true }), () => caller.save({}), () => caller.cancelRegister(),
+    () => caller.register({ number: ME, captcha: CAPTCHA, voice: false }), () => caller.verify(finish), () => caller.unregister(),
+    () => caller.setName({ name: 'x' }), () => caller.setPin({ pin: PIN }), () => caller.test({ personId: 'x' }), () => caller.remove(),
   ]) await assert.rejects(call(), refusedWith('UNAUTHORIZED', /sign in/));
 });
 
@@ -939,13 +1030,13 @@ test('AN ACCOUNT THE GATEWAY HELD BEFORE US IS NOT OURS TO DELETE, and with seve
   const caller = admin();
   await caller.save({ baseUrl: url, token: KEY });
   assert.equal(config.getSignalConfig().account, ME);
-  assert.deepEqual(await caller.unlink(), { cleared: true });
+  assert.deepEqual(await caller.unregister(), { cleared: true });
   assert.equal(config.getSignalConfig().account, '');
   assert.equal((await caller.save({ baseUrl: url })).account, ME, 'saving again takes it up again');
-  await caller.unlink();
+  await caller.unregister();
   world.accounts.push({ number: '+15550100077', aci: STRANGER });
   assert.equal((await caller.save({ baseUrl: url })).account, '');
-  assert.deepEqual(calls('DELETE'), []);
+  assert.deepEqual([...calls('DELETE'), ...calls('POST')], [], 'nor to unregister');
 });
 
 test('switching it on starts the hidden app if it is stopped, and says so when it cannot', async () => {
@@ -962,37 +1053,85 @@ test('switching it on starts the hidden app if it is stopped, and says so when i
   assert.deepEqual(machine.did, []);
 });
 
-test('THE LINK CODE GOES TO THE SCREEN AND NOWHERE ELSE', async () => {
+test('WHAT IS TYPED IS CHECKED BEFORE SIGNAL IS ASKED, and the captcha, the code and the PIN are kept nowhere', async () => {
   world.accounts = [];
   on({ account: '' });
   const caller = admin();
-  const r = await caller.link();
-  assert.equal(r.uri, LINK_CODE);
-  assert.ok(r.qr.size > 20 && r.qr.modules.length > 0);
-  assert.deepEqual(await caller.linkStatus(), { linked: false, account: null });
-  assert.ok(!JSON.stringify([await caller.get(), signal.signalStatus()]).includes('secretpart'));
-  assert.ok(!fs.readFileSync(SIGNAL_FILE, 'utf8').includes('secretpart'));
-  world.accounts.push({ number: ME, aci: MY_ACI });
-  await until(() => config.getSignalConfig().account, 'linked');
-  assert.deepEqual(await caller.linkStatus(), { linked: true, account: ME });
-  await assert.rejects(caller.link(), refusedWith('BAD_REQUEST', /already linked/));
+  const bad = (words: RegExp) => refusedWith('BAD_REQUEST', words);
+  const step1 = { number: ME, captcha: CAPTCHA, voice: false };
+  for (const number of ['', '07700 900123', '0044 7700 900123', '12345']) {
+    await assert.rejects(caller.register({ ...step1, number }), bad(/whole phone number/));
+  }
+  for (const captcha of ['', 'secretpart', 'https://signalcaptchas.org/', 'signalcaptcha://', 'signalcaptcha://a b']) {
+    await assert.rejects(caller.register({ ...step1, captcha }), bad(/whole captcha link/));
+  }
+  assert.deepEqual(calls('POST'), []);
+  assert.deepEqual(await caller.register({ ...step1, number: ME.slice(1), captcha: ` ${CAPTCHA}\n` }), { registered: false });
+  assert.deepEqual(calls('POST').map((c) => [c.url, c.body.captcha]), [[at('/v1/register'), CAPTCHA]]);
+  assert.equal((await caller.get()).pendingNumber, ME);
+
+  for (const code of ['', '12345', '1234567', 'abcdef', '../accounts']) await assert.rejects(caller.verify({ ...finish, code }), bad(/six digits/));
+  for (const pin of ['', '123', 'two words', 'x'.repeat(21)]) await assert.rejects(caller.verify({ ...finish, pin }), bad(/4 to 20/));
+  await assert.rejects(caller.verify({ ...finish, name: '  ' }), bad(/Type a name/));
+  assert.equal(calls('POST').length, 1);
+  assert.deepEqual(await caller.verify({ ...finish, code: `${CODE.slice(0, 3)}-${CODE.slice(3)}` }), { pinSet: true, nameSet: true });
+  const v = await caller.get();
+  assert.deepEqual([v.account, v.displayName, v.pendingNumber], [ME, 'Masjid An-Noor', null]);
+  for (const kept of [JSON.stringify([v, signal.signalStatus()]), fs.readFileSync(SIGNAL_FILE, 'utf8')]) {
+    for (const secret of ['secretpart', PIN, CODE]) assert.ok(!kept.includes(secret));
+  }
 });
 
-test('unlinking stops listening, forgets the account and clears the warning, even when the gateway cannot be told', async () => {
+test('the name and the PIN can be changed later, and are only believed once Signal has them', async () => {
   const caller = admin();
-  let l = await online();
-  assert.deepEqual(await caller.unlink(), { cleared: true });
-  await until(() => !l.open, 'closed');
-  assert.deepEqual([config.getSignalConfig().account, world.accounts], ['', []]);
+  await assert.rejects(caller.setPin({ pin: PIN }), refusedWith('BAD_REQUEST', /Register a phone number first/));
+  await online();
+  assert.equal((await caller.setName({ name: ' Masjid Al-Huda ' })).displayName, 'Masjid Al-Huda');
+  await caller.setPin({ pin: PIN });
+  assert.deepEqual([bodyOf('PUT '), bodyOf('POST ')], [[{ name: 'Masjid Al-Huda' }], [{ pin: PIN }]]);
+  world.answers['PUT '] = () => ({ status: 400 });
+  world.answers['POST '] = () => ({ status: 400 });
+  await assert.rejects(caller.setName({ name: 'Another' }), refusedWith('BAD_REQUEST', /didn't accept that name/));
+  await assert.rejects(caller.setPin({ pin: PIN }), refusedWith('BAD_REQUEST', /didn't accept that PIN/));
+  assert.equal(config.getSignalConfig().displayName, 'Masjid Al-Huda');
+});
 
-  world = fresh();
-  l = await online();
+test('another gateway is never sent a code that was asked for at the last one', async () => {
+  world.accounts = [];
+  on({ account: '' });
+  await signal.startRegistration(ME, CAPTCHA, false);
+  await admin().save({ baseUrl: '' });
+  assert.equal(signal.pendingNumber(), null);
+});
+
+test('UNREGISTERING TELLS SIGNAL FIRST, THEN DELETES THE KEYS, and stops listening', async () => {
+  const caller = admin();
+  const l = await online();
+  world.calls = [];
+  assert.deepEqual(await caller.unregister(), { cleared: true });
+  await until(() => !l.open, 'closed');
+  assert.deepEqual(world.calls.filter((c) => c.method !== 'GET').map((c) => [c.method, c.url, c.body]), [
+    ['POST', at('/v1/unregister'), undefined],
+    ['DELETE', at('/v1/devices', '/local-data'), { ignore_registered: true }],
+  ]);
+  assert.deepEqual([config.getSignalConfig().account, world.accounts], ['', []]);
+});
+
+test('AN ACCOUNT SIGNAL WOULD NOT UNREGISTER KEEPS ITS KEYS, but one that is gone already can always be cleared', async () => {
+  const caller = admin();
+  await online();
+  for (const status of [0, 400]) {
+    world.answers['POST /v1/unregister/'] = () => ({ status });
+    await assert.rejects(caller.unregister(), refusedWith('BAD_REQUEST', /Nothing was changed/));
+  }
+  assert.deepEqual([config.getSignalConfig().account, calls('DELETE')], [ME, []]);
+
+  world.answers = {};
   lost();
   await monitor.checkSignalHealthNow();
   await monitor.checkSignalHealthNow();
-  assert.equal((await caller.get()).incident.down, monitor.signalIncident().down);
-  world.answers['DELETE '] = () => ({ status: 0 });
-  assert.deepEqual(await caller.unlink(), { cleared: false });
+  assert.equal((await caller.get()).incident.down, true);
+  assert.deepEqual(await caller.unregister(), { cleared: false });
   assert.equal(config.getSignalConfig().account, '');
   assert.equal((await caller.get()).incident.down, false);
 });
@@ -1019,15 +1158,20 @@ test('REMOVING SIGNAL FORGETS IT ALL: the account, the key, everybody\'s account
   await caller.save({ alertPersonId: personId() });
   assert.deepEqual(await caller.remove(), { cleared: true, gatewayInstalled: false });
   await until(() => !l.open, 'closed');
-  assert.deepEqual(onDisk(SIGNAL_FILE).signal, { enabled: false, baseUrl: '', token: '', account: '', adopted: false, alertPersonId: null });
+  assert.deepEqual(onDisk(SIGNAL_FILE).signal, { enabled: false, baseUrl: '', token: '', account: '', displayName: '', adopted: false, alertPersonId: null });
   assert.deepEqual([people.listCommandPeople()[0]!.signalId, people.listCommandPeople()[0]!.phone], [null, YUSUF_PHONE]);
   assert.deepEqual(clearedAlerts, ['signal']);
   assert.deepEqual(machine.did, [['remove', APP, true]]);
-  assert.equal(calls('DELETE /v1/devices/').length, 1);
+  assert.deepEqual([calls('POST /v1/unregister/').length, calls('DELETE /v1/devices/').length], [1, 1]);
 
   machine.did = [];
-  assert.deepEqual(await caller.remove({ deleteGateway: false }), { cleared: false, gatewayInstalled: true });
+  assert.deepEqual(await caller.remove({ deleteGateway: false }), { cleared: true, gatewayInstalled: true });
   assert.deepEqual(machine.did, []);
+  // Signal cannot be reached: the app and its data still go, and the admin is told.
+  on();
+  world.answers['POST /v1/unregister/'] = () => ({ status: 0 });
+  assert.deepEqual(await caller.remove(), { cleared: false, gatewayInstalled: false });
+  assert.equal(config.getSignalConfig().account, '');
   machine.fails = new Error("This app couldn't be removed. Please try again.");
   await assert.rejects(caller.remove(), refusedWith('INTERNAL_SERVER_ERROR', /settings were deleted, but/));
 });

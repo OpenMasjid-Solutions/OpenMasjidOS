@@ -17,7 +17,7 @@ import { showToast } from '../../console/Toast';
 import { Toggle } from '../../console/Toggle';
 import { chatTone } from './channels';
 import { AlertPerson } from './PeoplePanel';
-import { Group, Loaded, Row } from './shared';
+import { Group, Loaded, Row, useCommandPrefix } from './shared';
 
 type DiscordConfig = RouterOutputs['discord']['get'];
 
@@ -69,6 +69,7 @@ function Discord({ cfg }: { cfg: DiscordConfig }) {
     },
   });
 
+  const prefix = useCommandPrefix();
   const { enabled, tokenSet, botName, status, inviteUrl } = cfg;
   const token = form.token.trim();
   const channelsChanged = form.channels !== was.channels;
@@ -150,6 +151,29 @@ function Discord({ cfg }: { cfg: DiscordConfig }) {
         <p className="st-note" role="status">
           {save.isPending && t('messaging.discord.checking')}
         </p>
+      </Group>
+
+      <Group title={t('messaging.discord.callTitle')}>
+        <ul className="st-bullets">
+          <li>{t('messaging.discord.callSlash')}</li>
+          <li>{t('messaging.discord.callMention', { bot: botName || t('messaging.people.botExample') })}</li>
+          <li>{t('messaging.discord.callPrefix', { prefix })}</li>
+        </ul>
+        <p className="st-note">{t('messaging.discord.callPrivate')}</p>
+        <Row label={t('messaging.discord.intent')}>
+          <div className="st-stack">
+            <p>{t('messaging.discord.intentWhy', { prefix })}</p>
+            <ol className="st-steps">
+              <li>{t('messaging.discord.intentStep1')}</li>
+              <li>{t('messaging.discord.intentStep2')}</li>
+              <li>{t('messaging.discord.intentStep3')}</li>
+              <li>{t('messaging.discord.intentStep4')}</li>
+            </ol>
+            <a className="c-link" href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">
+              {t('messaging.discord.openPortal')}
+            </a>
+          </div>
+        </Row>
       </Group>
 
       {tokenSet && (

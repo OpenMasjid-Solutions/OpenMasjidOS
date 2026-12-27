@@ -26,6 +26,8 @@ const auth = req('../src/auth/store') as typeof import('../src/auth/store');
 const sessions = req('../src/auth/sessions') as typeof import('../src/auth/sessions');
 const { commandsRouter } = req('../src/trpc/routers/commands') as typeof import('../src/trpc/routers/commands');
 const { gateMessage, __resetGateForTests } = req('../src/commands/gate') as typeof import('../src/commands/gate');
+const { parseCommand } = req('../src/commands/parse') as typeof import('../src/commands/parse');
+const reply = req('../src/commands/reply') as typeof import('../src/commands/reply');
 type Msg = Parameters<typeof gateMessage>[0];
 
 const PHONE = '15550101234';
@@ -47,9 +49,19 @@ beforeEach(() => {
   store.setCommandsEnabled(true);
   discord.saveDiscordConfig({ enabled: true, token: 'bot-token' });
   signal.saveSignalConfig({ enabled: true });
+  store.setCommandPrefix('!');
   convo.resetConversations();
   __resetGateForTests();
 });
+
+/** The commands router, as the signed-in admin's dashboard calls it. */
+function dashboard() {
+  auth.setCredentials('admin', '$argon2id$v=19$m=19456,t=2,p=1$aaaa$bbbb');
+  const { token, csrf } = sessions.createSession('admin', sessions.currentCredential());
+  return commandsRouter.createCaller({
+    username: 'admin', sessionToken: token, csrf, viaTunnel: false, handedOver: false,
+  } as never);
+}
 
 test('A COMMANDS.JSON FROM BEFORE DISCORD AND SIGNAL READS EXACTLY AS IT DID', () => {
   fs.writeFileSync(
@@ -127,11 +139,7 @@ test('a code links the account it was sent from, once, and only where it was mad
 });
 
 test('A CODE NOBODY CAN SEE ANY MORE IS NOT LEFT LIVE: linked by hand, or taken off the list', async () => {
-  auth.setCredentials('admin', '$argon2id$v=19$m=19456,t=2,p=1$aaaa$bbbb');
-  const { token, csrf } = sessions.createSession('admin', sessions.currentCredential());
-  const admin = commandsRouter.createCaller({
-    username: 'admin', sessionToken: token, csrf, viaTunnel: false, handedOver: false,
-  } as never);
+  const admin = dashboard();
   store.addCommandPerson(null, 'Maryam');
   const { id } = store.listCommandPeople()[0]!;
 
@@ -200,4 +208,122 @@ test('tokens stay on the server: 0600 on disk, "is set" everywhere else', () => 
   for (const f of ['discord.json', 'signal.json', 'commands.json']) {
     assert.equal(fs.statSync(path.join(configDir, f)).mode & 0o777, 0o600, f);
   }
+});
+
+// ── one prefix, for every chat app ───────────────────────────────────────────────
+
+test('ONE PREFIX IS SET IN SETTINGS AND USED ON WHATSAPP, DISCORD AND SIGNAL, from the next message', async () => {
+  const admin = dashboard();
+  assert.equal((await admin.get()).prefix, '!', 'until somebody changes it');
+  const [p] = store.addCommandPerson(PHONE, 'Yusuf', ['os:read']);
+  store.setPersonIdentity(p!.id, 'discord', DISCORD);
+  store.setPersonIdentity(p!.id, 'signal', SIGNAL);
+
+  assert.deepEqual(await admin.setPrefix({ prefix: '?' }), { prefix: '?' });
+  assert.equal((await admin.get()).prefix, '?');
+  for (const [channel, id] of [['whatsapp', PHONE], ['discord', DISCORD], ['signal', SIGNAL]] as const) {
+    for (const body of ['?', '??', '?help', '?os stats']) {
+      convo.resetConversations();
+      assert.equal(gateMessage(msg(channel, id, body), at).pass, true, `${body} on ${channel}`);
+    }
+    const old = gateMessage(msg(channel, id, '!os stats'), at);
+    assert.equal(!old.pass && old.drop, 'no-prefix', `the old one is only talk now, on ${channel}`);
+  }
+  // Kept over a restart, and by an entry in the list changing.
+  store.reloadCommandConfig();
+  store.addCommandPerson(null, 'Maryam');
+  assert.equal(store.getCommandPrefix(), '?');
+});
+
+test('a prefix is one to three signs that can be seen and typed, and nothing else', async () => {
+  const admin = dashboard();
+  for (const good of ['!', '?', '.', '/', '#', '$', '::', '>>>', '¿']) {
+    assert.equal((await admin.setPrefix({ prefix: good })).prefix, good);
+  }
+  await admin.setPrefix({ prefix: '#' });
+  for (const bad of [
+    '', ' ', '! ', ' !', '!!!!', 'a', 'os', '!a', '1', '!1', '`', '"', "'", '\u201C', '\u2019', '!\n', '\n', '\t', '\u0000', '\u200B', '!\u200B', '\u00A0', '\u2800', 'ا',
+  ]) {
+    await assert.rejects(admin.setPrefix({ prefix: bad }), /one to three symbols/, JSON.stringify(bad));
+  }
+  assert.equal(store.getCommandPrefix(), '#', 'and a refused one changes nothing');
+  // A file edited by hand, or from an older version, still gives one that works.
+  const file = path.join(configDir, 'commands.json');
+  for (const held of ['a', '', 7, undefined]) {
+    fs.writeFileSync(file, JSON.stringify({ commands: { enabled: true, prefix: held, people: [] } }));
+    store.reloadCommandConfig();
+    assert.equal(store.getCommandPrefix(), '!');
+  }
+  await assert.rejects(
+    commandsRouter.createCaller({ username: null, sessionToken: null, csrf: null } as never).setPrefix({ prefix: '?' }),
+    /sign in/,
+  );
+});
+
+test('EVERY PREFIX READS THE SAME COMMANDS, "?" for help included, and signs alone are only somebody talking', () => {
+  const stats = { id: 'stats', label: 'Stats', scope: 'os:read', argKind: 'none', argRequired: false } as const;
+  const os_ = { word: 'os', label: 'OpenMasjidOS', commands: [stats] };
+  const read = (body: string) => parseCommand(body, { now: NOW, namespaces: [os_], all: [os_], menu: null } as never);
+  for (const prefix of ['!', '?', '.', '$', '::', '+']) {
+    store.setCommandPrefix(prefix);
+    for (const help of ['', '?', 'help']) assert.equal(read(prefix + help).kind, 'help', prefix + help);
+    assert.equal(read(`${prefix}os stats`).kind, 'run', prefix);
+    assert.equal(read(`${prefix} os stats`).kind, 'run', prefix);
+    assert.equal(read(`${prefix}yes K7QM`).kind, 'confirm', prefix);
+    assert.equal(read('os stats').kind, 'ignore', prefix);
+    assert.equal(read(`${prefix === '!' ? '?' : '!'}os stats`).kind, 'ignore', prefix);
+  }
+  for (const [prefix, talk] of [['.', '...'], ['?', '???'], ['!', '!!!'], ['$', '$$$'], ['?', '?!']] as const) {
+    store.setCommandPrefix(prefix);
+    assert.equal(read(talk).kind, 'ignore', talk);
+  }
+});
+
+test('EVERY EXAMPLE IN A REPLY USES THE PREFIX THAT WORKS', () => {
+  store.setCommandPrefix('?');
+  const cmd = { id: 'clear', label: 'Clear the screen', scope: 'board', argKind: 'text', argRequired: true, argument: { label: 'message' } } as never;
+  const board = { word: 'board', label: 'Notice Board', commands: [cmd] };
+  const os_ = { word: 'os', label: 'OpenMasjidOS', commands: [cmd] };
+  const { say } = reply;
+  const app = { id: 'board', name: 'Notice Board', running: true };
+  const said = [
+    reply.helpText('Yusuf', [os_, board]), reply.helpText('Yusuf', []), reply.menuText(board), reply.menuText(os_),
+    reply.appListText([app]), reply.pickAppText(cmd, [app]),
+    reply.updatesText([{ id: 'board', name: 'Notice Board', from: '1.0.0', to: '1.1.0', reason: 'version' }]),
+    reply.confirmText('Stop it?', 'It will stop.', 'K7QM'),
+    ...['target_unreachable', 'timeout', 'unknown_command', 'else'].map((c) => reply.appFailureText('Notice Board', c, 'board')),
+    say.unknownNamespace('bord', 'board'), say.unknownNamespace('zzz'), say.unknownCommand(board, 'claer', 'clear'),
+    say.unknownCommand(board, 'zzz'), say.badNumber(board, 3), say.missingArgument(board, cmd), say.unwantedArgument(board, cmd),
+    say.unknownApp('x'), say.notAllowed('x'), say.expiredConfirm(), say.needCode(), say.nothingToCancel(), say.throttled(),
+  ];
+  for (const s of said) assert.doesNotMatch(s, /![a-z]/i, s);
+  assert.match(said[0]!, /\?os - /);
+  assert.match(reply.confirmText('Stop it?', 'It will stop.', 'K7QM'), /Reply {2}\?yes K7QM {2}to go ahead/);
+});
+
+test('A LINKING CODE MAY FOLLOW THE CHOSEN PREFIX, and is never taken from where others can read it', () => {
+  store.setCommandPrefix('::');
+  store.addCommandPerson(null, 'Maryam');
+  const [p] = store.listCommandPeople();
+  const { code } = pairing.createPairing('discord', p!.id, NOW);
+  for (const body of [code, `::${code}`]) {
+    const seen = gateMessage(msg('discord', DISCORD, body, { shared: true }), at);
+    assert.equal(!seen.pass && seen.drop, 'unknown-sender');
+  }
+  const r = gateMessage(msg('discord', DISCORD, `::${code}`), at);
+  assert.equal(!r.pass && r.drop, 'pairing-code');
+});
+
+test('NO PREFIX IS WRITTEN INTO THE CODE: it is always the one in Settings', () => {
+  const src = path.join(__dirname, '..', 'src');
+  const ui = path.join(__dirname, '..', '..', 'ui', 'src');
+  const code = (f: string) => fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$|\s\/\/ .*$/gm, '');
+  const files = [src, path.join(ui, 'routes', 'settings')].flatMap((dir) =>
+    fs.readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)).map((f) => path.join(dir, f)));
+  // A command as somebody would type it, or one about to be put together.
+  const written = /(?<![\w)\]!])!(?:os|yes|no|help|cancel|display)\b|["'`\s]!\$\{/;
+  assert.ok(written.test("send('!os stats')") && written.test('`!${word}`'), 'the check finds one');
+  for (const f of files) assert.doesNotMatch(code(f), written, f);
+  const en = JSON.parse(fs.readFileSync(path.join(ui, 'lib', 'i18n', 'en.json'), 'utf8')) as { messaging: unknown };
+  assert.doesNotMatch(JSON.stringify(en.messaging), /starting with !|!(?:os|yes|help)\b/);
 });

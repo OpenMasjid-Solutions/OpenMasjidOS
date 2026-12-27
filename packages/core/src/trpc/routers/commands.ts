@@ -18,8 +18,10 @@ import { TRPCError } from '@trpc/server';
 import {
   addCommandPerson,
   areCommandsEnabled,
+  getCommandPrefix,
   listCommandPeople,
   removeCommandPerson,
+  setCommandPrefix,
   setCommandScope,
   setCommandsEnabled,
   setPersonIdentity,
@@ -56,6 +58,8 @@ function bad(err: unknown): never {
 export const commandsRouter = router({
   get: protectedProcedure.query(() => ({
     enabled: areCommandsEnabled(),
+    /** What a command starts with, on every chat app. */
+    prefix: getCommandPrefix(),
     /** Which chat apps take commands, and whether an alert sent there has anybody to go to.
      *  `enabled` above is WhatsApp's own switch. */
     channels: CHAT_CHANNELS.map((channel) => ({
@@ -101,6 +105,16 @@ export const commandsRouter = router({
       setCommandsEnabled(input.enabled);
       return { ok: true };
     }),
+
+  /** One prefix for WhatsApp, Discord and Signal. Anything held for an answer is let go:
+   *  what it told people to type may no longer be right. */
+  setPrefix: protectedProcedure.input(z.object({ prefix: z.string().max(12) })).mutation(({ input }) => {
+    try {
+      return { prefix: setCommandPrefix(input.prefix).prefix };
+    } catch (err) {
+      bad(err);
+    }
+  }),
 
   /** Grants nothing: scopes are given one at a time through setScope, which checks each.
    *  Adding a phone number already listed renames them and keeps their grants. With no

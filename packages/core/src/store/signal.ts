@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * The masjid's Signal link (Settings → Messaging → Signal).
+ * The masjid's Signal account (Settings → Messaging → Signal).
  *
  * The Signal client itself is a separate app (signal-cli behind a small gateway that asks
  * for a key); the platform only talks to it. By default that is the gateway app installed
@@ -19,11 +19,13 @@ export interface SignalConfig {
   /** '' = the gateway app installed on this machine. */
   baseUrl: string;
   token: string;
-  /** The linked account, recorded from the gateway: its phone number (+E.164), or its account
-   *  id when it has no number. */
+  /** The registered account, named as the gateway lists it: its phone number (+E.164), or
+   *  its account id when a gateway of the masjid's own has it without a number. */
   account: string;
-  /** The gateway already held that account when it was typed in, so something else may use
-   *  it: unlinking forgets it here and leaves the gateway's copy alone. */
+  /** What people see as its name on Signal, as it was last set from here. */
+  displayName: string;
+  /** A gateway of the masjid's own already held that account, so something else may use it:
+   *  it is only ever forgotten here, never unregistered. */
   adopted: boolean;
   /** The person (store/commands.ts id) who gets the platform's alerts on Signal. */
   alertPersonId: string | null;
@@ -31,7 +33,7 @@ export interface SignalConfig {
 
 const SIGNAL_PATH = path.join(CONFIG_DIR, 'signal.json');
 
-const EMPTY: SignalConfig = { enabled: false, baseUrl: '', token: '', account: '', adopted: false, alertPersonId: null };
+const EMPTY: SignalConfig = { enabled: false, baseUrl: '', token: '', account: '', displayName: '', adopted: false, alertPersonId: null };
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -42,6 +44,7 @@ function withDefaults(c: Partial<SignalConfig> | undefined): SignalConfig {
     baseUrl: text(c?.baseUrl, 300),
     token: text(c?.token, 300),
     account: /^\+[1-9][0-9]{6,14}$/.test(account) || canonicalSenderId('signal', account) === account ? account : '',
+    displayName: text(c?.displayName, 60),
     adopted: c?.adopted === true,
     alertPersonId: text(c?.alertPersonId, 60) || null,
   };
@@ -67,7 +70,7 @@ export function saveSignalConfig(patch: Partial<SignalConfig>): void {
   cache = next;
 }
 
-/** Forget the link and the gateway's address and token. */
+/** Forget the account and the gateway's address and token. */
 export function clearSignalConfig(): void {
   saveSignalConfig(EMPTY);
 }

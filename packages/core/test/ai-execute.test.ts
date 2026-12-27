@@ -224,6 +224,26 @@ test('IN A DISCORD SERVER every question says to answer with /omos, for nothing 
   assert.deepEqual(world.calls, ['restart:display']);
 });
 
+test('WITH ANOTHER PREFIX a command, its prompt and its answer all use it, on every chat app', async () => {
+  store.setCommandPrefix('?');
+  answers({ action: 'unsupported', reason: 'chat' });
+  for (const channel of ['whatsapp', 'discord', 'signal'] as const) {
+    world.calls.length = 0;
+    convo.resetConversations();
+    const help = (await send('??', { channel }))[0]!;
+    assert.match(help, /\?os/);
+    assert.doesNotMatch(help, /!os|!help/);
+    const prompt = (await send('?os stop donations', { channel }))[0]!;
+    const code = /\?yes (\w+)/.exec(prompt)?.[1];
+    assert.ok(code, prompt);
+    assert.deepEqual(world.calls, [], channel);
+    await send(`?yes ${code}`, { channel });
+    assert.deepEqual(world.calls, ['stop:donations'], channel);
+  }
+  picks('os restart', 'display');
+  assert.match((await send('restart the display'))[0]!, /\(\?os restart display\)/);
+});
+
 test('two YESes at the same moment run it once', async () => {
   await send('restart the display');
   await Promise.all([send('YES'), send('yes')]);

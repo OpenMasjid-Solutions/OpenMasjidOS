@@ -21,27 +21,33 @@ import {
 } from '../../store/signal';
 import { clearChannelIdentities, getCommandPerson } from '../../store/commands';
 import {
+  cancelRegistration,
+  finishRegistration,
   gatewayAddress,
   gatewayProblem,
-  linkState,
   listAccounts,
+  pendingNumber,
   reconcileSignal,
   sendSignalMessage,
+  setSignalName,
+  setSignalPin,
   signalStatus,
-  startSignalLink,
-  unlinkSignal,
+  startRegistration,
+  unregisterSignal,
 } from '../../notify/signal-gateway';
 import { clearChatAlerts } from '../../notify/alerts';
 import { clearSignalIncident, signalIncident } from '../../system/signal-monitor';
 import { getInstalled, removeApp, startApp } from '../../apps/manager';
 import { SIGNAL_APP_ID } from '../../apps/managed';
 import { UpdateBusyError } from '../../system/update-lock';
-import { qrMatrix } from '../../auth/qr';
+import { toDigits } from '../../util/phone';
 
 const view = async () => ({
   ...getSignalConfigPublic(),
   status: signalStatus(),
-  /** Set once the link is known to be lost, until it is linked again. */
+  /** The number a code was asked for and has not been typed in for yet. */
+  pendingNumber: pendingNumber(),
+  /** Set once the account is known to be lost, until it works again. */
   incident: signalIncident(),
   gatewayInstalled: (await getInstalled(SIGNAL_APP_ID)) !== null,
 });
@@ -49,6 +55,12 @@ const view = async () => ({
 function bad(message: string): never {
   throw new TRPCError({ code: 'BAD_REQUEST', message });
 }
+
+/** The gateway module's errors are already plain words, with nothing secret in them. */
+const orSay = <T>(work: Promise<T>): Promise<T> => work.catch((err) => bad((err as Error).message));
+
+const PIN = z.string().trim().regex(/^[\x21-\x7e]{4,20}$/, 'A PIN is 4 to 20 letters or digits, with no spaces.');
+const NAME = z.string().trim().min(1, 'Type a name for people to see.').max(60, 'That name is too long.');
 
 /** What was done is said first: by the time the app is touched, the settings are saved. */
 const appError = (err: unknown, done: string) =>
@@ -64,7 +76,7 @@ const appError = (err: unknown, done: string) =>
  */
 async function checkedGateway(typedUrl: string | undefined, typedToken: string): Promise<Partial<SignalConfig>> {
   const now = getSignalConfig();
-  if (typedUrl === '') return now.baseUrl ? { baseUrl: '', token: '', account: '', adopted: false } : {};
+  if (typedUrl === '') return now.baseUrl ? { baseUrl: '', token: '', account: '', displayName: '', adopted: false } : {};
   if (typedUrl === undefined && !now.baseUrl) bad("Type the gateway's address as well as its key.");
   let url: string;
   try {
@@ -83,13 +95,13 @@ async function checkedGateway(typedUrl: string | undefined, typedToken: string):
   if (!accounts) bad("The gateway didn't answer when asked which accounts it has. Nothing was saved.");
   // The same gateway at a new address keeps its account.
   if (accounts.some((a) => a.id === now.account)) return { baseUrl: url, token: key };
-  // One that already holds exactly one account is already linked. Otherwise a code is scanned.
+  // One that already holds exactly one account is ready to use. Otherwise a number is registered.
   const adopted = accounts.length === 1;
-  return { baseUrl: url, token: key, account: adopted ? accounts[0]!.id : '', adopted };
+  return { baseUrl: url, token: key, account: adopted ? accounts[0]!.id : '', displayName: '', adopted };
 }
 
 const NOT_SENT: Record<string, string> = {
-  'not-linked': 'Link a Signal account first.',
+  'not-registered': 'Register a phone number first.',
   'rate-limited': 'Signal asked us to slow down. Please wait a few minutes and try again.',
   'no-gateway': "The Signal gateway isn't running, so nothing was sent.",
   'open-gateway': "The Signal gateway answers without a key, so OpenMasjidOS won't use it.",
@@ -138,27 +150,71 @@ export const signalRouter = router({
         input.baseUrl !== undefined || input.token ? await checkedGateway(input.baseUrl, input.token ?? '') : {};
       if (input.alertPersonId !== undefined) patch.alertPersonId = input.alertPersonId;
       saveSignalConfig(patch);
+      // A code that was asked for belongs to the gateway it was asked through.
+      if (patch.baseUrl !== undefined) cancelRegistration();
       reconcileSignal();
       return view();
     }),
 
-  /** A code for the phone to scan. It works for about ninety seconds. */
-  link: protectedProcedure.mutation(async () => {
-    try {
-      const { uri } = await startSignalLink();
-      return { uri, qr: qrMatrix(uri) };
-    } catch (err) {
-      bad((err as Error).message);
-    }
+  /** Step 1: have Signal send a code to the number. */
+  register: protectedProcedure
+    .input(
+      z.object({
+        /** E.164, with or without its `+`. */
+        number: z.string().max(40),
+        captcha: z
+          .string()
+          .trim()
+          .regex(/^signalcaptcha:\/\/[\x21-\x7e]{1,8000}$/, 'Paste the whole captcha link. It starts with signalcaptcha://'),
+        voice: z.boolean(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const digits = toDigits(input.number);
+      if (!digits) bad('Type the whole phone number, with its country code.');
+      const r = await orSay(startRegistration(`+${digits}`, input.captcha, input.voice));
+      if (r.registered) clearSignalIncident();
+      return r;
+    }),
+
+  /** Step 2: the code, the PIN and the name. */
+  verify: protectedProcedure
+    .input(
+      z.object({
+        code: z
+          .string()
+          .max(40)
+          .transform((v) => v.replace(/[\s-]/g, ''))
+          .refine((v) => /^[0-9]{6}$/.test(v), 'The code is six digits, like 123-456.'),
+        pin: PIN,
+        existingPin: z.string().trim().max(100).optional(),
+        name: NAME,
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const r = await orSay(finishRegistration(input));
+      clearSignalIncident();
+      return r;
+    }),
+
+  /** Back to step 1, for another number or another code. */
+  cancelRegister: protectedProcedure.mutation(() => {
+    cancelRegistration();
+    return view();
   }),
 
-  /** Asked every few seconds while the code is on screen. */
-  linkStatus: protectedProcedure.query(() => linkState()),
+  setName: protectedProcedure.input(z.object({ name: NAME })).mutation(async ({ input }) => {
+    await orSay(setSignalName(input.name));
+    return view();
+  }),
 
-  /** The gateway can only forget its own copy, so the admin still has to remove
-   *  OpenMasjidOS from the linked devices on the phone. */
-  unlink: protectedProcedure.mutation(async () => {
-    const { cleared } = await unlinkSignal();
+  setPin: protectedProcedure.input(z.object({ pin: PIN })).mutation(async ({ input }) => {
+    await orSay(setSignalPin(input.pin));
+    return { ok: true };
+  }),
+
+  unregister: protectedProcedure.mutation(async () => {
+    const { cleared } = await orSay(unregisterSignal());
     clearSignalIncident();
     return { cleared };
   }),
@@ -180,12 +236,12 @@ export const signalRouter = router({
    * Forget Signal: the account, the gateway's key, everybody's Signal account and every
    * alert sent there. Setting Signal up again later must not quietly trust, or message,
    * whoever was linked today. The app goes last, with its data (the account's own keys),
-   * because it is asked to forget the account first.
+   * because it is asked to unregister the number first.
    */
   remove: protectedProcedure
     .input(z.object({ deleteGateway: z.boolean() }).default({ deleteGateway: true }))
     .mutation(async ({ input }) => {
-      const { cleared } = await unlinkSignal();
+      const { cleared } = await unregisterSignal({ force: true });
       clearSignalConfig();
       clearChannelIdentities('signal');
       clearChatAlerts('signal');

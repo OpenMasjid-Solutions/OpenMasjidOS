@@ -4,7 +4,7 @@
  * Shared shapes for admin commands from a chat app.
  *
  * The vocabulary, because two words here are easy to confuse:
- *   - a NAMESPACE is the word typed after `!` — `os`, or an app id.
+ *   - a NAMESPACE is the word typed after the prefix — `os`, or an app id.
  *   - a SCOPE is what an admin grants a person — `os:read`, `os:control`, or an
  *     app id. The `os` namespace has two scopes; an app namespace has one.
  */
@@ -60,12 +60,16 @@ export interface InboundMessage {
    */
   senderJid: string | null;
   /**
-   * Certainly meant for the bot: a direct message to a Discord bot, or `/omos`. The `!`
+   * Certainly meant for the bot: a direct message to a Discord bot, one that names it
+   * first, or `/omos`. The prefix
    * exists to tell a command from conversation, and nobody makes conversation with a bot,
    * so it is optional here. Never set for WhatsApp or Signal, where the account belongs to
    * the masjid and people write to it.
    */
   addressed?: boolean;
+  /** Sent where other people are: a Discord server's channel. A linking code is never taken
+   *  from there. */
+  shared?: boolean;
   voice?: VoiceNote;
   /** Answers THIS message in place, where the channel has such a thing (`/omos` answers
    *  privately in the channel it was used in). Otherwise the sender is written to. */
@@ -90,9 +94,9 @@ export interface CommandEntry extends DeclaredCommand {
   argRequired: boolean;
 }
 
-/** One `!word` namespace, holding only the commands a given sender may run. */
+/** One namespace (`!os`, `!donations`), holding only the commands a given sender may run. */
 export interface CommandNamespace {
-  /** The word typed after `!`. */
+  /** The word typed after the prefix. */
   word: string;
   /** Display name — 'OpenMasjidOS', or the app's name. */
   label: string;

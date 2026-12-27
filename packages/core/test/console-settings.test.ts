@@ -38,12 +38,12 @@ test('EVERY CHANGE THE OLD PAGES COULD MAKE CAN STILL BE MADE', () => {
     'auth.twoFactor': ['begin', 'confirm', 'disable', 'regenerateBackupCodes', 'setEmailFactor'],
     backups: ['clearDestination', 'runNow', 'setDestination', 'test', 'update'],
     cloudflare: ['clear', 'save', 'setEnabled', 'setExposed', 'setPath', 'setRemoteAdmin'],
-    commands: ['addPerson', 'cancelPair', 'pair', 'probe', 'removePerson', 'setEnabled', 'setIdentity', 'setScope'],
+    commands: ['addPerson', 'cancelPair', 'pair', 'probe', 'removePerson', 'setEnabled', 'setIdentity', 'setPrefix', 'setScope'],
     discord: ['remove', 'save', 'setEnabled', 'test'],
     email: ['save', 'test'],
     notifications: ['test'],
     settings: ['saveMasjid', 'update'],
-    signal: ['link', 'remove', 'save', 'setEnabled', 'test', 'unlink'],
+    signal: ['cancelRegister', 'register', 'remove', 'save', 'setEnabled', 'setName', 'setPin', 'test', 'unregister', 'verify'],
     stripe: ['remove', 'save'],
     system: ['addSshKey', 'freeSpace', 'reboot', 'reconnectApps', 'regenerateCert', 'setCustomCert', 'setUpdateChannel'],
     whatsapp: [
@@ -93,7 +93,7 @@ test('WHAT CANNOT BE TAKEN BACK ASKS FIRST', () => {
     ['DiscordPanel.tsx', 'setEnabled.mutateAsync({ enabled: true })', 'messaging.discord.riskTitle'],
     ['DiscordPanel.tsx', 'remove.mutateAsync(', 'messaging.discord.removeTitle'],
     ['SignalPanel.tsx', 'setEnabled.mutateAsync({ enabled: true })', 'messaging.signal.riskTitle'],
-    ['SignalPanel.tsx', 'unlink.mutateAsync(', 'messaging.signal.unlinkTitle'],
+    ['SignalPanel.tsx', 'unregister.mutateAsync(', 'messaging.signal.unregisterTitle'],
     ['SignalPanel.tsx', 'remove.mutateAsync(', 'messaging.signal.removeTitle'],
     ['AssistantPanel.tsx', 'remove.mutateAsync(', 'messaging.assistant.removeTitle'],
   ] as const) {

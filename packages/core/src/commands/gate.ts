@@ -12,7 +12,7 @@
  * reading the (already in-memory) config, so every rule below is unit-testable.
  */
 import crypto from 'node:crypto';
-import { authoriseSender, areCommandsEnabled, COMMAND_PREFIX, type CommandPerson } from '../store/commands';
+import { authoriseSender, areCommandsEnabled, getCommandPrefix, type CommandPerson } from '../store/commands';
 import { plainEnglishOn, voiceNotesOn } from '../ai/models';
 import { senderKey } from './channels';
 import { normaliseInbound } from './normalise';
@@ -188,8 +188,9 @@ export function gateMessage(msg: InboundMessage, ctx: GateContext): GateOutcome 
 
   // 8b. A one-time code from Settings, which is how somebody NOT on the list yet links an
   //     account. Compared only while a code is open for this channel, and only an exact,
-  //     live one gets past here; every other text goes on to the whitelist as before.
-  const pairing = voice ? null : matchPairing(msg.channel, body, ctx.now);
+  //     live one gets past here; every other text goes on to the whitelist as before. Never
+  //     from a channel other people are in, where any of them could have been first to use it.
+  const pairing = voice || msg.shared ? null : matchPairing(msg.channel, body, ctx.now);
   if (pairing) {
     if (isDuplicate(key, ctx.now)) return { pass: false, drop: 'duplicate', senderId };
     return { pass: false, drop: 'pairing-code', senderId, code: pairing.code, msg };
@@ -209,7 +210,7 @@ export function gateMessage(msg: InboundMessage, ctx: GateContext): GateOutcome 
       // Read, not acted on: the drop above already happened. Ordinary conversation
       // from a stranger stays completely silent; a deliberate `!` attempt is the
       // one an admin should hear about.
-      prefixed: body.startsWith(COMMAND_PREFIX),
+      prefixed: body.startsWith(getCommandPrefix()),
     };
   }
   // 10b. On the list with nothing granted: there is nothing they may run, so the same
@@ -228,10 +229,10 @@ export function gateMessage(msg: InboundMessage, ctx: GateContext): GateOutcome 
   //     admin asked for plain words to be read:
   //       - the platform has just asked this person something — an app mid-question, or a
   //         confirmation it is holding — so their next message is an answer;
-  //       - it was sent to a bot (`addressed`), which nobody chats to;
+  //       - it was sent to a bot (`addressed`), which nobody chats to by accident;
   //       - the assistant is on (off by default), for a listed person's text or voice note.
   //         What it makes of an ordinary message is nothing, and nothing is said back.
-  const deliberate = body.startsWith(COMMAND_PREFIX) || msg.addressed === true || voice || awaitingReply(who, ctx.now);
+  const deliberate = body.startsWith(getCommandPrefix()) || msg.addressed === true || voice || awaitingReply(who, ctx.now);
   if (!deliberate && !plainEnglishOn()) return { pass: false, drop: 'no-prefix', senderId };
 
   // 13. Per-sender rate limit. What may only be conversation has its own allowance: it

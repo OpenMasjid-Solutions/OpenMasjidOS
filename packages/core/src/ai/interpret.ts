@@ -18,7 +18,7 @@ import type { InstalledApp } from '../apps/types';
 import { parseCommand } from '../commands/parse';
 import type { CommandEntry, CommandNamespace } from '../commands/types';
 import { log } from '../logger';
-import { COMMAND_PREFIX } from '../store/commands';
+import { getCommandPrefix } from '../store/commands';
 import { readCapped } from '../util/read-capped';
 import { runJob } from './engine';
 import { AssistantError } from './errors';
@@ -31,7 +31,7 @@ export type Interpretation =
   | { kind: 'unsupported' };
 
 const UNSUPPORTED: Interpretation = { kind: 'unsupported' };
-const CANNOT = "I couldn't work that out just now. Try again, or send !help.";
+const cannot = () => `I couldn't work that out just now. Try again, or send ${getCommandPrefix()}help.`;
 const ASK_AGAIN = 'What would you like me to do? Tell me which app, and what should happen.';
 const NO_SIGNS = "I can't pass on signs like & $ and ; from here. Please say it without them, or type the command.";
 
@@ -67,7 +67,7 @@ const MAX_QUESTION_CHARS = 200;
 const MAX_ANSWER_TOKENS = 320;
 const MAX_RESPONSE_BYTES = 64 * 1024;
 
-/** One command on offer. `ref` is how it is typed, without the `!`. */
+/** One command on offer. `ref` is how it is typed, without the prefix. */
 interface Offer {
   ref: string;
   label: string;
@@ -127,7 +127,7 @@ export async function interpret(words: string, namespaces: CommandNamespace[]): 
     answer = await runJob('llm', (baseUrl, signal) => ask(baseUrl, body, signal));
   } catch (err) {
     if (err instanceof AssistantError) throw err;
-    throw new AssistantError('unreachable', CANNOT);
+    throw new AssistantError('unreachable', cannot());
   }
   return check(answer, text, commandList.kept, appList.kept, namespaces);
 }
@@ -138,7 +138,7 @@ async function appsOnOffer(): Promise<App[]> {
   try {
     return (await listInstalled()).filter((a) => !a.managed && !/^\d{1,3}$/.test(a.id));
   } catch {
-    throw new AssistantError('no-app-list', CANNOT);
+    throw new AssistantError('no-app-list', cannot());
   }
 }
 
@@ -288,12 +288,12 @@ async function ask(baseUrl: string, body: object, signal: AbortSignal): Promise<
   });
   if (!res.ok) {
     await res.body?.cancel();
-    throw new AssistantError(`http-${res.status}`, CANNOT);
+    throw new AssistantError(`http-${res.status}`, cannot());
   }
   const raw = await readCapped(res.body, MAX_RESPONSE_BYTES);
-  if (!raw) throw new AssistantError('answer-too-large', CANNOT);
+  if (!raw) throw new AssistantError('answer-too-large', cannot());
   const completion = Completion.safeParse(parseJson(raw.toString('utf8')));
-  if (!completion.success) throw new AssistantError('bad-answer', CANNOT);
+  if (!completion.success) throw new AssistantError('bad-answer', cannot());
   return completion.data.choices[0]!.message.content;
 }
 
@@ -310,7 +310,8 @@ function parseJson(raw: string): unknown {
 // ── the answer ───────────────────────────────────────────────────────────────────
 
 /** Something that reads like a typed command, anywhere in a text. */
-const TYPED_COMMAND = /(?<![\p{L}\p{N}])![\p{L}\p{N}]/u;
+const typedCommand = () =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${getCommandPrefix().replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}[\\p{L}\\p{N}]`, 'u');
 /** Nothing an app could mistake for more than words… */
 const SIGNS = /[`$|;&<>\\{}]/;
 /** …and nothing hidden from the person who reads it back before saying YES. */
@@ -349,7 +350,7 @@ function check(raw: string, words: string, offers: Offer[], apps: App[], namespa
       }
     }
     if (command.argKind === 'text') {
-      if (!arg || arg.length > MAX_ARG_CHARS || HIDDEN.test(arg) || arg.startsWith(COMMAND_PREFIX) || TYPED_COMMAND.test(arg)) {
+      if (!arg || arg.length > MAX_ARG_CHARS || HIDDEN.test(arg) || arg.startsWith(getCommandPrefix()) || typedCommand().test(arg)) {
         return refuse('the text was not plain words');
       }
       const said = wordsIn(words);
@@ -369,7 +370,7 @@ function check(raw: string, words: string, offers: Offer[], apps: App[], namespa
 
   // The same parser a typed command meets, and what refuses a missing argument or one that
   // was not wanted.
-  const typed = COMMAND_PREFIX + (arg === undefined ? offer.ref : `${offer.ref} ${arg}`);
+  const typed = getCommandPrefix() + (arg === undefined ? offer.ref : `${offer.ref} ${arg}`);
   const r = parseCommand(typed, { now: Date.now(), namespaces, all: namespaces, menu: null });
   if (r.kind !== 'run' || r.command !== command || r.text !== arg) return refuse('the parser read it differently');
   return { kind: 'command', command: typed };
@@ -379,7 +380,7 @@ function check(raw: string, words: string, offers: Offer[], apps: App[], namespa
 function plainQuestion(raw: string): string {
   const q = line(raw, MAX_QUESTION_CHARS).replace(/[*_`~]/g, '');
   // A link or a command in a question means the model was talked into it.
-  return !q || LINK.test(q) || TYPED_COMMAND.test(q) ? ASK_AGAIN : q;
+  return !q || LINK.test(q) || typedCommand().test(q) ? ASK_AGAIN : q;
 }
 
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];

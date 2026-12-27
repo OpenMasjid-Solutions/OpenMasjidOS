@@ -9,6 +9,10 @@ import { Skeleton } from '../../console/Skeleton';
 import { TechnicalDetails } from '../../console/Notice';
 import { InfoTip } from '../../console/Tip';
 import { errorText } from '../../lib/errors';
+import { trpc } from '../../lib/trpc';
+
+/** The sign every command starts with, as the masjid has it. Empty until it is known. */
+export const useCommandPrefix = (): string => trpc.commands.get.useQuery().data?.prefix ?? '';
 
 /** A titled part of a settings page. */
 export function Group({ title, children }: { title: string; children: ReactNode }) {

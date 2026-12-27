@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * Every word the platform says back in a chat app. Pure — strings in, strings out.
+ * Every word the platform says back in a chat app. Strings in, strings out: the only thing
+ * read from anywhere else is the prefix the admin chose, so an example is always one that works.
  *
  * Rules, all of them enforced by test/command-reply.test.ts:
  *
@@ -19,8 +20,12 @@
  * paper over it with a hand-rolled string table here.
  */
 import type { CommandEntry, CommandNamespace } from './types';
+import { getCommandPrefix } from '../store/commands';
 import { channelLabel, type Channel } from '../system/channel';
 import { CONFIRM_TTL_MS } from './conversation';
+
+/** What a command starts with, for the examples below. */
+const p = getCommandPrefix;
 
 export const MAX_REPLY_CHARS = 900;
 
@@ -120,7 +125,7 @@ export function helpText(name: string, namespaces: CommandNamespace[], plainWord
     return "You're on the list, but nothing has been shared with you yet. Ask whoever looks after the server.";
   }
   const lines = namespaces.map((ns) =>
-    ns.word === 'os' ? `!os - the server itself: how it's doing, your apps, updates` : `!${ns.word} - ${ns.label}`,
+    ns.word === 'os' ? `${p()}os - the server itself: how it's doing, your apps, updates` : `${p()}${ns.word} - ${ns.label}`,
   );
   return cap(
     `Hello ${name}. Here's what you can ask me.\n\n${lines.join('\n')}\n\n` +
@@ -135,7 +140,7 @@ export function menuText(ns: CommandNamespace): string {
     const app = c.argKind === 'app' ? ' - say which app' : '';
     return `${i + 1}. ${c.label}${arg}${app}`;
   });
-  return cap(numbered(`${ns.label} can do these:`, lines, `Send the number, like !${ns.word} 1.`));
+  return cap(numbered(`${ns.label} can do these:`, lines, `Send the number, like ${p()}${ns.word} 1.`));
 }
 
 export function statsText(s: StatsRow): string {
@@ -166,13 +171,13 @@ const appLines = (apps: AppRow[]) =>
 export function appListText(apps: AppRow[], canControl = true): string {
   if (apps.length === 0) return "You don't have any apps installed yet.";
   const lines = appLines(apps);
-  return cap(numbered('Your apps:', lines, canControl ? 'To start or stop one, send !os start 1 or !os stop 1.' : ''));
+  return cap(numbered('Your apps:', lines, canControl ? `To start or stop one, send ${p()}os start 1 or ${p()}os stop 1.` : ''));
 }
 
 export function pickAppText(command: CommandEntry, apps: AppRow[]): string {
   if (apps.length === 0) return "You don't have any apps installed yet.";
   const lines = appLines(apps);
-  return cap(numbered(`Which app should I ${command.id}?`, lines, `Send !os ${command.id} 1.`));
+  return cap(numbered(`Which app should I ${command.id}?`, lines, `Send ${p()}os ${command.id} 1.`));
 }
 
 /** `unchecked`: apps whose store version could not be read, which must never be
@@ -190,7 +195,7 @@ export function updatesText(rows: UpdateRow[], opts: { unchecked?: number; canCo
       : `${i + 1}. ${r.name} - ${r.from ?? '?'} to ${r.to}`,
   );
   const intro = rows.length === 1 ? 'One app has an update waiting:' : `${rows.length} apps have an update waiting:`;
-  const outro = [unsure, canControl ? 'To update one, send !os update 1.' : ''].filter(Boolean).join(' ');
+  const outro = [unsure, canControl ? `To update one, send ${p()}os update 1.` : ''].filter(Boolean).join(' ');
   return cap(numbered(intro, lines, outro));
 }
 
@@ -199,7 +204,7 @@ export const SLASH = '/omos ';
 
 export function confirmText(question: string, consequence: string, code: string, via = ''): string {
   return cap(
-    `${question}\n${consequence}\n\nReply  ${via ? `${via}yes` : `!yes ${code}`}  to go ahead.\n` +
+    `${question}\n${consequence}\n\nReply  ${via ? `${via}yes` : `${p()}yes ${code}`}  to go ahead.\n` +
       `Ignore this to cancel. It expires in ${CONFIRM_TTL_MS / 1000} seconds.`,
   );
 }
@@ -223,29 +228,29 @@ export function heardText(transcript: string): string {
 }
 
 export const say = {
-  notAllowed: (word: string) => `You don't have access to !${word}. Ask whoever looks after the server.`,
+  notAllowed: (word: string) => `You don't have access to ${p()}${word}. Ask whoever looks after the server.`,
   unknownNamespace: (word: string, suggestion?: string) =>
     suggestion
-      ? `I don't know !${word}. Did you mean !${suggestion}? Send !help to see everything.`
-      : `I don't know !${word}. Send !help to see everything.`,
+      ? `I don't know ${p()}${word}. Did you mean ${p()}${suggestion}? Send ${p()}help to see everything.`
+      : `I don't know ${p()}${word}. Send ${p()}help to see everything.`,
   unknownCommand: (ns: CommandNamespace, word: string, suggestion?: string) =>
     suggestion
-      ? `${ns.label} has no "${word}". Did you mean "${suggestion}"? Send !${ns.word} for the list.`
-      : `${ns.label} has no "${word}". Send !${ns.word} for the list.`,
+      ? `${ns.label} has no "${word}". Did you mean "${suggestion}"? Send ${p()}${ns.word} for the list.`
+      : `${ns.label} has no "${word}". Send ${p()}${ns.word} for the list.`,
   badNumber: (ns: CommandNamespace, max: number) =>
     max === 0
       ? `${ns.label} has nothing you can run.`
-      : `Pick a number between 1 and ${max}. Send !${ns.word} for the list.`,
+      : `Pick a number between 1 and ${max}. Send ${p()}${ns.word} for the list.`,
   missingArgument: (ns: CommandNamespace, c: CommandEntry) =>
-    `That one needs your ${c.argument?.label ?? 'message'} after it, like !${ns.word} ${c.id} something.`,
+    `That one needs your ${c.argument?.label ?? 'message'} after it, like ${p()}${ns.word} ${c.id} something.`,
   unwantedArgument: (ns: CommandNamespace, c: CommandEntry) =>
-    `"${c.label}" doesn't take anything after it, so I've not run it. Send !${ns.word} ${c.id} on its own.`,
-  unknownApp: (word: string) => `I can't find an app called "${word}". Send !os apps to see the list.`,
+    `"${c.label}" doesn't take anything after it, so I've not run it. Send ${p()}${ns.word} ${c.id} on its own.`,
+  unknownApp: (word: string) => `I can't find an app called "${word}". Send ${p()}os apps to see the list.`,
   throttled: () => 'Too many commands at once. Try again in a minute.',
   expiredConfirm: () => 'That has expired. Send the command again if you still want to.',
-  needCode: () => 'Send !yes with the code from my last message, or just reply yes.',
+  needCode: () => `Send ${p()}yes with the code from my last message, or just reply yes.`,
   cancelled: () => "Alright, I've left it alone.",
-  sessionEnded: () => "Alright, we're done. Send a command starting with ! whenever you need me.",
+  sessionEnded: () => `Alright, we're done. Send a command starting with ${p()} whenever you need me.`,
   answerYesOrNo: () => "Just reply yes or no — or send exit to leave it.",
   sessionLost: (appName: string) =>
     `${appName} can't carry on with that. Start again when you're ready.`,
@@ -259,7 +264,7 @@ export const say = {
   linked: (label: string, ready: boolean) =>
     `Done - this account is now linked to ${label}. ${
       ready
-        ? 'Send !help to see what you can ask me.'
+        ? `Send ${p()}help to see what you can ask me.`
         : "Nothing is switched on for you yet, so I won't answer until whoever runs the dashboard chooses what you can do."
     }`,
   notLinked: () => "That code worked, but this account couldn't be linked. Have a look on the dashboard.",
@@ -267,7 +272,7 @@ export const say = {
   typeYourAnswer: () => "I'm waiting for an answer, so please type it - I can't take that one from a voice note.",
   thinking: () => 'One moment, I am working out what you mean.',
   overtaken: () => "You've sent something else since, so I've left that one alone.",
-  notUnderstood: () => "That's not something I can do from here. Send !help to see what I can.",
+  notUnderstood: () => `That's not something I can do from here. Send ${p()}help to see what I can.`,
   // There is no `budgetSpent` message any more. It said "I've hit today's WhatsApp
   // limit, so I've not run that" and was shown for every mutating command — including
   // `!os update`, which is how it was found — because the allowance it reported on is
@@ -283,13 +288,13 @@ export function appFailureText(appName: string, code: string, appId: string): st
     case 'target_not_installed':
       return `${appName} isn't installed on this server any more.`;
     case 'target_unreachable':
-      return `${appName} isn't running at the moment, so I couldn't ask it. Send !os apps to see what's running.`;
+      return `${appName} isn't running at the moment, so I couldn't ask it. Send ${p()}os apps to see what's running.`;
     case 'timeout':
       return `${appName} didn't answer in time. It may be busy - try again in a minute.`;
     case 'response_too_large':
       return `${appName} sent back more than fits in a message. Have a look on the dashboard instead.`;
     case 'unknown_command':
-      return `${appName} doesn't have that any more - it was probably changed in an update. Send !${appId} for its current list.`;
+      return `${appName} doesn't have that any more - it was probably changed in an update. Send ${p()}${appId} for its current list.`;
     case 'not_ready':
       return `${appName} is still starting up. Give it a minute and try again.`;
     case 'payload_too_large':

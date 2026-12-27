@@ -24,7 +24,7 @@
 /** Catalog id of the WhatsApp gateway the platform drives. */
 export const OPENWA_APP_ID = 'openwa';
 
-/** Catalog id of the Signal gateway the platform drives (a linked Signal account). */
+/** Catalog id of the Signal gateway the platform drives (the masjid's Signal account). */
 export const SIGNAL_APP_ID = 'signal-gateway';
 
 const MANAGED = new Set<string>([OPENWA_APP_ID, SIGNAL_APP_ID]);

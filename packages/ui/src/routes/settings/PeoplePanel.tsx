@@ -136,6 +136,8 @@ function People({ cfg }: { cfg: Commands }) {
         </Row>
       </Group>
 
+      <Prefix prefix={cfg.prefix} />
+
       {people.length > 0 && <Grants cfg={cfg} onChanged={refresh} />}
 
       <Confirm
@@ -150,6 +152,67 @@ function People({ cfg }: { cfg: Commands }) {
         }}
       />
     </>
+  );
+}
+
+/** The sign commands start with, one for every chat app, and what that looks like in each. */
+function Prefix({ prefix }: { prefix: string }) {
+  const { t } = useTranslation();
+  const utils = trpc.useUtils();
+  // Null = not being changed, so a change made elsewhere shows.
+  const [typed, setTyped] = useState<string | null>(null);
+  const save = trpc.commands.setPrefix.useMutation({
+    onSuccess: async () => {
+      await utils.commands.get.invalidate();
+      setTyped(null);
+      showToast(t('messaging.people.prefixSaved'));
+    },
+  });
+  const value = typed ?? prefix;
+  const changed = value !== prefix;
+  useEffect(() => (changed ? markUnsaved() : undefined), [changed]);
+  const press = () => changed && value !== '' && !save.isPending && save.mutate({ prefix: value });
+  const shown = value || prefix;
+  const say = (command: string) => (
+    <code key={command} className="st-code" dir="ltr">
+      {command}
+    </code>
+  );
+  return (
+    <Group title={t('messaging.people.prefixTitle')}>
+      <FormRow
+        label={t('messaging.people.prefix')}
+        hint={t('messaging.people.prefixHint')}
+        error={save.error ? errorText(save.error, t('errors.generic')) : undefined}
+      >
+        <Input
+          dir="ltr"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={3}
+          size={4}
+          value={value}
+          onChange={(e) => {
+            save.reset();
+            setTyped(e.target.value.trim());
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && press()}
+        />
+        <Button disabled={!changed || value === ''} busy={save.isPending} onClick={press}>
+          {t('common.save')}
+        </Button>
+      </FormRow>
+      <Row label={t('messaging.tab.whatsapp')} hint={t('messaging.people.exampleWhatsapp')}>
+        {say(`${shown}os stats`)}
+      </Row>
+      <Row label={t('messaging.tab.signal')} hint={t('messaging.people.exampleSignal')}>
+        {say(`${shown}os stats`)}
+      </Row>
+      <Row label={t('messaging.tab.discord')} hint={t('messaging.people.exampleDiscord')}>
+        {[`${shown}os stats`, `@${t('messaging.people.botExample')} os stats`, '/omos'].map(say)}
+      </Row>
+    </Group>
   );
 }
 
@@ -328,7 +391,7 @@ function Grants({ cfg, onChanged }: { cfg: Commands; onChanged: () => Promise<vo
               {rows.map((r) => (
                 <tr key={r.key}>
                   <td>
-                    <bdi>{r.label || `!${r.word}`}</bdi>
+                    <bdi>{r.label || `${cfg.prefix}${r.word}`}</bdi>
                     <p className="st-note">
                       {r.available ? r.commands.map((c) => c.label).join(' · ') : t('messaging.people.appNone')}
                     </p>

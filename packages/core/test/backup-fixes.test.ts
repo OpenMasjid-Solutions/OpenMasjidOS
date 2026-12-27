@@ -165,6 +165,56 @@ test('a volume a restore creates is labelled as compose labels its own, and refi
   }
 });
 
+test('A BACKUP HOLDS THE MASJID\'S SIGNAL ACCOUNT, and a restore puts it back: no registering again', POSIX_ONLY, async () => {
+  // The account's own keys exist nowhere else. Without them the number has to be registered
+  // from the beginning, and everybody on the list sees a stranger with the masjid's number.
+  const signal = req('../src/store/signal') as typeof import('../src/store/signal');
+  const commands = req('../src/store/commands') as typeof import('../src/store/commands');
+  const account = '+15550100000';
+  signal.saveSignalConfig({ enabled: true, account, displayName: 'Masjid An-Noor' });
+  commands.setCommandPrefix('?');
+  const VOLUME = 'omos-signal-gateway_signal-data';
+  const docker = standIn('docker', [
+    'case "$*" in',
+    `  "volume ls"*) echo ${VOLUME} ;;`,
+    '  *"tar -czf"*) printf "the-account-keys" ;;',
+    'esac',
+  ].join('\n'));
+  let archive: Buffer;
+  try {
+    const handle = await backup.backupStream();
+    const chunks: Buffer[] = [];
+    for await (const c of handle.stream) chunks.push(c as Buffer);
+    assert.equal((await handle.done).ok, true);
+    archive = Buffer.concat(chunks);
+  } finally {
+    docker.restore();
+  }
+  const out = (name: string) => spawnSync('tar', ['-xzOf', '-', name], { input: archive, encoding: 'utf8' }).stdout;
+  assert.equal(out(`volumes/${VOLUME}.tar.gz`), 'the-account-keys');
+  assert.ok(out('config/signal.json').includes(account));
+
+  // Another machine, or this one after Signal was taken off it.
+  const held = { 'config/signal.json': Buffer.from(out('config/signal.json')), 'config/commands.json': Buffer.from(out('config/commands.json')), 'config/auth.json': Buffer.from(out('config/auth.json')) };
+  signal.clearSignalConfig();
+  commands.setCommandPrefix('!');
+  uploadBackup({ ...held, [`volumes/${VOLUME}.tar.gz`]: volumeArchive({ 'data/accounts.json': '{}' }) });
+  const again = standIn('docker');
+  try {
+    const lines: string[] = [];
+    assert.equal(await restore.runRestore((l) => lines.push(l)), 'restarting', lines.join(' | '));
+    assert.match(again.log(), new RegExp(`^volume create --label com\\.docker\\.compose\\.project=omos-signal-gateway --label com\\.docker\\.compose\\.volume=signal-data ${VOLUME}$`, 'm'));
+    assert.match(again.log(), new RegExp(`^run --rm -i -v ${VOLUME}:/to `, 'm'));
+  } finally {
+    again.restore();
+  }
+  const { enabled, account: back, displayName } = signal.getSignalConfig();
+  assert.deepEqual([enabled, back, displayName], [true, account, 'Masjid An-Noor'], 'in use at once, before the restart');
+  assert.equal(commands.getCommandPrefix(), '?', 'and so is what commands start with');
+  signal.clearSignalConfig();
+  commands.setCommandPrefix('!');
+});
+
 test('A REFILL LEAVES EXACTLY THE BACKUP IN THE VOLUME — and one that fails leaves the volume as it was', POSIX_ONLY, () => {
   // Unpacked over what was there, a SQLite -wal left from before was replayed onto the
   // restored database, and a refill failing part-way left old and new mixed — under a report

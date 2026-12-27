@@ -16,7 +16,7 @@ import { Notice } from '../../console/Notice';
 import { StatusDot } from '../../console/StatusDot';
 import { showToast } from '../../console/Toast';
 import { Toggle } from '../../console/Toggle';
-import { Group, Loaded, Row } from './shared';
+import { Group, Loaded, Row, useCommandPrefix } from './shared';
 
 type Status = RouterOutputs['ai']['status'];
 type LlmId = Status['config']['model'];
@@ -33,6 +33,7 @@ export function AssistantPanel() {
 
 function Assistant({ s }: { s: Status }) {
   const { t } = useTranslation();
+  const prefix = useCommandPrefix();
   const utils = trpc.useUtils();
   const { config, hardware, recommended } = s;
   // Starts on what suits this machine, once, and then the choice is left alone.
@@ -71,7 +72,7 @@ function Assistant({ s }: { s: Status }) {
         <p className="st-note">{t('messaging.assistant.hint')}</p>
         <Notice tone="warn">
           <p className="st-strong">{t('messaging.assistant.optionalTitle')}</p>
-          <p>{t('messaging.assistant.optional')}</p>
+          <p>{t('messaging.assistant.optional', { prefix })}</p>
         </Notice>
         {s.unavailable && (
           <Notice tone="bad">
@@ -88,7 +89,7 @@ function Assistant({ s }: { s: Status }) {
           </span>
         </Row>
         {(config.enabled || (!s.unavailable && s.models.some((m) => m.downloaded))) && (
-          <Row label={t('messaging.assistant.enable')} hint={t('messaging.assistant.enableHint')}>
+          <Row label={t('messaging.assistant.enable')} hint={t('messaging.assistant.enableHint', { prefix })}>
             <Toggle
               checked={config.enabled}
               disabled={running}
@@ -281,7 +282,7 @@ function Assistant({ s }: { s: Status }) {
         title={t('messaging.assistant.heavyTitle')}
         body={
           <div className="st-stack">
-            <p>{t('messaging.assistant.heavyBody')}</p>
+            <p>{t('messaging.assistant.heavyBody', { prefix })}</p>
             <p>{t('messaging.assistant.heavyCost', { ram: formatBytes(total('ramBytes', use.model, use.voice)), disk: formatBytes(total('diskBytes', use.model, use.voice)) })}</p>
             {s.anythingHere && asking === 'setUp' && <p>{t('messaging.assistant.heavyStays')}</p>}
             <p>{t('messaging.assistant.heavyAfter')}</p>
@@ -298,7 +299,7 @@ function Assistant({ s }: { s: Status }) {
         open={askRemove}
         onClose={() => setAskRemove(false)}
         title={t('messaging.assistant.removeTitle')}
-        body={t('messaging.assistant.removeBody')}
+        body={t('messaging.assistant.removeBody', { prefix })}
         action={t('actions.remove')}
         danger
         onConfirm={() => remove.mutateAsync()}

@@ -19,7 +19,7 @@ export interface DiscordConfig {
   /** From Discord when the token was checked; needed for the invite link and /omos. */
   applicationId: string;
   botName: string;
-  /** Channel ids /omos may be used in. Empty = any channel the bot can see. */
+  /** The server channels commands may be used in. Empty = any channel the bot can see. */
   allowedChannels: string[];
   /** The person (store/commands.ts id) who gets the platform's alerts on Discord. */
   alertPersonId: string | null;

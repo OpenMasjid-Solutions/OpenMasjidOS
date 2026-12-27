@@ -15,7 +15,7 @@ const UI = path.join(__dirname, '..', '..', 'ui', 'src');
 const read = (...p: string[]) => fs.readFileSync(path.join(UI, ...p), 'utf8');
 const pane = (name: string) => read('routes', 'settings', name);
 const en = JSON.parse(read('lib', 'i18n', 'en.json')) as {
-  messaging: { assistant: Record<string, string>; tab: Record<string, string> };
+  messaging: Record<'assistant' | 'tab' | 'signal' | 'discord' | 'people', Record<string, string>>;
 };
 const say = en.messaging.assistant;
 
@@ -50,11 +50,11 @@ test('THE ASSISTANT IS NEITHER DOWNLOADED NOR SWITCHED ON WITHOUT ITS WARNING', 
 
 test('THE WARNING SAYS WHAT IT COSTS, in plain words: optional, processor, memory, disk, and slower on a small server', () => {
   // On the page before anything is pressed, and again in the dialog.
-  assert.ok(panel.indexOf("t('messaging.assistant.optional')") < panel.indexOf('<Toggle'));
+  assert.ok(panel.indexOf("t('messaging.assistant.optional', { prefix })") < panel.indexOf('<Toggle'));
   for (const text of [`${say.optionalTitle} ${say.optional}`, `${say.heavyTitle} ${say.heavyBody} ${say.heavyCost}`]) {
     assert.match(text, /optional/i);
     for (const word of [/processor/, /memory/, /disk space/, /slow/, /N100 or N150/, /8 to 16 GB/]) assert.match(text, word);
-    assert.match(text, /Commands starting with !/, 'and what they already have without it');
+    assert.match(text, /Commands starting with \{\{prefix\}\}/, 'and what they already have without it');
   }
   assert.match(say.optional!, /Until you set it up, nothing is downloaded and it stays off/);
   assert.match(say.heavyCost!, /\{\{ram\}\}.*\{\{disk\}\}/, 'the figures for what was chosen');
@@ -81,4 +81,41 @@ test('EVERY MESSAGING TAB IS FOUND BY BOTH SEARCHES, AND OPENED AT ITS OWN ADDRE
   assert.match(settings, /item\.under \? item\.to === pathname : item\.id === active/);
   // The top bar: "messaging" finds them all, and each says where it is.
   assert.match(read('console', 'shell', 'Search.tsx'), /also: \[t\('nav\.settings'\), server, under\],\s*about: \[server, under, /);
+});
+
+// ── Signal: one page that agrees with itself, and no linked phone anywhere ───────
+
+test('SIGNAL SAYS ONE THING ABOUT ITS APP: "Install now" where it can be, and not two answers at once', () => {
+  const signal = pane('SignalPanel.tsx');
+  const core = fs.readFileSync(path.join(__dirname, '..', 'src', 'notify', 'signal-gateway.ts'), 'utf8');
+  // The status line says only what is so. Whether the store has it is said once, beside the button.
+  assert.match(core, /if \(!app\) return problem\('no-gateway', "The Signal app isn't installed yet\."\);/);
+  assert.doesNotMatch(core, /problem\([^)]*App Store/);
+  const { gatewayHint, gatewayMissing, gatewayInstall } = en.messaging.signal;
+  assert.equal(gatewayInstall, 'Install now');
+  assert.match(signal, /hint=\{inStore \|\| !catalog\.data \? t\('messaging\.signal\.gatewayHint'\) : t\('messaging\.signal\.gatewayMissing'\)\}/);
+  assert.doesNotMatch(gatewayHint!, /not in|isn't in|yet/i);
+  assert.match(gatewayMissing!, /isn't available .* yet/);
+  assert.doesNotMatch(gatewayMissing!, /install it/i);
+  assert.match(signal, /\{inStore && \(\s*<Link [^>]*to=\{`\/store\?install=\$\{SIGNAL_APP_ID\}`\}/);
+  assert.match(signal, /const SIGNAL_APP_ID = 'signal-gateway'/);
+});
+
+test('NOTHING LINKS A PHONE TO SIGNAL ANY MORE: a number is registered, in two steps', () => {
+  const words = JSON.stringify(en.messaging.signal);
+  assert.doesNotMatch(words, /\bQR\b|linked devices?|scan|link your phone/i);
+  const signal = pane('SignalPanel.tsx');
+  assert.doesNotMatch(signal, /signal\.link|linkStatus|qr/i);
+  for (const call of ['register', 'verify', 'cancelRegister', 'setName', 'setPin', 'unregister', 'test'])
+    assert.match(signal, new RegExp(`trpc\\.signal\\.${call}\\.useMutation`), call);
+});
+
+test('THE PREFIX IS SET UNDER PEOPLE, with an example for each chat app, and Discord says what it needs', () => {
+  const people = pane('PeoplePanel.tsx');
+  assert.match(people, /commands\.setPrefix\.useMutation/);
+  for (const key of ['exampleWhatsapp', 'exampleSignal', 'exampleDiscord']) assert.ok(people.includes(`messaging.people.${key}`), key);
+  const { intentWhy } = en.messaging.discord;
+  assert.match(intentWhy!, /\{\{prefix\}\}/);
+  assert.ok(pane('DiscordPanel.tsx').includes('messaging.discord.intentWhy'));
+  assert.match(JSON.stringify(en.messaging.discord), /Message Content Intent/);
 });

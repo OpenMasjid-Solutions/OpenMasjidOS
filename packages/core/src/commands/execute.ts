@@ -46,7 +46,7 @@ import { transcribe } from '../ai/voice';
 import {
   areCommandsEnabled,
   authoriseSender,
-  COMMAND_PREFIX,
+  getCommandPrefix,
   OS_CONTROL,
   OS_READ,
   OS_SCOPE_WORD,
@@ -205,7 +205,8 @@ export async function handleInboundCommand(outcome: GateOutcome): Promise<void> 
   recordCommandUse(person.id, now);
 
   const body = msg.body.trim();
-  const prefixed = body.startsWith(COMMAND_PREFIX);
+  const prefix = getCommandPrefix();
+  const prefixed = body.startsWith(prefix);
   const waiting = convo.awaitingReply(ctx.key, now);
   let doing = 'reply';
   try {
@@ -228,7 +229,7 @@ export async function handleInboundCommand(outcome: GateOutcome): Promise<void> 
     // An exact command always wins, and never goes near the assistant. Without the prefix
     // only where there is no conversation to mistake for one.
     if (prefixed || msg.addressed) {
-      const result = parseCommand(prefixed ? msg.body : COMMAND_PREFIX + msg.body, {
+      const result = parseCommand(prefixed ? msg.body : prefix + msg.body, {
         now,
         namespaces: ctx.namespaces,
         all,
@@ -245,7 +246,7 @@ export async function handleInboundCommand(outcome: GateOutcome): Promise<void> 
         // command with some text: "display 1 is frozen". It is read back before it is run.
         if (!prefixed && result.kind === 'run' && result.ns.word !== OS_SCOPE_WORD && result.text !== undefined) {
           // From what was parsed, not from what was typed: that is what a yes runs.
-          ctx.interpreted = `${COMMAND_PREFIX}${result.ns.word} ${result.command.id} ${result.text}`;
+          ctx.interpreted = `${prefix}${result.ns.word} ${result.command.id} ${result.text}`;
         }
         return await dispatch(result, ctx);
       }
@@ -253,7 +254,9 @@ export async function handleInboundCommand(outcome: GateOutcome): Promise<void> 
     doing = 'plain English';
     // Not for something said in passing: a prompt still on its way to them has to survive that.
     if (prefixed || msg.addressed) convo.clearPending(ctx.key);
-    await handlePlainEnglish(body.replace(/^!+/, '').trim(), ctx, prefixed || msg.addressed === true);
+    let words = body;
+    while (words.startsWith(prefix)) words = words.slice(prefix.length).trim();
+    await handlePlainEnglish(words, ctx, prefixed || msg.addressed === true);
   } catch (err) {
     // The MESSAGE only. Passing the error object as `extra` would print whatever it
     // closed over, which is how a body leaks into a log that ends up in a backup.
@@ -459,7 +462,7 @@ async function dispatch(r: ReturnType<typeof parseCommand>, ctx: Ctx): Promise<v
     }
 
     case 'not-allowed':
-      log.warn(`${ctx.tag}: ${ctx.who} asked for !${r.word}, which they do not have.`);
+      log.warn(`${ctx.tag}: ${ctx.who} asked for ${getCommandPrefix()}${r.word}, which they do not have.`);
       return ctx.reply(say.notAllowed(r.word));
 
     case 'unknown-namespace':
@@ -600,7 +603,7 @@ async function runConfirmed(action: convo.PendingAction, ctx: Ctx): Promise<void
   const word = action.kind === 'os' ? OS_SCOPE_WORD : action.word;
   const granted = ctx.namespaces.find((n) => n.word === word)?.commands.some((c) => c.id === action.command.id);
   if (!granted) {
-    log.warn(`${ctx.tag}: ${ctx.who} confirmed !${word} ${action.command.id}, which they no longer have.`);
+    log.warn(`${ctx.tag}: ${ctx.who} confirmed ${getCommandPrefix()}${word} ${action.command.id}, which they no longer have.`);
     return ctx.reply(say.notAllowed(`${word} ${action.command.id}`));
   }
   if (action.kind === 'os') {

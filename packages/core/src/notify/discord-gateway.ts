@@ -4,9 +4,14 @@
  * The masjid's Discord bot: one outbound WebSocket to Discord's Gateway (API v10), so a
  * listed person can send it commands, and a few REST calls to answer them.
  *
- * It dials out, so it opens no port and works with no remote access. It asks for direct
- * messages only (intent 4096): never the messages in a server's channels. In a server the
- * one way in is `/omos`, which Discord delivers to the bot alone.
+ * It dials out, so it opens no port and works with no remote access. In a server there are
+ * three ways in: `/omos`, naming the bot first (`@bot os stats`), and the command prefix.
+ * Every other message there is let go of unread, and so is everything a stranger writes.
+ * Discord only shows the bot what the prefix needs when the admin has switched on Message
+ * Content Intent for it; without that it logs in for less, and the other two still work.
+ *
+ * NOTHING IS EVER ANSWERED IN A CHANNEL: a message there is answered by direct message, or
+ * not at all, because everybody in the channel would read it.
  *
  * TWO CREDENTIALS PASS THROUGH HERE, and neither may reach a log line, a status or an
  * error. The bot token is a header. An interaction's token is part of the ADDRESS its
@@ -26,7 +31,7 @@ import { log } from '../logger';
 import { canonicalSenderId } from '../commands/channels';
 import { receiveMessage, type CommandHandler } from '../commands/receive';
 import type { InboundMessage, VoiceNote } from '../commands/types';
-import { authoriseSender } from '../store/commands';
+import { authoriseSender, getCommandPrefix } from '../store/commands';
 import { getDiscordConfig, isDiscordOn } from '../store/discord';
 import { readCapped } from '../util/read-capped';
 
@@ -41,8 +46,14 @@ const READY_WITHIN_MS = 30_000;
 const RESUME_TRIES = 4;
 /** Logins never spent, so that nothing here can be what gets the bot's token reset. */
 const LOGIN_RESERVE = 10;
-/** Direct messages to the bot, and nothing else. Not a privileged intent. */
-const INTENTS = 1 << 12;
+/** Messages in servers' channels and direct messages. Without the next one a channel message
+ *  arrives empty unless it names the bot, which is all `/omos` and a mention need. */
+const INTENTS = (1 << 9) | (1 << 12);
+/** What channel messages say. Privileged: Discord hangs up on a bot that asks for it before
+ *  its owner has switched it on. */
+const MESSAGE_CONTENT = 1 << 15;
+/** An application's flags when it IS switched on: for any bot, or for one in under 100 servers. */
+const MAY_READ_CONTENT = (1 << 18) | (1 << 19);
 /** Far more than anything a bot with one command and no channel messages is sent. */
 const MAX_FRAME_BYTES = 4 * 1024 ** 2;
 const MAX_ANSWER_BYTES = 1024 ** 2;
@@ -224,6 +235,11 @@ export type TokenCheck =
 
 const COULD_NOT_ASK = "Couldn't reach Discord to check that token, so nothing was changed. Please try again in a minute.";
 
+/** Does the login in use, or about to be made, ask for what channel messages say? */
+let readsContent = false;
+/** Discord hung up because it was asked for. Not asked again until the admin says so. */
+let contentRefused = false;
+
 /** The last look at the bot's own settings at Discord: a sentence for the admin about each
  *  one that would stop it working here. */
 let problems: string[] = [];
@@ -243,12 +259,19 @@ export async function checkToken(token: string): Promise<TokenCheck> {
   const applicationId = snowflake(a.id);
   const botName = text(obj(user.body).global_name) || text(obj(user.body).username);
   if (user.status !== 200 || !applicationId || !botName) return { ok: false, message: COULD_NOT_ASK };
-  problems = problemsWith(a);
+  problems = problemsWith(a, mayReadContent(a));
   return { ok: true, applicationId, botName };
 }
 
-function problemsWith(a: Json): string[] {
+const mayReadContent = (a: Json): boolean => ((num(a.flags) ?? 0) & MAY_READ_CONTENT) !== 0;
+
+function problemsWith(a: Json, content: boolean): string[] {
   const found: string[] = [];
+  if (!content) {
+    found.push(
+      'Commands that start with the prefix don\'t work in server channels until "Message Content Intent" is on. In the Discord Developer Portal, open your app, choose Bot, switch it on under Privileged Gateway Intents and save. Then switch Discord off and on again here. Direct messages, /omos and mentioning the bot work without it.',
+    );
+  }
   if (text(a.interactions_endpoint_url)) {
     found.push(
       "The /omos command won't reach OpenMasjidOS while this bot has an Interactions Endpoint URL. In the Discord Developer Portal, open General Information, empty that box and save.",
@@ -287,13 +310,9 @@ function commandShape(raw: unknown): string {
   return JSON.stringify([c.name, c.type, c.description, c.default_member_permissions ?? null, places, options]);
 }
 
-/** At every login: look at the bot's own settings, which the admin may have changed at
- *  Discord since, and put `/omos` there unless it is there already. Direct messages work
+/** At every login: put `/omos` at Discord unless it is there already. Everything else works
  *  without it. */
-async function lookOver(token: string, applicationId: string): Promise<void> {
-  const app = await api('GET', '/applications/@me', { token });
-  if (app.status === 200) problems = problemsWith(obj(app.body));
-
+async function putOmos(token: string, applicationId: string): Promise<void> {
   const path = `/applications/${applicationId}/commands`;
   const have = await api('GET', path, { token });
   if (have.status !== 200) return log.warn(`Discord commands: could not check /omos (${sendError(have)}).`);
@@ -355,8 +374,9 @@ function voiceIn(d: Json, flags: number): VoiceNote | undefined {
   };
 }
 
-/** A person's own direct message to the bot, or null for everything else Discord calls a
- *  message. Anything that does not say what it is, is not one. */
+/** A person's own message to the bot, or null for everything else Discord calls a message.
+ *  Anything that does not say what it is, is not one. In a server's channel, only what begins
+ *  by naming the bot or with the prefix was written to it. */
 function readMessage(d: Json, botId: string): InboundMessage | null {
   const author = obj(d.author);
   const id = snowflake(d.id);
@@ -364,12 +384,23 @@ function readMessage(d: Json, botId: string): InboundMessage | null {
   const flags = num(d.flags) ?? 0;
   if (!id || !senderId || senderId === botId || author.bot || author.system || d.webhook_id) return null;
   // No guild id alone does not prove a direct message; the channel's own type does.
-  if (d.guild_id || d.channel_type !== 1) return null;
+  const server = Boolean(d.guild_id);
+  if (!server && d.channel_type !== 1) return null;
   if (d.type !== 0 && d.type !== 19) return null; // an ordinary message or a reply; the rest are notices
   // A forward carries somebody else's words.
   if (obj(d.message_reference).type === 1 || list(d.message_snapshots).length > 0 || flags & IS_FORWARD) return null;
 
-  const body = text(d.content);
+  const said = text(d.content).trimStart();
+  const named = [`<@${botId}>`, `<@!${botId}>`].find((m) => said.startsWith(m));
+  if (server) {
+    const { allowedChannels } = getDiscordConfig();
+    if (allowedChannels.length > 0 && !allowedChannels.includes(text(d.channel_id))) return null;
+    if (!named && !said.startsWith(getCommandPrefix())) return null;
+    // Checked here as well as in the gate, so other people's `!play` never fills the log.
+    if (!authoriseSender(senderId, 'discord')?.scopes.length) return null;
+  }
+  // "@bot, os stats" is the same as "@bot os stats", and the name alone asks what there is.
+  const body = named ? said.slice(named.length).replace(/^[,:]?\s+/, '') || getCommandPrefix() : said;
   const voice = voiceIn(d, flags);
   const media = list(d.attachments).length + list(d.sticker_items).length + (body ? 0 : list(d.embeds).length);
   return {
@@ -384,9 +415,11 @@ function readMessage(d: Json, botId: string): InboundMessage | null {
     body,
     type: 'text',
     hasMedia: !voice && media > 0,
-    shape: 'dm',
+    shape: server ? 'server' : 'dm',
     senderJid: null,
-    addressed: true,
+    // By name or directly. With only the prefix it is read as strictly as on WhatsApp.
+    addressed: !server || named !== undefined,
+    shared: server,
     ...(voice ? { voice } : {}),
   };
 }
@@ -471,6 +504,7 @@ async function onInteraction(d: Json, connected: number): Promise<void> {
     shape: 'slash',
     senderJid: null,
     addressed: true,
+    shared: Boolean(d.guild_id),
     replyVia: answer.reply,
   };
   const run = handler;
@@ -648,6 +682,12 @@ async function connect(): Promise<void> {
     const wait = Math.min(num(limit.reset_after) ?? BACKOFF_MAX_MS, 24 * 3_600_000);
     return retryLater('limited', Math.max(wait, 60_000));
   }
+
+  const app = await api('GET', '/applications/@me', { token });
+  if (mine !== generation) return;
+  // Could not ask: log in for less, and claim nothing about how the bot is set up.
+  readsContent = app.status === 200 && mayReadContent(obj(app.body)) && !contentRefused;
+  if (app.status === 200) problems = problemsWith(obj(app.body), readsContent);
   open(url, token);
 }
 
@@ -664,6 +704,12 @@ function open(url: string, token: string): void {
   ws.on('close', (code) => {
     if (current !== c) return;
     if (code === 4004) return giveUp('bad-token');
+    // Not allowed what channel messages say. Everything else works without, so log in for less.
+    if (code === 4014 && readsContent) {
+      contentRefused = true;
+      session = null;
+      return retryLater('connecting', backoff());
+    }
     if (code >= 4010 && code <= 4014) return giveUp('refused');
     // Discord says these three start a new session. Resuming after any other costs nothing.
     if (code === 4003 || code === 4007 || code === 4009) session = null;
@@ -712,7 +758,7 @@ function onFrame(c: Connection, f: Json): void {
       c.beat.unref?.();
       if (session) return send(c, 6, { token: c.token, session_id: session.id, seq: session.seq });
       const properties = { os: 'linux', browser: 'openmasjidos', device: 'openmasjidos' };
-      return send(c, 2, { token: c.token, intents: INTENTS, properties });
+      return send(c, 2, { token: c.token, intents: readsContent ? INTENTS | MESSAGE_CONTENT : INTENTS, properties });
     }
     case 11:
       c.alive = true;
@@ -732,7 +778,7 @@ function onEvent(c: Connection, name: string, d: Json, seq: number | null): void
       };
       up(c);
       const applicationId = snowflake(obj(d.application).id);
-      if (applicationId) void lookOver(c.token, applicationId);
+      if (applicationId) void putOmos(c.token, applicationId);
       return;
     }
     case 'RESUMED':
@@ -769,6 +815,7 @@ function evaluate(asked: boolean): void {
   if (token !== using) hangUp();
   using = token;
   attempt = 0;
+  contentRefused = false;
   void connect();
 }
 

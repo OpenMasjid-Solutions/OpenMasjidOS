@@ -7,16 +7,17 @@
  *
  * TWO RULES THAT MUST NOT SOFTEN:
  *
- * 1. Every command starts with `!`. No exemptions — not for a menu number, not for a
- *    confirmation. The masjid's number is a real number that real people message, and
- *    the prefix is the only thing keeping an ordinary conversation ordinary. A carve-
- *    out for bare words is a carve-out in the gate, and that is where gates rot.
+ * 1. Every command starts with the prefix (`!` unless the admin chose another). No
+ *    exemptions — not for a menu number, not for a confirmation. The masjid's number is
+ *    a real number that real people message, and the prefix is the only thing keeping an
+ *    ordinary conversation ordinary. A carve-out for bare words is a carve-out in the
+ *    gate, and that is where gates rot.
  *
  * 2. Matching is exact. A near miss is SUGGESTED and never run. `!stpo display` must
  *    not become `!stop display` because the platform thought it knew best.
  */
 import type { CommandEntry, CommandNamespace, MenuSnapshot } from './types';
-import { COMMAND_PREFIX } from '../store/commands';
+import { getCommandPrefix } from '../store/commands';
 
 /** A menu older than this is not what the sender is looking at. */
 export const MENU_TTL_MS = 5 * 60_000;
@@ -70,10 +71,13 @@ export function tidyBody(raw: string): string {
 
 export function parseCommand(raw: string, ctx: ParseContext): ParseResult {
   const body = tidyBody(raw);
-  if (!body.startsWith(COMMAND_PREFIX)) return { kind: 'ignore' };
+  const prefix = getCommandPrefix();
+  if (!body.startsWith(prefix)) return { kind: 'ignore' };
 
-  const rest = body.slice(COMMAND_PREFIX.length).trim();
+  const rest = body.slice(prefix.length).trim();
   if (!rest) return { kind: 'help' };
+  // "..." or "$$$" is somebody talking, whatever the prefix is.
+  if (rest !== '?' && /^[\p{P}\p{Sc}\p{Sm}\p{Sk}]+$/u.test(rest)) return { kind: 'ignore' };
 
   const [firstRaw, ...tailParts] = rest.split(/\s+/);
   const first = normaliseWord(firstRaw!);

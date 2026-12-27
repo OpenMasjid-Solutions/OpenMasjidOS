@@ -13,6 +13,7 @@
  * In memory only: a restart cancels an open code, and the admin makes another.
  */
 import type { ChatChannel } from './channels';
+import { getCommandPrefix } from '../store/commands';
 import { makeCode } from './conversation';
 
 export const PAIRING_TTL_MS = 10 * 60_000;
@@ -63,7 +64,8 @@ export function hasOpenPairing(channel: ChatChannel, now = Date.now()): boolean 
  *  to get right. */
 export function matchPairing(channel: ChatChannel, body: string, now = Date.now()): Pairing | null {
   if (!hasOpenPairing(channel, now)) return null;
-  const code = body.replace(/^!/, '').replace(/[\s-]/g, '').toUpperCase();
+  const prefix = getCommandPrefix();
+  const code = (body.startsWith(prefix) ? body.slice(prefix.length) : body).replace(/[\s-]/g, '').toUpperCase();
   const p = open.get(code);
   return p && p.channel === channel ? p : null;
 }

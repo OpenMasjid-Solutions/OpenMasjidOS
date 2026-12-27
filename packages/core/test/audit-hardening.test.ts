@@ -208,7 +208,7 @@ test('a command attempt from an unlisted number is logged — silently, but logg
   const unknown = inbound.slice(inbound.indexOf("case 'unknown-sender'"));
   assert.match(unknown.slice(0, 700), /noteStrangerAttempt\(/, 'the log must actually be reached');
   const gate = read('commands', 'gate.ts');
-  assert.match(gate, /prefixed: body\.startsWith\(COMMAND_PREFIX\)/, 'the gate must surface it');
+  assert.match(gate, /prefixed: body\.startsWith\(getCommandPrefix\(\)\)/, 'the gate must surface it');
   // And it must stay a silent drop: an unlisted sender never gets a reply.
   assert.doesNotMatch(unknown.slice(0, 700), /handler\(/, 'a stranger must never be answered');
 });
