@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CircleAlert, CircleCheck } from 'lucide-react';
+import { anyUnsaved, onUnsavedChange } from './unsaved';
 
 interface ToastOptions {
   /** `bad` for something that failed and needs nothing done about it. Otherwise use a Notice. */
@@ -38,9 +39,21 @@ const dismiss = (id: number) => set(toasts.filter((x) => x.id !== id));
 
 export function Toaster() {
   const list = useSyncExternalStore(subscribe, () => toasts);
+  const unsaved = useSyncExternalStore(onUnsavedChange, anyUnsaved);
+  const box = useRef<HTMLDivElement>(null);
+  // Never over Undo and Save. Their bar can be at any height, so it is asked where it is.
+  useLayoutEffect(() => {
+    const { style } = box.current!;
+    style.marginBlockEnd = '';
+    const here = box.current!.getBoundingClientRect();
+    for (const bar of document.querySelectorAll('.c-savebar')) {
+      const { top, bottom } = bar.getBoundingClientRect();
+      if (top < here.bottom && bottom > here.top) style.marginBlockEnd = `calc(${here.bottom - top}px + var(--gap))`;
+    }
+  }, [list, unsaved]);
   return (
     // Always in the page: a live region that arrives together with its text is not read out.
-    <div className="c-toasts" role="status">
+    <div ref={box} className="c-toasts" role="status">
       {list.map((x) => (
         <ToastItem key={x.id} toast={x} />
       ))}
@@ -63,8 +76,9 @@ function ToastItem({ toast }: { toast: Toast }) {
   return (
     <div
       className={toast.tone === 'bad' ? 'c-toast c-toast--bad' : 'c-toast'}
-      onMouseEnter={() => setHeld(true)}
-      onMouseLeave={() => setHeld(false)}
+      // Only a mouse stays on it: a tap comes and goes, and would hold it for good.
+      onPointerEnter={(e) => setHeld(e.pointerType === 'mouse')}
+      onPointerLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
     >
