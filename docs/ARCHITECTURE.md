@@ -501,6 +501,57 @@ The split exists because the security properties live in the *order* of the gate
 the purity of what surrounds it — both of which are easy to erode inside one large
 function, and both of which are cheap to pin with tests when they are separate.
 
+## Chat channels: one router, three transports (v0.51.3)
+
+WhatsApp, Discord and Signal all end in the same `handleInboundCommand` (`commands/execute.ts`).
+A transport turns its own wire format into one `InboundMessage` (`channel`, `senderId`, text or a
+voice note) and is handed a plain-text reply to deliver. Everything between is shared: the gate,
+permissions, rate limits, confirmations, the `command-run` alert. `SEND` in the same file is the
+one way out on each channel, and apps are never told which one was used.
+
+- **A person, not a phone, holds the permissions** (`store/commands.ts`): one scope list, and up
+  to three accounts. An entry written before this has only a phone number and reads as before.
+  The old switch stays WhatsApp's own; Discord's and Signal's live in their own config files and
+  start off.
+- **Every piece of per-sender state is keyed `<channel>:<senderId>`**: menus, questions, held
+  confirmations, rate limits. That key is what stops a YES on Discord answering a question asked
+  on WhatsApp.
+- **Identity is the id that cannot be taken over**: a phone number on WhatsApp, a user id on
+  Discord (never a name), the account UUID on Signal (the number may be hidden, and moves to
+  somebody else when it is recycled). `commands/pairing.ts` fills the last two in from a one-time
+  code the person sends themselves, so nobody has to find or copy an id.
+- **Discord is a hand-written client over `ws` and `fetch`** (`notify/discord-gateway.ts`), not a
+  library: one outbound connection, direct messages only, and one slash command. `discord.js`
+  brings about twenty packages for the parts we do not use.
+- **Signal is reached through a separate gateway app** because `signal-cli` is a Java program with
+  its own release cycle. The common REST wrapper has no authentication at all, so the platform
+  asks the gateway a question WITHOUT the key first and refuses one that answers. The contract is
+  [SIGNAL_GATEWAY.md](SIGNAL_GATEWAY.md).
+
+## ai/: a translator in front of the router, never a second way in (v0.51.3)
+
+The assistant turns "how is the server doing?" into `!os stats` and hands that to the router that
+already existed. It decides nothing.
+
+```
+gate → exact command? ── yes ──────────────────────────────→ parse → execute
+              └─ no → (voice → text) → interpret → check → YES if it changes anything ─┘
+```
+
+- **An exact command never reaches the model**, so switching the assistant on cannot change what a
+  typed command does.
+- **The model's answer is text from an untrusted source.** llama.cpp is given a JSON schema built
+  from the commands this sender may run (`ai/interpret.ts`), and the answer is then checked again
+  in TypeScript against permissions read fresh, by the same parser a typed command goes through.
+  The preview the person says YES to is built from the command, never from the model's words.
+- **The engines are containers of their own** (`ai/engine.ts`), pinned by digest, so a masjid that
+  never switches this on carries none of it. Project `openmasjid-ai`, not `omos-…`: that prefix is
+  what makes a container an app and a volume part of a backup. No published port, an `internal`
+  network with no way out, no privileges, a read-only file system, and the one model file.
+- **Displays and card payments come first**: two cores at the lowest share, a hard memory limit,
+  one job at a time, stopped after five idle minutes, and not started at all when memory is short.
+- **Qwen3, not Qwen2.5-3B**: the latter is licensed for research only.
+
 ## fabric/proxy.ts: one HTTP client to apps (v0.51.0)
 
 `proxyToTarget` was extracted from the app-to-app broker so the broker and the new
@@ -667,7 +718,8 @@ success. `test/remote-restore.test.ts` (*A BACKUP AND A RESTORE NEVER OVERLAP*).
 (*NOTHING IS CHANGED FROM THE DASHBOARD WHILE A RESTORE RUNS — looking is fine*).
 
 **The restored settings are read again at once.** `settings/store.ts`, `store/email.ts`,
-`store/stripe.ts`, `store/whatsapp.ts` and `store/commands.ts` each read their file once, when
+`store/stripe.ts`, `store/whatsapp.ts`, `store/commands.ts`, `store/discord.ts`,
+`store/signal.ts` and `store/assistant.ts` each read their file once, when
 the module loads, and serve that cache; each write persists the whole cache (`updateSettings`
 writes `{ ...cache, ...patch }`). That read at boot is the hazard: after the swap the file was
 the backup's and the cache the pre-restore one, so the next write from anything still running
@@ -676,7 +728,8 @@ linked number — put the pre-restore settings back over the backup's. The revie
 the theme mid-restore and got the root terminal back ON after restoring a backup where it was
 off. Refusing dashboard changes (above) closes one writer, not all of them, so once `config/`
 has been moved the restore calls `reloadSettings()`, `reloadEmailConfig()`,
-`reloadStripeConfig()`, `reloadWhatsAppConfig()` and `reloadCommandConfig()`, and the rest of
+`reloadStripeConfig()`, `reloadWhatsAppConfig()`, `reloadCommandConfig()`,
+`reloadDiscordConfig()`, `reloadSignalConfig()` and `reloadAssistantConfig()`, and the rest of
 the restore — and everything else until the core is replaced — runs on the backup's settings.
 The admin store needs no reload (it notices a change made by another process, `refresh` in
 `auth/store.ts`), and the second factor has its own hold and renewal (*Restore and backup from

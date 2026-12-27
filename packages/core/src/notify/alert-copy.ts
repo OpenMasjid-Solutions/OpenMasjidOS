@@ -110,15 +110,15 @@ export function whatsappLinkLost(info: {
     summary: `WhatsApp is signed out, so messages are not going out. ${info.held} are waiting.`,
     detail:
       'Nothing has been lost: the messages waiting are kept and can be sent once you link the ' +
-      'phone again. Open OpenMasjidOS, go to Settings, choose WhatsApp, and link the number - ' +
+      'phone again. Open OpenMasjidOS, go to Settings, choose Messaging, and link the number - ' +
       'then press "Send them now". Messages listed above as unconfirmed went out before this was ' +
       'noticed and may not have arrived; OpenMasjidOS does not keep their contents, so check ' +
       'in the app that sent them.',
     facts,
     action: {
       label: 'Open OpenMasjidOS',
-      note: 'Then go to Settings, choose WhatsApp, and link the phone again.',
-      path: '/settings/whatsapp',
+      note: 'Then go to Settings, choose Messaging, and link the phone again.',
+      path: '/settings/messaging/whatsapp',
     },
   };
 }

@@ -43,6 +43,8 @@ function freshManager(): { m: Mgr; dir: string } {
   fs.writeFileSync(path.join(dir, 'config', 'email.json'), '{"smtpPassword":"SECRET-SMTP"}');
   fs.writeFileSync(path.join(dir, 'config', 'stripe.json'), '{"secretKey":"sk_live_SECRET"}');
   fs.writeFileSync(path.join(dir, 'config', 'tls', 'key.pem'), 'SECRET-PRIVATE-KEY');
+  fs.mkdirSync(path.join(dir, '.assistant', 'models'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.assistant', 'models', 'model.gguf'), 'the file that was checked');
   // An installed app: platform files + the app's own data
   fs.mkdirSync(path.join(dir, 'apps', 'donations', 'data'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'apps', 'donations', 'compose.yml'), 'services:\n  app:\n    image: x\n');
@@ -72,6 +74,8 @@ const PROTECTED = [
   '/config/stripe.json',
   '/config/tls',
   '/config/tls/key.pem',
+  '/.assistant',
+  '/.assistant/models/model.gguf',
   '/apps/donations/compose.yml',
   '/apps/donations/.env',
   '/apps/donations/meta.json',

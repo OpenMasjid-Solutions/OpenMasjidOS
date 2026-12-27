@@ -4,14 +4,18 @@
 import { useTranslation } from 'react-i18next';
 import {
   Binoculars,
+  Bot,
   CreditCard,
   Globe,
   IdCard,
   KeyRound,
   Mail,
   MessageCircle,
+  MessagesSquare,
   Palette,
+  ShieldCheck,
   SlidersHorizontal,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -25,7 +29,7 @@ export const SECTIONS = [
   { id: 'appearance', icon: Palette, group: 1 },
   { id: 'account', icon: KeyRound, group: 1 },
   { id: 'email', icon: Mail, group: 2 },
-  { id: 'whatsapp', icon: MessageCircle, group: 2 },
+  { id: 'messaging', icon: MessagesSquare, group: 2 },
   { id: 'payments', icon: CreditCard, group: 3 },
   { id: 'remote', icon: Globe, group: 3 },
   { id: 'advanced', icon: SlidersHorizontal, group: 4 },
@@ -42,6 +46,8 @@ export interface SettingsSection {
   /** What is inside, in the words on the page: a search for "certificate" opens This server's Advanced
    *  and goes to them, here and from the search in the top bar. */
   inside: string[];
+  /** The section this is a tab of. A tab has its own address, so a search goes straight to it. */
+  under?: string;
 }
 
 /** Written out rather than built as `settings.nav.${id}`: i18n-keys.test.ts can only check a key it can read. */
@@ -100,18 +106,7 @@ export function useSettingsSections(): SettingsSection[] {
         t('settings.emailTest'),
       ],
     },
-    whatsapp: {
-      label: t('settings.nav.whatsapp'),
-      inside: [
-        t('settings.whatsappLink'),
-        t('settings.whatsappKey'),
-        t('settings.whatsappSession'),
-        t('settings.whatsappUrl'),
-        t('settings.whatsappTest'),
-        t('settings.whatsappGroups'),
-        t('settings.commands'),
-      ],
-    },
+    messaging: { label: t('settings.nav.messaging'), inside: [] },
     payments: {
       label: t('settings.nav.payments'),
       inside: [
@@ -156,5 +151,70 @@ export function useSettingsSections(): SettingsSection[] {
       ],
     },
   };
-  return SECTIONS.map((s) => ({ ...s, to: `/settings/${s.id}`, ...words[s.id] }));
+  const tabs = [
+    {
+      id: 'whatsapp',
+      icon: MessageCircle,
+      label: t('messaging.tab.whatsapp'),
+      inside: [
+        t('settings.whatsappLink'),
+        t('settings.whatsappKey'),
+        t('settings.whatsappSession'),
+        t('settings.whatsappUrl'),
+        t('settings.whatsappTest'),
+        t('settings.whatsappGroups'),
+        t('settings.commands'),
+      ],
+    },
+    {
+      id: 'discord',
+      icon: MessageCircle,
+      label: t('messaging.tab.discord'),
+      inside: [
+        t('messaging.discord.enable'),
+        t('messaging.discord.token'),
+        t('messaging.discord.channels'),
+        t('messaging.discord.invite'),
+        t('messaging.alertsTo'),
+      ],
+    },
+    {
+      id: 'signal',
+      icon: ShieldCheck,
+      label: t('messaging.tab.signal'),
+      inside: [
+        t('messaging.signal.enable'),
+        t('messaging.signal.address'),
+        t('messaging.signal.key'),
+        t('messaging.signal.linkTitle'),
+        t('messaging.alertsTo'),
+      ],
+    },
+    {
+      id: 'people',
+      icon: Users,
+      label: t('messaging.tab.people'),
+      inside: [
+        t('messaging.people.title'),
+        t('messaging.people.add'),
+        t('messaging.people.whoCan'),
+      ],
+    },
+    {
+      id: 'assistant',
+      icon: Bot,
+      label: t('messaging.tab.assistant'),
+      inside: [
+        t('messaging.assistant.enable'),
+        t('messaging.assistant.model'),
+        t('messaging.assistant.voiceName'),
+        t('messaging.assistant.confirmReadOnly'),
+        t('messaging.assistant.try'),
+      ],
+    },
+  ];
+  return SECTIONS.flatMap((s): SettingsSection[] => [
+    { ...s, to: `/settings/${s.id}`, ...words[s.id] },
+    ...(s.id === 'messaging' ? tabs.map((tab) => ({ ...tab, to: `/settings/messaging/${tab.id}`, group: s.group, under: words.messaging.label })) : []),
+  ]);
 }

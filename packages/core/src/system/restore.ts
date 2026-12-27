@@ -24,6 +24,9 @@ import { reloadStripeConfig } from '../store/stripe';
 import { reloadWhatsAppConfig } from '../store/whatsapp';
 import { reloadCommandConfig } from '../store/commands';
 import { reloadAlertChannels } from '../notify/alerts';
+import { reloadDiscordConfig } from '../store/discord';
+import { reloadSignalConfig } from '../store/signal';
+import { reloadAssistantConfig } from '../store/assistant';
 import { endAllSessionsAtNextBoot, rebindRemoteSession, remoteGrantOf } from '../auth/sessions';
 import { getPasswordHash, holdForRestore } from '../auth/store';
 import { holdSecondFactorEpoch, renewSecondFactorEpoch, sameSecondFactorAs } from '../auth/twofactor';
@@ -636,6 +639,9 @@ async function restoreOnce(onLine: (s: string) => void, opts: RestoreOptions): P
       reloadWhatsAppConfig();
       reloadCommandConfig();
       reloadAlertChannels();
+      reloadDiscordConfig();
+      reloadSignalConfig();
+      reloadAssistantConfig();
     }
     // A backup from before accounts were given to apps one by one is settled as an upgrade is.
     if (moved > 0) adoptStripeAccounts();

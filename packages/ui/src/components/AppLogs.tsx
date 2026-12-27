@@ -2,7 +2,7 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
  * An app's logs, kept fresh while they are showing: in the app's panel on the Apps page, and in
- * a window from Settings → WhatsApp.
+ * a window from Settings → Messaging → WhatsApp.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

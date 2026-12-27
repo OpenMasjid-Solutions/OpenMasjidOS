@@ -101,7 +101,7 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
     say(
       'whatsapp',
       'offline',
-      '/settings/whatsapp',
+      '/settings/messaging/whatsapp',
       t('dashboard.whatsappDownTitle'),
       whatsapp.data.total > 0 ? t('dashboard.whatsappDownBodyHeld', { count: whatsapp.data.total }) : t('dashboard.whatsappDownBody'),
     );

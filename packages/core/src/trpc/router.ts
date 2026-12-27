@@ -26,6 +26,9 @@ import { commandsRouter } from './routers/commands';
 import { topologyRouter } from './routers/topology';
 import { activityRouter } from './routers/activity';
 import { givingRouter } from './routers/giving';
+import { discordRouter } from './routers/discord';
+import { signalRouter } from './routers/signal';
+import { aiRouter } from './routers/ai';
 
 export const appRouter = router({
   auth: authRouter,
@@ -48,6 +51,9 @@ export const appRouter = router({
   topology: topologyRouter,
   activity: activityRouter,
   giving: givingRouter,
+  discord: discordRouter,
+  signal: signalRouter,
+  ai: aiRouter,
 });
 
 export type AppRouter = typeof appRouter;

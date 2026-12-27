@@ -1,48 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { trpc } from '../../lib/trpc';
 import { errorText } from '../../lib/errors';
-import { formatPhone } from '../../lib/phone';
 import type { RouterOutputs } from '../../lib/types';
-import { PhoneField } from '../../components/PhoneField';
 import { Button } from '../../console/Button';
 import { Confirm } from '../../console/Dialog';
-import { Input } from '../../console/fields';
-import { FormRow } from '../../console/FormRow';
 import { showToast } from '../../console/Toast';
 import { Toggle } from '../../console/Toggle';
 import { Group, Loaded, Row } from './shared';
 
-type Commands = RouterOutputs['commands']['get'];
-
 /**
- * Admin commands over WhatsApp.
- *
- * The matrix is TRANSPOSED relative to the alerts one: rows are scopes, columns are
- * people. The person axis is the small stable one (a masjid trusts a handful of
- * numbers); the scope axis grows with every app installed. Rows = people × columns =
- * a dozen apps is unusable at panel width.
- *
- * Each row lists the commands it grants, because "allow Yusuf !notice-board" is not
- * legible on its own, and an app can add a command in an update, so the admin should
- * be able to see what a grant currently covers.
+ * Admin commands over WhatsApp: its own on/off switch, and what to look at when nothing
+ * arrives. Who may send them, and what each person may do, is the People tab.
  */
 export function WhatsAppCommands() {
   const cfg = trpc.commands.get.useQuery();
-  return <Loaded query={cfg}>{(data) => <CommandSettings cfg={data} />}</Loaded>;
+  return <Loaded query={cfg}>{(data) => <CommandSettings enabled={data.enabled} />}</Loaded>;
 }
 
-function CommandSettings({ cfg }: { cfg: Commands }) {
+function CommandSettings({ enabled }: { enabled: boolean }) {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
   const status = trpc.commands.status.useQuery(undefined, { refetchInterval: 30_000 });
 
   const [askEnable, setAskEnable] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState<{ phone: string; label: string } | null>(null);
-  const [newPhone, setNewPhone] = useState('');
-  const [newName, setNewName] = useState('');
 
   async function refresh() {
     void utils.commands.status.invalidate();
@@ -50,21 +34,7 @@ function CommandSettings({ cfg }: { cfg: Commands }) {
   }
 
   const setEnabled = trpc.commands.setEnabled.useMutation({ onSuccess: refresh });
-  const addPerson = trpc.commands.addPerson.useMutation({
-    onSuccess: () => {
-      setNewPhone('');
-      setNewName('');
-      void refresh();
-    },
-    onError: (e) => showToast(errorText(e, t('errors.generic')), { tone: 'bad' }),
-  });
-  // A whole number, not just the country code the phone field starts with (as linking asks).
-  const canAdd = !addPerson.isPending && newPhone.length >= 8 && newName.trim() !== '';
-  const removePerson = trpc.commands.removePerson.useMutation({ onSuccess: refresh });
-
-  const { enabled, people, adminPhone, adminName } = cfg;
   const s = status.data;
-  const alreadyListed = people.some((p) => p.phone === adminPhone);
 
   return (
     <>
@@ -98,69 +68,14 @@ function CommandSettings({ cfg }: { cfg: Commands }) {
           surprising loss. */}
       {enabled && (
         <>
-          <Group title={t('settings.commandsPeople')}>
-            <p className="st-note">{t('settings.commandsPeopleHint')}</p>
-            {people.length > 0 && (
-              <ul className="st-list">
-                {people.map((p) => (
-                  <li key={p.phone}>
-                    <div className="st-list__text">
-                      <bdi className="st-value">{p.label}</bdi>
-                      <p className="st-note">
-                        <bdi dir="ltr">{formatPhone(p.phone)}</bdi>
-                        {p.scopes.length === 0 && ` · ${t('settings.commandsNoGrants')}`}
-                      </p>
-                    </div>
-                    <Button
-                      kind="quiet"
-                      size="sm"
-                      disabled={removePerson.isPending}
-                      onClick={() => setConfirmRemove({ phone: p.phone, label: p.label })}
-                    >
-                      {t('actions.remove')}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <PhoneField
-              label={t('settings.commandsPhone')}
-              value={newPhone}
-              onChange={setNewPhone}
-              disabled={addPerson.isPending}
-            />
-            <FormRow label={t('settings.commandsName')}>
-              <Input
-                value={newName}
-                maxLength={60}
-                placeholder={t('settings.commandsNamePlaceholder')}
-                disabled={addPerson.isPending}
-                onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && canAdd) addPerson.mutate({ phone: newPhone, label: newName });
-                }}
-              />
-            </FormRow>
-            <Row label="">
-              <Button disabled={!canAdd} busy={addPerson.isPending} onClick={() => addPerson.mutate({ phone: newPhone, label: newName })}>
-                {t('settings.commandsAdd')}
-              </Button>
-              {/* Offered, never automatic: the admin's number was collected as a place to
-                  send alerts, not as a way to authorise changes. No scopes are ticked. */}
-              {adminPhone && !alreadyListed && (
-                <Button
-                  kind="quiet"
-                  disabled={addPerson.isPending}
-                  onClick={() => addPerson.mutate({ phone: adminPhone, label: adminName || t('settings.commandsMe') })}
-                >
-                  {t('settings.commandsAddMe')}
-                </Button>
-              )}
-            </Row>
+          <Group title={t('messaging.people.title')}>
+            <p className="st-note">{t('messaging.people.elsewhere')}</p>
+            <p className="st-gap">
+              <Link className="c-link" to="/settings/messaging/people">
+                {t('messaging.goToPeople')}
+              </Link>
+            </p>
           </Group>
-
-          {people.length > 0 && <Grants cfg={cfg} onChanged={refresh} />}
           {s && <Diagnostics s={s} />}
         </>
       )}
@@ -178,82 +93,7 @@ function CommandSettings({ cfg }: { cfg: Commands }) {
         action={t('settings.commandsRiskAccept')}
         onConfirm={() => setEnabled.mutateAsync({ enabled: true })}
       />
-      <Confirm
-        open={confirmRemove !== null}
-        onClose={() => setConfirmRemove(null)}
-        title={t('settings.commandsRemoveTitle', { name: confirmRemove?.label ?? '' })}
-        body={t('settings.commandsRemoveBody')}
-        action={t('actions.remove')}
-        danger
-        onConfirm={async () => {
-          if (confirmRemove) await removePerson.mutateAsync({ phone: confirmRemove.phone });
-        }}
-      />
     </>
-  );
-}
-
-/** What each person may run, one row for each app and one column for each person. */
-function Grants({ cfg, onChanged }: { cfg: Commands; onChanged: () => Promise<void> }) {
-  const { t } = useTranslation();
-  const setScope = trpc.commands.setScope.useMutation();
-  const { people, grants } = cfg;
-  const groups = new Map<string, typeof grants>();
-  for (const g of grants) groups.set(g.group, [...(groups.get(g.group) ?? []), g]);
-
-  return (
-    <Group title={t('settings.commandsWhoCan')}>
-      <div className="st-table">
-        <table className="c-table">
-          <thead>
-            <tr>
-              <th scope="col">{t('settings.commands')}</th>
-              {people.map((p) => (
-                <th key={p.phone} scope="col" className="c-table__center">
-                  <bdi>{p.label}</bdi>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          {[...groups].map(([group, rows]) => (
-            <tbody key={group}>
-              <tr>
-                <th className="al-group" scope="rowgroup" colSpan={people.length + 1}>
-                  <bdi>{group}</bdi>
-                </th>
-              </tr>
-              {rows.map((r) => (
-                <tr key={r.key}>
-                  <td>
-                    <bdi>{r.label || `!${r.word}`}</bdi>
-                    <p className="st-note">
-                      {r.available ? r.commands.map((c) => c.label).join(' · ') : t('settings.commandsAppNone')}
-                    </p>
-                  </td>
-                  {people.map((p) => (
-                    <td key={p.phone} className="c-table__center">
-                      {r.available ? (
-                        <Toggle
-                          checked={p.scopes.includes(r.key)}
-                          onChange={async (allowed) => {
-                            await setScope.mutateAsync({ phone: p.phone, scope: r.key, allowed });
-                            await onChanged();
-                          }}
-                          label={`${p.label}: ${r.group} ${r.label}`}
-                        />
-                      ) : (
-                        // A third state, not a dead switch: there is nothing to grant.
-                        <span className="st-note">-</span>
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          ))}
-        </table>
-      </div>
-    </Group>
   );
 }
 

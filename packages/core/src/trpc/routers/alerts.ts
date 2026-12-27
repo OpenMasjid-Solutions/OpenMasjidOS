@@ -3,8 +3,8 @@
 /**
  * Granular alert controls (Settings → Alerts) — a per-alert × per-channel matrix.
  * Lists every alert type (OS built-ins + each installed app's declared alerts) with
- * its Email / Webhook / WhatsApp routing: email and webhook default ON, WhatsApp OFF
- * (and only the platform's own alerts may use it). Admin-only.
+ * its Email / Webhook / WhatsApp / Discord / Signal routing: email and webhook default ON,
+ * the chat apps OFF (and only the platform's own alerts may use them). Admin-only.
  */
 import { z } from 'zod';
 import { router, protectedProcedure } from '../trpc';
@@ -13,13 +13,13 @@ import { listAlertTypes, setAlertChannel } from '../../notify/alerts';
 export const alertsRouter = router({
   list: protectedProcedure.query(() => listAlertTypes()),
 
-  /** Turn one channel (email | webhook | whatsapp) on/off for one alert type. */
+  /** Turn one channel on/off for one alert type. */
   setChannel: protectedProcedure
     .input(
       z.object({
         source: z.string().min(1).max(80),
         id: z.string().min(1).max(60),
-        channel: z.enum(['email', 'webhook', 'whatsapp']),
+        channel: z.enum(['email', 'webhook', 'whatsapp', 'discord', 'signal']),
         enabled: z.boolean(),
       }),
     )

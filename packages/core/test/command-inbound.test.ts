@@ -28,6 +28,7 @@ const convo = req('../src/commands/conversation') as typeof import('../src/comma
 const { isMessageEvent } = req('../src/notify/whatsapp-inbound') as typeof import('../src/notify/whatsapp-inbound');
 
 const ALICE = '15550101234';
+const ALICE_KEY = 'whatsapp:15550101234';
 const NOW = 1_700_000_000_000;
 /** Far enough after connect that the replay window and the no-timestamp rule pass. */
 const CONNECTED = NOW - 10 * 60_000;
@@ -76,7 +77,7 @@ test('several plausible payload shapes all read the same', () => {
     assert.equal(r.ok, true, `shape not understood: ${JSON.stringify(s)}`);
     if (r.ok) {
       assert.equal(r.msg.body, 'hi');
-      assert.equal(r.msg.fromDigits, ALICE);
+      assert.equal(r.msg.senderId, ALICE);
       assert.equal(r.msg.isDirect, true);
     }
   }
@@ -89,7 +90,7 @@ test('an absent fromMe means OURS, so a reply can never loop back in', () => {
 
 test('a device suffix on the sender is still the same person', () => {
   const r = normaliseInbound([{ chatId: `${ALICE}:12@c.us`, body: 'hi', fromMe: false }]);
-  assert.equal(r.ok && r.msg.fromDigits, ALICE);
+  assert.equal(r.ok && r.msg.senderId, ALICE);
   assert.equal(r.ok && r.msg.isDirect, true);
 });
 
@@ -98,7 +99,7 @@ test('address spaces that are not a phone are refused, not guessed at', () => {
   for (const jid of [`${ALICE}@g.us`, '123456@lid', '999@newsletter', 'status@broadcast', `${ALICE}@broadcast`]) {
     const r = normaliseInbound([{ chatId: jid, body: 'hi', fromMe: false }]);
     assert.equal(r.ok && r.msg.isDirect, false, `${jid} must not be direct`);
-    assert.equal(r.ok && r.msg.fromDigits, null, `${jid} must not yield a number`);
+    assert.equal(r.ok && r.msg.senderId, null, `${jid} must not yield a number`);
   }
 });
 
@@ -222,11 +223,11 @@ test('a refill keeps the part of an interval already waited', () => {
   // The bucket used to restart its clock on every refill, so a sender who waited 29
   // seconds got one token and lost the other 14 seconds of waiting.
   convo.resetConversations();
-  for (let i = 0; i < 5; i++) assert.equal(convo.takeToken(ALICE, NOW), true);
-  assert.equal(convo.takeToken(ALICE, NOW), false, 'empty');
-  assert.equal(convo.takeToken(ALICE, NOW + 29_000), true, 'one interval: one token');
-  assert.equal(convo.takeToken(ALICE, NOW + 30_000), true, 'the second interval completed at 30 s');
-  assert.equal(convo.takeToken(ALICE, NOW + 30_000), false);
+  for (let i = 0; i < 5; i++) assert.equal(convo.takeToken(ALICE_KEY, NOW), true);
+  assert.equal(convo.takeToken(ALICE_KEY, NOW), false, 'empty');
+  assert.equal(convo.takeToken(ALICE_KEY, NOW + 29_000), true, 'one interval: one token');
+  assert.equal(convo.takeToken(ALICE_KEY, NOW + 30_000), true, 'the second interval completed at 30 s');
+  assert.equal(convo.takeToken(ALICE_KEY, NOW + 30_000), false);
 });
 
 test('the same message twice runs once', () => {
@@ -280,39 +281,39 @@ test('too many commands in a row is throttled, with one notice', () => {
 test('a confirmation code is single-use and expires', () => {
   convo.resetConversations();
   const action = { kind: 'os', command: { id: 'restart' }, appId: 'a', appName: 'A' } as never;
-  const code = convo.setPending(ALICE, action, NOW);
+  const code = convo.setPending(ALICE_KEY, action, NOW);
   assert.match(code, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/, 'no 0/O/1/I to mistype');
 
-  assert.equal(convo.takePending(ALICE, 'ZZZZ', NOW).ok, false, 'wrong code does nothing');
-  assert.equal(convo.takePending(ALICE, code.toLowerCase(), NOW).ok, true, 'case-insensitive');
-  assert.deepEqual(convo.takePending(ALICE, code, NOW), { ok: false, why: 'none' }, 'single use');
+  assert.equal(convo.takePending(ALICE_KEY, 'ZZZZ', NOW).ok, false, 'wrong code does nothing');
+  assert.equal(convo.takePending(ALICE_KEY, code.toLowerCase(), NOW).ok, true, 'case-insensitive');
+  assert.deepEqual(convo.takePending(ALICE_KEY, code, NOW), { ok: false, why: 'none' }, 'single use');
 
-  const c2 = convo.setPending(ALICE, action, NOW);
-  assert.deepEqual(convo.takePending(ALICE, c2, NOW + convo.CONFIRM_TTL_MS + 1), { ok: false, why: 'expired' });
+  const c2 = convo.setPending(ALICE_KEY, action, NOW);
+  assert.deepEqual(convo.takePending(ALICE_KEY, c2, NOW + convo.CONFIRM_TTL_MS + 1), { ok: false, why: 'expired' });
 });
 
 test('asking a second question kills the first code', () => {
   // Two live codes is how the wrong one gets confirmed.
   convo.resetConversations();
   const action = { kind: 'os', command: { id: 'stop' }, appId: 'a', appName: 'A' } as never;
-  const first = convo.setPending(ALICE, action, NOW);
-  convo.setPending(ALICE, action, NOW);
-  assert.equal(convo.takePending(ALICE, first, NOW).ok, false);
+  const first = convo.setPending(ALICE_KEY, action, NOW);
+  convo.setPending(ALICE_KEY, action, NOW);
+  assert.equal(convo.takePending(ALICE_KEY, first, NOW).ok, false);
 });
 
 test('the reply window is what makes a reply structurally safe', () => {
   convo.resetConversations();
-  assert.equal(convo.recentlyInbound(ALICE, NOW), false, 'never messaged us');
-  convo.touch(ALICE, NOW);
-  assert.equal(convo.recentlyInbound(ALICE, NOW + 60_000), true);
-  assert.equal(convo.recentlyInbound(ALICE, NOW + convo.REPLY_WINDOW_MS + 1), false);
+  assert.equal(convo.recentlyInbound(ALICE_KEY, NOW), false, 'never messaged us');
+  convo.touch(ALICE_KEY, NOW);
+  assert.equal(convo.recentlyInbound(ALICE_KEY, NOW + 60_000), true);
+  assert.equal(convo.recentlyInbound(ALICE_KEY, NOW + convo.REPLY_WINDOW_MS + 1), false);
 });
 
 test('idle senders are evicted, and the map is bounded', () => {
   convo.resetConversations();
-  for (let i = 0; i < 80; i++) convo.touch(`1555010${1000 + i}`, NOW + i);
+  for (let i = 0; i < 80; i++) convo.touch(`whatsapp:1555010${1000 + i}`, NOW + i);
   assert.ok(convo.__conversationSizeForTests() <= 64, 'hard cap holds');
-  convo.touch(ALICE, NOW + 60 * 60_000);
+  convo.touch(ALICE_KEY, NOW + 60 * 60_000);
   assert.equal(convo.__conversationSizeForTests(), 1, 'everything idle was swept');
 });
 
@@ -442,7 +443,7 @@ test('isGroup from the gateway is authoritative, both ways', () => {
     { chatId: '188889999@lid', isGroup: false, isLidSender: true, senderPhone: ALICE, body: '!help', fromMe: false },
   ]);
   assert.equal(lid.ok && lid.msg.isDirect, true, 'a lid chat is one-to-one');
-  assert.equal(lid.ok && lid.msg.fromDigits, ALICE, 'the resolved number identifies the sender');
+  assert.equal(lid.ok && lid.msg.senderId, ALICE, 'the resolved number identifies the sender');
   assert.equal(lid.ok && lid.msg.shape, 'lid');
 
   // And a group stays a group even when the chat id looks like a person.
@@ -471,11 +472,11 @@ test('the sender is resolved from the most authoritative field available', () =>
   const viaContact = normaliseInbound([
     { chatId: '188889999@lid', isGroup: false, body: 'hi', fromMe: false, contact: { number: ALICE } },
   ]);
-  assert.equal(viaContact.ok && viaContact.msg.fromDigits, ALICE);
+  assert.equal(viaContact.ok && viaContact.msg.senderId, ALICE);
 
   // An ordinary @c.us chat still resolves from the JID with nothing else present.
   const plain = normaliseInbound([{ chatId: `${ALICE}@c.us`, isGroup: false, body: 'hi', fromMe: false }]);
-  assert.equal(plain.ok && plain.msg.fromDigits, ALICE);
+  assert.equal(plain.ok && plain.msg.senderId, ALICE);
   assert.equal(plain.ok && plain.msg.shape, 'c.us');
 });
 
@@ -494,7 +495,7 @@ test('a privacy-id sender is flagged for resolution, not silently accepted', () 
     { chatId: '188889999@lid', isGroup: false, isLidSender: true, body: '!help', fromMe: false },
   ]);
   assert.equal(r.ok && r.msg.isDirect, true);
-  assert.equal(r.ok && r.msg.fromDigits, null, 'a lid carries no number');
+  assert.equal(r.ok && r.msg.senderId, null, 'a lid carries no number');
   assert.equal(r.ok && r.msg.senderJid, '188889999@lid', 'and the JID to resolve is handed over');
 
   // Nothing to resolve when the number is already known, or when it is not 1:1.
@@ -516,7 +517,7 @@ test('resolution happens BEFORE the gate, never as a retry', () => {
     'resolve first, then gate exactly once',
   );
   // And the enriched message is what gets gated.
-  assert.match(body, /msg = \{ \.\.\.msg, fromDigits: phone \}/);
+  assert.match(body, /msg = \{ \.\.\.msg, senderId: phone \}/);
 });
 
 test('an authorised sender behind a privacy id passes once resolved', () => {
@@ -527,7 +528,8 @@ test('an authorised sender behind a privacy id passes once resolved', () => {
       id: 'lid-ok',
       chatId: '188889999@lid',
       authorId: null,
-      fromDigits: ALICE, // as the resolver would have filled in
+      channel: 'whatsapp',
+      senderId: ALICE, // as the resolver would have filled in
       fromMe: false,
       isDirect: true,
       timestampMs: NOW,
@@ -553,39 +555,39 @@ test('a bare message is dropped unless we are waiting on an answer', () => {
   assert.equal(run(msg({ body: 'Maghrib' }))['drop' as never], 'no-prefix');
 
   // Now an app is mid-question.
-  convo.touch(ALICE, NOW);
-  convo.openSession(ALICE, { word: 'display', appLabel: 'Notice Board', commandId: 'sched', token: 't1' }, NOW);
+  convo.touch(ALICE_KEY, NOW);
+  convo.openSession(ALICE_KEY, { word: 'display', appLabel: 'Notice Board', commandId: 'sched', token: 't1' }, NOW);
   __resetGateForTests();
   assert.equal(run(msg({ id: 'a1', body: 'Maghrib' })).pass, true, 'an answer needs no prefix');
 
   // And the exemption dies with the exchange.
-  convo.clearSession(ALICE);
+  convo.clearSession(ALICE_KEY);
   __resetGateForTests();
   assert.equal(run(msg({ id: 'a2', body: 'Maghrib' }))['drop' as never], 'no-prefix');
 });
 
 test('a session expires on idle, on age, and on turns', () => {
   const open = (now: number) =>
-    convo.openSession(ALICE, { word: 'd', appLabel: 'D', commandId: 'c', token: 't' }, now);
+    convo.openSession(ALICE_KEY, { word: 'd', appLabel: 'D', commandId: 'c', token: 't' }, now);
 
   convo.resetConversations();
   open(NOW);
-  assert.ok(convo.getSession(ALICE, NOW + convo.SESSION_IDLE_MS - 1));
-  assert.equal(convo.getSession(ALICE, NOW + convo.SESSION_IDLE_MS + 1), null, 'idle closes it');
+  assert.ok(convo.getSession(ALICE_KEY, NOW + convo.SESSION_IDLE_MS - 1));
+  assert.equal(convo.getSession(ALICE_KEY, NOW + convo.SESSION_IDLE_MS + 1), null, 'idle closes it');
 
   // Turns accumulate across the exchange — resetting per question would make the cap
   // meaningless.
   convo.resetConversations();
   for (let i = 0; i <= 13; i++) open(NOW + i);
-  assert.equal(convo.getSession(ALICE, NOW + 14), null, 'the turn cap closes it');
+  assert.equal(convo.getSession(ALICE_KEY, NOW + 14), null, 'the turn cap closes it');
 });
 
 test('exit ends an exchange, and a prefixed command abandons it', () => {
   convo.resetConversations();
-  convo.openSession(ALICE, { word: 'd', appLabel: 'D', commandId: 'c', token: 't' }, NOW);
-  assert.ok(convo.getSession(ALICE, NOW));
-  convo.clearSession(ALICE);
-  assert.equal(convo.getSession(ALICE, NOW), null);
+  convo.openSession(ALICE_KEY, { word: 'd', appLabel: 'D', commandId: 'c', token: 't' }, NOW);
+  assert.ok(convo.getSession(ALICE_KEY, NOW));
+  convo.clearSession(ALICE_KEY);
+  assert.equal(convo.getSession(ALICE_KEY, NOW), null);
 
   // The exit words are handled in execute.ts, so pin that they are all recognised
   // there rather than only in one branch.
@@ -594,31 +596,31 @@ test('exit ends an exchange, and a prefixed command abandons it', () => {
     assert.match(exec, new RegExp(`'${w}'`), `"${w}" must end an exchange`);
   }
   // A prefixed message must clear the session rather than being read as an answer.
-  assert.match(exec, /if \(convo\.getSession\(digits, now\)\) \{\s*convo\.clearSession\(digits\);/);
+  assert.match(exec, /if \(convo\.getSession\(ctx\.key, now\)\) \{\s*convo\.clearSession\(ctx\.key\);/);
 });
 
 test('a plain yes confirms only while a confirmation is actually held', () => {
   convo.resetConversations();
   const action = { kind: 'os', command: { id: 'restart' }, appId: 'a', appName: 'A' } as never;
-  assert.equal(convo.takeConfirmed(ALICE, NOW).ok, false, 'nothing pending, nothing to confirm');
+  assert.equal(convo.takeConfirmed(ALICE_KEY, NOW).ok, false, 'nothing pending, nothing to confirm');
 
-  convo.setPending(ALICE, action, NOW);
-  assert.equal(convo.takeConfirmed(ALICE, NOW).ok, true);
-  assert.equal(convo.takeConfirmed(ALICE, NOW).ok, false, 'single use, exactly like the code path');
+  convo.setPending(ALICE_KEY, action, NOW);
+  assert.equal(convo.takeConfirmed(ALICE_KEY, NOW).ok, true);
+  assert.equal(convo.takeConfirmed(ALICE_KEY, NOW).ok, false, 'single use, exactly like the code path');
 
-  convo.setPending(ALICE, action, NOW);
-  assert.equal(convo.takeConfirmed(ALICE, NOW + convo.CONFIRM_TTL_MS + 1).ok, false, 'and it still expires');
+  convo.setPending(ALICE_KEY, action, NOW);
+  assert.equal(convo.takeConfirmed(ALICE_KEY, NOW + convo.CONFIRM_TTL_MS + 1).ok, false, 'and it still expires');
 });
 
 test('awaitingReply is the only thing that relaxes the prefix', () => {
   convo.resetConversations();
-  assert.equal(convo.awaitingReply(ALICE, NOW), false);
-  convo.openSession(ALICE, { word: 'd', appLabel: 'D', commandId: 'c', token: 't' }, NOW);
-  assert.equal(convo.awaitingReply(ALICE, NOW), true);
-  convo.clearSession(ALICE);
-  assert.equal(convo.awaitingReply(ALICE, NOW), false);
-  convo.setPending(ALICE, { kind: 'os', command: { id: 'stop' }, appId: 'a', appName: 'A' } as never, NOW);
-  assert.equal(convo.awaitingReply(ALICE, NOW), true, 'a held confirmation counts too');
+  assert.equal(convo.awaitingReply(ALICE_KEY, NOW), false);
+  convo.openSession(ALICE_KEY, { word: 'd', appLabel: 'D', commandId: 'c', token: 't' }, NOW);
+  assert.equal(convo.awaitingReply(ALICE_KEY, NOW), true);
+  convo.clearSession(ALICE_KEY);
+  assert.equal(convo.awaitingReply(ALICE_KEY, NOW), false);
+  convo.setPending(ALICE_KEY, { kind: 'os', command: { id: 'stop' }, appId: 'a', appName: 'A' } as never, NOW);
+  assert.equal(convo.awaitingReply(ALICE_KEY, NOW), true, 'a held confirmation counts too');
 });
 
 test('an ignored confirmation stops relaxing the prefix once it expires', () => {
@@ -630,23 +632,23 @@ test('an ignored confirmation stops relaxing the prefix once it expires', () => 
   // every inbound, so chatting kept it alive indefinitely.
   convo.resetConversations();
   const action = { kind: 'os', command: { id: 'stop' }, appId: 'a', appName: 'A' } as never;
-  convo.setPending(ALICE, action, NOW);
+  convo.setPending(ALICE_KEY, action, NOW);
 
-  assert.equal(convo.awaitingReply(ALICE, NOW + 1_000), true, 'still live a second later');
-  assert.equal(convo.awaitingReply(ALICE, NOW + convo.CONFIRM_TTL_MS), true, 'live right up to the TTL');
+  assert.equal(convo.awaitingReply(ALICE_KEY, NOW + 1_000), true, 'still live a second later');
+  assert.equal(convo.awaitingReply(ALICE_KEY, NOW + convo.CONFIRM_TTL_MS), true, 'live right up to the TTL');
   assert.equal(
-    convo.awaitingReply(ALICE, NOW + convo.CONFIRM_TTL_MS + 1),
+    convo.awaitingReply(ALICE_KEY, NOW + convo.CONFIRM_TTL_MS + 1),
     false,
     'past the TTL the prefix is required again — ordinary conversation is untouched',
   );
   // And an hour later, which is what actually happened on a real install.
-  assert.equal(convo.awaitingReply(ALICE, NOW + 60 * 60_000), false);
+  assert.equal(convo.awaitingReply(ALICE_KEY, NOW + 60 * 60_000), false);
 
   // The predicate must be PURE: the gate calls it for every bare message from an
   // authorised sender, so it must not quietly mutate per-sender state. Asking about an
   // expired confirmation must not consume it — `!yes CODE` still has to report "expired"
   // rather than "nothing to confirm", because a silent stale code is its own bug.
-  const stale = convo.takePending(ALICE, 'ZZZZ', NOW + convo.CONFIRM_TTL_MS + 2);
+  const stale = convo.takePending(ALICE_KEY, 'ZZZZ', NOW + convo.CONFIRM_TTL_MS + 2);
   assert.ok(
     !stale.ok && stale.why === 'expired',
     'an expired code must still report expiry, not "there is nothing to confirm"',

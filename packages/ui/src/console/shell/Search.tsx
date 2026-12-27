@@ -187,15 +187,15 @@ function Finder({ choose }: { choose: (go: () => void) => void }) {
     },
     {
       title: t('nav.settings'),
-      items: settings.map(({ to, label, inside, group, icon: Icon }) => {
+      items: settings.map(({ to, label, inside, group, under, icon: Icon }) => {
         // Under its own heading in Settings too.
         const server = group === 4 ? t('console.settings.thisServer') : undefined;
         return {
           id: `setting ${to}`,
           icon: <Icon className="c-icon" aria-hidden />,
           names: [label, ...inside],
-          also: [t('nav.settings'), server],
-          about: [server, ...mentions(query, inside)],
+          also: [t('nav.settings'), server, under],
+          about: [server, under, ...mentions(query, inside)],
           go: () => navigate(to, aim(query, { label, inside })),
         };
       }),

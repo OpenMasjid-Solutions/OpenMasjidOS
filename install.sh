@@ -1051,6 +1051,11 @@ do_uninstall() {
     docker rm -f openmasjid-cloudflared &>/dev/null || true
     info "Remote access (the Cloudflare tunnel) is off until OpenMasjidOS is reinstalled."
   fi
+  # The assistant's engines are containers of the core's too, usually stopped, on a network
+  # only they and the core use. Its downloaded models are in ${DATA_DIR}/.assistant, which DELETE
+  # below takes with everything else.
+  docker rm -f openmasjid-ai-llm openmasjid-ai-whisper &>/dev/null || true
+  docker network rm openmasjid-ai &>/dev/null || true
   echo ""
   info "The OpenMasjidOS core has been removed."
   echo "  Your installed apps are still running and all your data is kept: settings in"

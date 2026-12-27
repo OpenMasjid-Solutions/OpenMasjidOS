@@ -46,7 +46,7 @@ test('what an install asks, and what it sends, is all still there', () => {
   assert.match(store, /disabled=\{\(hasStripeField \|\| takesPayments\) && stripeAccounts\.isLoading\}/, 'not before the accounts are known');
   assert.match(store, /if \(app\.comingSoon\) \{\s*return \(\s*<Button size="sm" disabled>/);
   assert.match(store, /\) : app\.comingSoon \? \(\s*<Button disabled>/);
-  assert.match(store, /if \(app\.managed\) \{\s*return \(\s*<Link to="\/settings\/whatsapp"/, 'an engine the platform drives is not opened from here');
+  assert.match(store, /if \(app\.managed\) \{\s*return \(\s*<Link to=\{app\.id === 'signal-gateway' \? '\/settings\/messaging\/signal' : '\/settings\/messaging\/whatsapp'\}/, 'an engine the platform drives is not opened from here');
   assert.equal(custom.match(/<PortConflicts conflicts=\{conflicts\} remap=\{portRemap\} onChange=\{setPortRemap\} \/>/g)?.length, 2);
   assert.equal(custom.match(/<ShareOnlineChoice\s+value=\{expose\}\s+onChange=\{setExpose\}/g)?.length, 2);
   assert.match(custom, /\^https\?:\\\/\\\/\/i\.test\(confirmApp\.icon\) \? confirmApp\.icon : undefined/, 'the server refuses an icon that is not an address');

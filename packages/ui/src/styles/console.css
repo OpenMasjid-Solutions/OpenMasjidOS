@@ -90,7 +90,7 @@
 
 /* ── Segmented control ─────────────────────────────────── */
 .c-seg { display: flex; block-size: var(--control-h); border: 1px solid var(--control-line); border-radius: var(--r-sm); background: var(--surface-1); }
-.c-seg button {
+.c-seg :is(button, a) {
   position: relative;
   flex: 1;
   display: flex;
@@ -101,9 +101,9 @@
   color: var(--text-2);
   white-space: nowrap;
 }
-.c-seg button:first-child { border-start-start-radius: inherit; border-end-start-radius: inherit; }
-.c-seg button:last-child { border-start-end-radius: inherit; border-end-end-radius: inherit; }
-.c-seg button[aria-pressed='true'] { background: var(--surface-2); color: var(--accent); }
+.c-seg :is(button, a):first-child { border-start-start-radius: inherit; border-end-start-radius: inherit; }
+.c-seg :is(button, a):last-child { border-start-end-radius: inherit; border-end-end-radius: inherit; }
+.c-seg :is([aria-pressed='true'], [aria-current]) { background: var(--surface-2); color: var(--accent); }
 .c-seg--line { inline-size: fit-content; background: none; }
 .c-seg--line button { padding-inline: calc(var(--gap) * 1.25); }
 .c-seg--line button + button { border-inline-start: 1px solid var(--line); }

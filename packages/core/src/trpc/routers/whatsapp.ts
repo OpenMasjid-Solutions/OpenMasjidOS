@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * WhatsApp gateway config (Settings → WhatsApp). Admin-only, and deliberately shaped
+ * WhatsApp gateway config (Settings → Messaging → WhatsApp). Admin-only, and deliberately shaped
  * like the email router: the OpenWA API key is a secret (config/whatsapp.json, chmod
  * 600) and is never returned here — `get` is a sanitized view with an "is set" flag.
  *
@@ -46,8 +46,8 @@ import {
 import { getAdminPhone } from '../../auth/store';
 import { getInstalled, restartApp, startApp, verifyStayedUp, removeApp } from '../../apps/manager';
 import { clearQueueStore } from '../../notify/whatsapp-queue-store';
-import { clearWhatsAppChannels } from '../../notify/alerts';
-import { setCommandsEnabled, clearCommandPeople } from '../../store/commands';
+import { clearChatAlerts } from '../../notify/alerts';
+import { setCommandsEnabled, clearChannelIdentities } from '../../store/commands';
 import { reconcileWhatsAppInbound } from '../../notify/whatsapp-inbound';
 import { OPENWA_APP_ID } from '../../apps/managed';
 import { whatsAppHealth, clearWhatsAppIncident } from '../../system/whatsapp-monitor';
@@ -284,11 +284,12 @@ export const whatsappRouter = router({
       clearWhatsAppIncident();
       // 6. The alerts matrix keeps its own copy of "route this to WhatsApp", and it would
       //    otherwise re-arm silently if WhatsApp were ever set up again.
-      clearWhatsAppChannels();
+      clearChatAlerts('whatsapp');
       // 7. Admin commands: the authorised-sender list is an authorisation model in its
-      //    own right and must not outlive the transport it rides on.
+      //    own right and must not outlive the transport it rides on. Only the phone
+      //    numbers go; somebody also linked on Discord or Signal stays on the list there.
       setCommandsEnabled(false);
-      clearCommandPeople();
+      clearChannelIdentities('whatsapp');
       reconcileWhatsAppInbound();
 
       // 8. Finally the app. `deleteData: true` is REQUIRED, not a nicety: it is what

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
  * Platform settings only (CLAUDE.md §13): who the masjid is, appearance, account, email,
- * WhatsApp, payments, remote access and this server. Prayer times never live here; they
+ * messaging, payments, remote access and this server. Prayer times never live here; they
  * belong to apps. This file is the shell: the section list, the search, and the dialogs that must
  * survive leaving a section. Each section is a file of its own in routes/settings/.
  */
@@ -27,7 +27,7 @@ import { ProfilePane } from './settings/ProfilePane';
 import { AppearancePane } from './settings/AppearancePane';
 import { AccountPane } from './settings/AccountPane';
 import { EmailPanel } from './settings/EmailPanel';
-import { WhatsAppPanel } from './settings/WhatsAppPanel';
+import { MessagingPane } from './settings/MessagingPane';
 import { StripePanel } from './settings/StripePanel';
 import { CloudflarePanel } from './settings/CloudflarePanel';
 import { AdvancedPane } from './settings/AdvancedPane';
@@ -45,6 +45,7 @@ function SettingsNav({ active }: { active: SectionId }) {
   const { t } = useTranslation();
   const sysInfo = trpc.system.info.useQuery();
   const items = useSettingsSections();
+  const { pathname } = useLocation();
   const [search, setSearch] = useState('');
   const nav = useRef<HTMLElement>(null);
 
@@ -57,7 +58,8 @@ function SettingsNav({ active }: { active: SectionId }) {
   }, [active]);
 
   const wanted = search.trim().toLocaleLowerCase();
-  const found = items.filter((i) => [i.label, ...i.inside].some((w) => w.toLocaleLowerCase().includes(wanted)));
+  // A tab of a section is listed only when it is what was looked for.
+  const found = items.filter((i) => (wanted ? [i.label, ...i.inside].some((w) => w.toLocaleLowerCase().includes(wanted)) : !i.under));
 
   return (
     <nav ref={nav} className="st-nav" aria-label={t('settings.title')}>
@@ -67,7 +69,7 @@ function SettingsNav({ active }: { active: SectionId }) {
         const first = item.group !== found[i - 1]?.group;
         return (
           <NavEntry key={item.id} line={first && i > 0} heading={first && item.group === 4 ? t('console.settings.thisServer') : null}>
-            <Link to={item.to} {...aim(search, item)} aria-current={item.id === active ? 'page' : undefined}>
+            <Link to={item.to} {...aim(search, item)} aria-current={(item.under ? item.to === pathname : item.id === active) ? 'page' : undefined}>
               <Icon className="c-icon" aria-hidden />
               {item.label}
             </Link>
@@ -102,7 +104,7 @@ export function Settings() {
   const { t } = useTranslation();
   // An unknown or missing section falls back rather than 404s: a stale bookmark from
   // before a section was renamed should land somewhere useful, not on an error.
-  const { section: sectionParam } = useParams();
+  const { section: sectionParam, tab } = useParams();
   const section: SectionId = isSectionId(sectionParam) ? sectionParam : DEFAULT_SECTION;
   const show = (id: SectionId) => section === id;
   const title = useSettingsSections().find((i) => i.id === section)?.label ?? t('settings.title');
@@ -120,7 +122,7 @@ export function Settings() {
   // The scroll box outlives the section, so the next one would open part-way down.
   useEffect(() => {
     pane.current?.parentElement?.scrollTo(0, 0);
-  }, [section]);
+  }, [section, tab]);
 
   // A link to one thing in the section says which. By `key`: the section may be open already.
   const { key, state } = useLocation();
@@ -169,14 +171,14 @@ export function Settings() {
   return (
     <Page title={title} filters={<SettingsNav active={section} />}>
       {/* Only the chosen section is mounted, so one nobody is looking at does not go on
-          asking the server (WhatsApp, email, payments and remote access each poll). */}
+          asking the server (messaging, email, payments and remote access each poll). */}
       <div className="settings-pane" ref={pane}>
         {show('overview') && <OverviewPane />}
         {show('profile') && <ProfilePane />}
         {show('appearance') && <AppearancePane />}
         {show('account') && <AccountPane />}
         {show('email') && <EmailPanel />}
-        {show('whatsapp') && <WhatsAppPanel />}
+        {show('messaging') && <MessagingPane />}
         {show('payments') && <StripePanel />}
         {show('remote') && <CloudflarePanel />}
         {show('advanced') && (

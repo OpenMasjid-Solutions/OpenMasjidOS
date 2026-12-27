@@ -34,6 +34,9 @@ export interface StatsSnapshot {
   cpuSpeedGHz: number;
   memUsed: number;
   memTotal: number;
+  /** File cache that `memUsed` still counts, in a container with a memory limit of its own.
+   *  The kernel gives it back when asked, so what would FIT is memTotal − memUsed + this. */
+  memCacheCounted: number;
   /** The filesystem the masjid's data lives on. Every storage percentage and warning
    *  divides these two, and nothing else (`pickDisk`). */
   diskUsed: number;
@@ -233,16 +236,16 @@ function realLimit(raw: string): number | null {
  * root cgroup (cgroup v1/hybrid: Ubuntu 20.04, Debian 10, RHEL 8), where this arithmetic
  * still counts active page cache as used, so that case is left to /proc/meminfo.
  */
-function readHostCgroupMemory(meminfoTotal: number): { used: number; total: number } | null {
+function readHostCgroupMemory(meminfoTotal: number): { used: number; total: number; cache: number } | null {
   // cgroup v2
   try {
     const limit = realLimit(fs.readFileSync(`${HOST_CGROUP}/memory.max`, 'utf8'));
     const current = Number.parseInt(fs.readFileSync(`${HOST_CGROUP}/memory.current`, 'utf8').trim(), 10);
     if (limit != null && Number.isFinite(current)) {
-      const inactiveFile = readCgroupKv(`${HOST_CGROUP}/memory.stat`)['inactive_file'] ?? 0;
-      const used = Math.max(0, current - inactiveFile);
+      const stat = readCgroupKv(`${HOST_CGROUP}/memory.stat`);
+      const used = Math.max(0, current - (stat['inactive_file'] ?? 0));
       const total = meminfoTotal > 0 ? meminfoTotal : limit;
-      return { used: Math.min(used, total), total };
+      return { used: Math.min(used, total), total, cache: stat['active_file'] ?? 0 };
     }
   } catch {
     /* not cgroup v2 / not mounted */
@@ -259,7 +262,7 @@ function readHostCgroupMemory(meminfoTotal: number): { used: number; total: numb
       const cache = stat['total_inactive_file'] ?? stat['inactive_file'] ?? 0;
       const used = Math.max(0, usage - cache);
       const total = meminfoTotal > 0 ? meminfoTotal : limit;
-      return { used: Math.min(used, total), total };
+      return { used: Math.min(used, total), total, cache: stat['total_active_file'] ?? stat['active_file'] ?? 0 };
     }
   } catch {
     /* not cgroup v1 / not mounted */
@@ -268,12 +271,12 @@ function readHostCgroupMemory(meminfoTotal: number): { used: number; total: numb
 }
 
 /** The machine's (or LXC's) memory from the host mounts, or null when they say nothing. */
-function readHostMemory(): { used: number; total: number } | null {
+function readHostMemory(): { used: number; total: number; cache?: number } | null {
   const meminfo = readHostMeminfo();
   return readHostCgroupMemory(meminfo?.total ?? 0) ?? meminfo;
 }
 
-async function resolveMemory(): Promise<{ used: number; total: number }> {
+async function resolveMemory(): Promise<{ used: number; total: number; cache?: number }> {
   const host = readHostMemory();
   if (host) return host;
 
@@ -481,6 +484,7 @@ async function collectOnce(): Promise<StatsSnapshot> {
     cpuSpeedGHz: cpu.speedGHz,
     memUsed: memory.used,
     memTotal: memory.total,
+    memCacheCounted: memory.cache ?? 0,
     diskUsed: disk.used,
     diskTotal: disk.total,
     diskDeviceBytes: disk.device,

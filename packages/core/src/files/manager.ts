@@ -68,6 +68,9 @@ export class FileError extends Error {
 const ROOT = path.resolve(DATA_DIR);
 const CONFIG_ROOT = path.resolve(CONFIG_DIR);
 const APPS_ROOT = path.resolve(APPS_DIR);
+/** The assistant's model files (ai/models.ts). They were checked as they arrived and are
+ *  not checked again, so one that was replaced here would simply be run. */
+const AI_ROOT = path.join(ROOT, '.assistant');
 /** Where system/backup.ts stages volume archives while a backup runs. */
 const STAGING_ROOT = path.join(ROOT, '.backup-staging');
 /**
@@ -139,6 +142,9 @@ function classifyProtected(asked: string): string | null {
   const full = canonical(asked);
   if (isInside(CONFIG_ROOT, full)) {
     return "This folder holds OpenMasjidOS's own settings and keys, so it's kept private. You can change these in Settings.";
+  }
+  if (isInside(AI_ROOT, full)) {
+    return 'This folder holds the AI assistant. You can remove it in Settings, under Messaging.';
   }
   if (isInside(STAGING_ROOT, full)) {
     return 'This folder is used while a backup is being prepared. It clears itself when the backup finishes.';

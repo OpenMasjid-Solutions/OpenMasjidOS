@@ -9,7 +9,7 @@ import type { AlertChannel } from './channels';
 export type AlertRow = RouterOutputs['alerts']['list'][number];
 
 /** Which alert goes where: the platform's own and each app's, a switch for each way out. */
-export function AlertsPanel({ rows }: { rows: AlertRow[] }) {
+export function AlertsPanel({ rows, channels }: { rows: AlertRow[]; channels: AlertChannel[] }) {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
   const setChannel = trpc.alerts.setChannel.useMutation();
@@ -17,17 +17,6 @@ export function AlertsPanel({ rows }: { rows: AlertRow[] }) {
   // By where they come from, in the order the server gives them.
   const groups = new Map<string, AlertRow[]>();
   for (const r of rows) groups.set(r.source, [...(groups.get(r.source) ?? []), r]);
-
-  const cell = (r: AlertRow, channel: AlertChannel['id'], name: string) => (
-    <Toggle
-      checked={r.channels[channel]}
-      onChange={async (enabled) => {
-        await setChannel.mutateAsync({ source: r.source, id: r.id, channel, enabled });
-        await utils.alerts.list.invalidate();
-      }}
-      label={t('console.alerts.switchNamed', { alert: r.label, channel: name })}
-    />
-  );
 
   return (
     <div className="c-list al-list">
@@ -38,21 +27,17 @@ export function AlertsPanel({ rows }: { rows: AlertRow[] }) {
             <th scope="col" className="c-table__wide">
               {t('console.alerts.when')}
             </th>
-            <th scope="col" className="c-table__center">
-              {t('settings.alertsEmail')}
-            </th>
-            <th scope="col" className="c-table__center">
-              {t('settings.alertsWebhook')}
-            </th>
-            <th scope="col" className="c-table__center">
-              {t('settings.alertsWhatsapp')}
-            </th>
+            {channels.map((c) => (
+              <th key={c.id} scope="col" className="c-table__center">
+                {c.name}
+              </th>
+            ))}
           </tr>
         </thead>
         {[...groups].map(([source, items]) => (
           <tbody key={source}>
             <tr>
-              <th className="al-group" scope="rowgroup" colSpan={5}>
+              <th className="al-group" scope="rowgroup" colSpan={channels.length + 2}>
                 <bdi>{items[0]!.sourceLabel}</bdi>
               </th>
             </tr>
@@ -66,20 +51,27 @@ export function AlertsPanel({ rows }: { rows: AlertRow[] }) {
                 <td className="c-table__wide al-when">
                   <bdi>{r.description ?? '-'}</bdi>
                 </td>
-                <td className="c-table__center">{cell(r, 'email', t('settings.alertsEmail'))}</td>
-                <td className="c-table__center">{cell(r, 'webhook', t('settings.alertsWebhook'))}</td>
-                {/* Whether WhatsApp may carry it is the server's to say. An app that messages
-                    people over WhatsApp is reaching a parent or a donor, not the admin's phone,
-                    so who it messages belongs in that app's own settings. */}
-                <td className="c-table__center">
-                  {r.whatsappAvailable ? (
-                    cell(r, 'whatsapp', t('settings.alertsWhatsapp'))
-                  ) : (
-                    <span className="st-note">
-                      {r.source === 'os' ? t('console.alerts.notByWhatsapp') : t('settings.alertsWhatsappInApp')}
-                    </span>
-                  )}
-                </td>
+                {channels.map((c) => (
+                  <td key={c.id} className="c-table__center">
+                    {/* Whether a chat app may carry it is the server's to say. An app that messages
+                        people is reaching a parent or a donor, not the admin's phone, so who it
+                        messages belongs in that app's own settings. */}
+                    {c.id === 'email' || c.id === 'webhook' || r.chatAvailable ? (
+                      <Toggle
+                        checked={r.channels[c.id]}
+                        onChange={async (enabled) => {
+                          await setChannel.mutateAsync({ source: r.source, id: r.id, channel: c.id, enabled });
+                          await utils.alerts.list.invalidate();
+                        }}
+                        label={t('console.alerts.switchNamed', { alert: r.label, channel: c.name })}
+                      />
+                    ) : (
+                      <span className="st-note">
+                        {r.source === 'os' ? t('settings.alertsNotByChat') : t('settings.alertsWhatsappInApp')}
+                      </span>
+                    )}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>

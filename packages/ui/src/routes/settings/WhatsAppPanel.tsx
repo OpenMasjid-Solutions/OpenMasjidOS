@@ -106,7 +106,7 @@ function WhatsApp({ cfg }: { cfg: WhatsAppConfig }) {
   const [unlinkWarning, setUnlinkWarning] = useState(false);
   // Setup / Groups / Commands. Local state rather than the URL: these are three views of
   // one connection, not three places, and the section itself is already addressable as
-  // /settings/whatsapp, which is the link anything outside this panel actually wants.
+  // /settings/messaging/whatsapp, which is the link anything outside this panel actually wants.
   const [waTab, setWaTab] = useState<'setup' | 'groups' | 'commands'>('setup');
   // What is waiting in the queue: during an outage, the number the admin is watching.
   // Only while WhatsApp is on: off, nothing is held and there is no box to show it in.
@@ -297,7 +297,7 @@ function WhatsApp({ cfg }: { cfg: WhatsAppConfig }) {
             role="status"
             className={!s || s.state === 'unconfigured' ? 'st-note' : s.state === 'ready' ? 'st-value' : 'st-warn'}
           >
-            {s ? stateSentence(s, t) : status.error ? t('console.settings.unknown') : t('settings.statusChecking')}
+            {!on ? t('messaging.offHint') : s ? stateSentence(s, t) : status.error ? t('console.settings.unknown') : t('settings.statusChecking')}
           </span>
         </Row>
 

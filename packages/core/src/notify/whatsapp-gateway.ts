@@ -5,8 +5,8 @@
  *
  * What lives here is everything that only TALKS to OpenWA — `call`, the session lifecycle
  * (create → start → pair, unlink, delete), its status, the group list, the link check
- * (`probeLink`), the `@lid` privacy-id lookup and the traffic counts the diagnostics read.
- * None of it depends on the queue.
+ * (`probeLink`), the `@lid` privacy-id lookup, the sound of a voice note and the traffic
+ * counts the diagnostics read. None of it depends on the queue.
  *
  * It is separate from `notify/whatsapp.ts` because that file is the queue — the one place
  * the platform's sending is serialised and paced — and the gateway client is a different
@@ -15,6 +15,7 @@
  * queue.
  */
 import { log } from '../logger';
+import { readCapped } from '../util/read-capped';
 import { getInstalled } from '../apps/manager';
 import { appOrigin } from '../system/app-host';
 import { toDigits } from '../util/phone';
@@ -429,7 +430,7 @@ export async function requestPairingCode(phone: string): Promise<{ ok: boolean; 
     // Never "in OpenWA": the platform owns the session, and OpenWA's own screen is off-limits for it.
     return {
       ok: false,
-      error: 'A phone is already linked. To use a different one, press "Unlink this number" in Settings → WhatsApp first.',
+      error: 'A phone is already linked. To use a different one, press "Unlink this number" in Settings → Messaging → WhatsApp first.',
     };
   }
 
@@ -623,6 +624,43 @@ export async function resolveLidPhone(jid: string): Promise<string | null> {
   if (lidPhones.size >= LID_CACHE_MAX) lidPhones.clear();
   lidPhones.set(jid, phone);
   return phone;
+}
+
+/**
+ * The sound of one voice note, when it was too big to come inside the message.
+ *
+ * Not through `call`: that reads JSON, and names the path in the log, which here holds the
+ * sender's phone number. Rejects on anything but a whole file of at most `maxBytes`: a 404
+ * means the gateway never managed to download it.
+ */
+export async function fetchVoiceNote(chatId: string, messageId: string, maxBytes: number): Promise<Buffer> {
+  const cfg = getWhatsAppConfig();
+  const addr = await resolveBaseUrl(cfg);
+  let why = addr.reason;
+  // The id is chosen by the sender's app, and encoding leaves '..' as it is.
+  if (/^\.{0,2}$/.test(messageId)) why = 'the message had no id';
+  if (!why) {
+    try {
+      const path = `/messages/${encodeURIComponent(chatId)}/${encodeURIComponent(messageId)}/media`;
+      const res = await fetch(`${addr.url}${sessionPath(cfg, path)}`, {
+        headers: { 'X-API-Key': cfg.apiKey },
+        redirect: 'error',
+        signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
+      });
+      if (res.ok && res.body) {
+        const sound = await readCapped(res.body, maxBytes);
+        if (sound) return sound;
+        why = 'it was over the size limit';
+      } else {
+        await res.body?.cancel();
+        why = `the gateway returned ${res.status}`;
+      }
+    } catch (err) {
+      why = describeFetchError(err);
+    }
+  }
+  log.warn(`WhatsApp: a voice note could not be fetched — ${why}.`);
+  throw new Error(why);
 }
 
 /** What the gateway itself has received from WhatsApp. Counts and times only. */

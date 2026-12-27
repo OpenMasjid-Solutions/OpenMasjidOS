@@ -166,6 +166,25 @@ async function inspectSelf(tag: string): Promise<{ image: string; hostDataDir: s
 }
 
 /**
+ * The core's own container: its id, the networks it is on, and the HOST's path to DATA_DIR,
+ * which is what a bind mount in another container needs (in here it is `/data`). Null when
+ * the core is not running in a container (development). Throws when Docker could not be
+ * asked, which is a different answer.
+ */
+export async function coreContainer(): Promise<{ id: string; hostDataDir: string; networks: string[] } | null> {
+  let info;
+  try {
+    info = await docker.getContainer(CORE_CONTAINER).inspect();
+  } catch (err) {
+    if ((err as { statusCode?: number }).statusCode === 404) return null;
+    throw err;
+  }
+  const hostDataDir = (info.Mounts ?? []).find((m) => m.Destination === DATA_DIR)?.Source;
+  if (!hostDataDir) return null;
+  return { id: info.Id, hostDataDir, networks: Object.keys(info.NetworkSettings?.Networks ?? {}) };
+}
+
+/**
  * Make the core's compose file name EXACTLY the build that is running — for a restore,
  * which must come back on it.
  *

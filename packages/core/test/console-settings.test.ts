@@ -14,6 +14,7 @@ const PANES = path.join(UI, 'routes', 'settings');
 const read = (...p: string[]) => fs.readFileSync(path.join(UI, ...p), 'utf8');
 const en = JSON.parse(read('lib', 'i18n', 'en.json')) as {
   settings: Record<string, unknown>;
+  messaging: Record<string, unknown>;
   console: Record<string, Record<string, string>>;
 };
 
@@ -31,15 +32,18 @@ const src = (name: string) => files.get(name) ?? assert.fail(`${name} is gone`);
 
 test('EVERY CHANGE THE OLD PAGES COULD MAKE CAN STILL BE MADE', () => {
   const changes: Record<string, string[]> = {
+    ai: ['cancelSetUp', 'remove', 'save', 'setUp', 'tryIt'],
     alerts: ['setChannel'],
     auth: ['changePassword', 'updateProfile'],
     'auth.twoFactor': ['begin', 'confirm', 'disable', 'regenerateBackupCodes', 'setEmailFactor'],
     backups: ['clearDestination', 'runNow', 'setDestination', 'test', 'update'],
     cloudflare: ['clear', 'save', 'setEnabled', 'setExposed', 'setPath', 'setRemoteAdmin'],
-    commands: ['addPerson', 'probe', 'removePerson', 'setEnabled', 'setScope'],
+    commands: ['addPerson', 'cancelPair', 'pair', 'probe', 'removePerson', 'setEnabled', 'setIdentity', 'setScope'],
+    discord: ['remove', 'save', 'setEnabled', 'test'],
     email: ['save', 'test'],
     notifications: ['test'],
     settings: ['saveMasjid', 'update'],
+    signal: ['link', 'remove', 'save', 'setEnabled', 'test', 'unlink'],
     stripe: ['remove', 'save'],
     system: ['addSshKey', 'freeSpace', 'reboot', 'reconnectApps', 'regenerateCert', 'setCustomCert', 'setUpdateChannel'],
     whatsapp: [
@@ -85,7 +89,13 @@ test('WHAT CANNOT BE TAKEN BACK ASKS FIRST', () => {
     ['WhatsAppPanel.tsx', 'discardHeld.mutateAsync(', 'settings.whatsappHeldDiscardTitle'],
     ['WhatsAppGroups.tsx', 'testGroup.mutateAsync(', 'settings.whatsappGroupTestTitle'],
     ['WhatsAppCommands.tsx', 'setEnabled.mutateAsync({ enabled: true })', 'settings.commandsRiskTitle'],
-    ['WhatsAppCommands.tsx', 'removePerson.mutateAsync(', 'settings.commandsRemoveTitle'],
+    ['PeoplePanel.tsx', 'removePerson.mutateAsync(', 'messaging.people.removeTitle'],
+    ['DiscordPanel.tsx', 'setEnabled.mutateAsync({ enabled: true })', 'messaging.discord.riskTitle'],
+    ['DiscordPanel.tsx', 'remove.mutateAsync(', 'messaging.discord.removeTitle'],
+    ['SignalPanel.tsx', 'setEnabled.mutateAsync({ enabled: true })', 'messaging.signal.riskTitle'],
+    ['SignalPanel.tsx', 'unlink.mutateAsync(', 'messaging.signal.unlinkTitle'],
+    ['SignalPanel.tsx', 'remove.mutateAsync(', 'messaging.signal.removeTitle'],
+    ['AssistantPanel.tsx', 'remove.mutateAsync(', 'messaging.assistant.removeTitle'],
   ] as const) {
     const s = src(file);
     assert.equal(s.split(call).length, 2, `${file}: ${call} must have one place that calls it`);
@@ -106,6 +116,8 @@ test('A SAVED SECRET IS NEVER SHOWN, AND LEFT BLANK IT IS NEVER SENT', () => {
     ['StripePanel.tsx', ['account?.hasSecret', 'account?.hasWebhook']],
     ['CloudflarePanel.tsx', ['cf.hasToken']],
     ['WhatsAppPanel.tsx', ['cfg.hasApiKey']],
+    ['DiscordPanel.tsx', ['tokenSet']],
+    ['SignalPanel.tsx', ['tokenSet']],
   ] as const) {
     for (const flag of saved)
       assert.ok(src(file).includes(`${flag} ? t('console.settings.secretKept')`), `${file}: ${flag} must say one is saved`);
@@ -115,6 +127,8 @@ test('A SAVED SECRET IS NEVER SHOWN, AND LEFT BLANK IT IS NEVER SENT', () => {
     ['EmailPanel.tsx', 'apiKey: form.apiKey || undefined'],
     ['CloudflarePanel.tsx', 'token: token.trim() || undefined'],
     ['WhatsAppPanel.tsx', 'apiKey: apiKey.trim() || undefined'],
+    ['DiscordPanel.tsx', 'token: token || undefined'],
+    ['SignalPanel.tsx', 'token: token || undefined'],
     ['StripePanel.tsx', 'secretKey: secretKey.trim() || undefined'],
     ['StripePanel.tsx', 'webhookSecret: webhookSecret.trim() || undefined'],
   ] as const)
@@ -132,6 +146,8 @@ test('WHAT IS TYPED WHILE A SAVE RUNS IS KEPT', () => {
     ['AccountPane.tsx', 'setForm((now) => (now === pressed ? detailsOf(stored) : now))'],
     ['WhatsAppPanel.tsx', 'setForm((now) => (now === pressed.form ? boxesOf(r) : now))'],
     ['WhatsAppPanel.tsx', "setApiKey((now) => (now === pressed.apiKey ? '' : now))"],
+    ['DiscordPanel.tsx', 'setForm((now) => (now === pressed ? stored : now))'],
+    ['SignalPanel.tsx', 'setForm((now) => (now === pressed ? stored : now))'],
     ['ProfilePane.tsx', 'setTyped((now) => (now === pressed ? {} : now))'],
   ] as const)
     assert.ok(src(file).includes(refill), `${file}: the answer must not replace what was typed since`);
@@ -189,7 +205,7 @@ test('WHAT THESE PAGES SAY IS SO, STILL IS', () => {
 
 test('which alert may go where is the server’s to say', () => {
   const table = src('AlertsPanel.tsx');
-  assert.match(table, /r\.whatsappAvailable \?/);
+  assert.match(table, /c\.id === 'email' \|\| c\.id === 'webhook' \|\| r\.chatAvailable \?/);
   assert.doesNotMatch(table, /whatsapp-link-lost/, 'the page must not keep a list of its own');
   assert.equal(en.settings.alertsWhatsappInApp, 'Set in the app');
 });
@@ -215,7 +231,7 @@ test('the logo is only asked for when there is one', () => {
 test('the words on these pages are plain ones', () => {
   const words = (o: Record<string, unknown>): string[] =>
     Object.values(o).flatMap((v) => (typeof v === 'string' ? [v] : words(v as Record<string, unknown>)));
-  for (const w of [...words(en.settings), ...words(en.console.settings!), ...words(en.console.alerts!)]) {
+  for (const w of [...words(en.settings), ...words(en.messaging), ...words(en.console.settings!), ...words(en.console.alerts!)]) {
     assert.doesNotMatch(w, /[—–]/, w);
     assert.doesNotMatch(w, /\(s\)/, `count it with _one and _other: ${w}`);
   }

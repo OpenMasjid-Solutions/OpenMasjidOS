@@ -6,7 +6,7 @@
  */
 
 interface Way {
-  id: 'email' | 'webhook' | 'whatsapp';
+  id: 'email' | 'webhook' | 'whatsapp' | 'discord' | 'signal';
   /** Undefined until we know: not known yet is not a problem. */
   on: boolean | undefined;
 }

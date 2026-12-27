@@ -525,7 +525,7 @@ session cookie goes on working there until the app ends it.
   because its `OPENMASJID_PUBLIC_URL` stays empty: `reconcilePublicUrls` lists only the apps whose
   value changed, and those are the ones the Remote access router restarts (`reconcileAndReup`). A
   community or custom app may simply not work under a path. OpenWA's own screen does not, so its
-  Open button in Settings → WhatsApp is disabled from outside.
+  Open button in Settings → Messaging → WhatsApp is disabled from outside.
 - **Cloudflare's free plan refuses request bodies over 100 MB**, for an app's uploads as for
   anything else through the tunnel.
 

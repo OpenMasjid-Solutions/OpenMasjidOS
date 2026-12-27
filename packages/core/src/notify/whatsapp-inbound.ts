@@ -37,13 +37,15 @@
  */
 import type { Socket } from 'socket.io-client';
 import { log } from '../logger';
-import { areCommandsEnabled, listCommandPeople, onCommandConfigChange } from '../store/commands';
+import { areCommandsEnabled, onCommandConfigChange, peopleOn } from '../store/commands';
+import { hasOpenPairing } from '../commands/pairing';
 import { getWhatsAppConfig, isWhatsAppConfigured } from '../store/whatsapp';
 import { maskDigits } from '../util/phone';
 import { gate, gateMessage, type GateOutcome } from '../commands/gate';
 import { normaliseInbound } from '../commands/normalise';
 import { resetConversations } from '../commands/conversation';
-import { gatewayStatus, resolveBaseUrl, resolveLidPhone, type GatewayStatus } from './whatsapp-gateway';
+import type { InboundMessage, VoiceNote } from '../commands/types';
+import { fetchVoiceNote, gatewayStatus, resolveBaseUrl, resolveLidPhone, type GatewayStatus } from './whatsapp-gateway';
 
 const RECONCILE_MS = 30_000;
 const STATUS_PROBE_MS = 60_000;
@@ -264,8 +266,8 @@ type Desire = { want: false; state: InboundState; detail: string } | { want: tru
 async function desired(): Promise<Desire> {
   if (!areCommandsEnabled()) return { want: false, state: 'off', detail: 'Commands are switched off.' };
   // Fail-closed made physical: with nobody authorised there is nothing to listen for,
-  // so we do not even open a socket.
-  if (listCommandPeople().length === 0) {
+  // so we do not even open a socket. Somebody linking themselves with a code counts.
+  if (peopleOn('whatsapp').length === 0 && !hasOpenPairing('whatsapp', Date.now())) {
     return { want: false, state: 'no-senders', detail: 'Nobody is on the list yet.' };
   }
   if (!isWhatsAppConfigured()) {
@@ -528,6 +530,29 @@ function scheduleRetry(why: string): void {
 
 // ── the message path ─────────────────────────────────────────────────────────────
 
+/**
+ * A voice note, described from the frame it came in. OpenWA puts up to 1 MiB of the sound
+ * inside the frame and keeps the rest to be asked for; either way nothing is decoded or
+ * asked for until `fetch`, which only runs for a message the gate has passed. It never says
+ * how long the recording is.
+ */
+function voiceNote(media: Record<string, unknown>, msg: InboundMessage): VoiceNote {
+  const inline = typeof media.data === 'string' && media.data !== '' ? media.data.length : null;
+  return {
+    mimeType: typeof media.mimetype === 'string' ? media.mimetype : '',
+    bytes: inline !== null ? Math.floor((inline * 3) / 4) : typeof media.sizeBytes === 'number' ? media.sizeBytes : null,
+    seconds: null,
+    fetch: async (maxBytes) => {
+      const { data } = media;
+      if (typeof data !== 'string' || data === '') return fetchVoiceNote(msg.chatId, msg.id, maxBytes);
+      // Off the frame, or a megabyte of somebody's voice is held until the answer is sent.
+      delete media.data;
+      if (data.length > Math.ceil(maxBytes / 3) * 4) throw new Error('over the size limit');
+      return Buffer.from(data, 'base64');
+    },
+  };
+}
+
 async function handleInbound(event: string, args: unknown[]): Promise<void> {
   const ctx = { now: Date.now(), connectedAt: connectedAt || Date.now() };
 
@@ -540,9 +565,10 @@ async function handleInbound(event: string, args: unknown[]): Promise<void> {
     outcome = gate(args, ctx);
   } else {
     let msg = parsed.msg;
+    if (parsed.voice) msg.voice = voiceNote(parsed.voice, msg);
     if (msg.senderJid) {
       const phone = await resolveLidPhone(msg.senderJid);
-      if (phone) msg = { ...msg, fromDigits: phone };
+      if (phone) msg = { ...msg, senderId: phone };
     }
     outcome = gateMessage(msg, ctx);
   }
@@ -552,7 +578,7 @@ async function handleInbound(event: string, args: unknown[]): Promise<void> {
     // Phase 3 ships with no handler attached: it connects, reads, gates and logs,
     // which is a complete slice with zero execution surface.
     if (!handler) {
-      log.info(`WhatsApp commands: a command from ${maskDigits(outcome.digits)} was read (nothing runs yet).`);
+      log.info(`WhatsApp commands: a command from ${maskDigits(outcome.senderId)} was read (nothing runs yet).`);
       return;
     }
     counters.ran += 1;
@@ -591,14 +617,17 @@ async function handleInbound(event: string, args: unknown[]): Promise<void> {
       // and had no callers — so someone probing a masjid's server with `!os` left
       // no trace anywhere. Still no reply, ever; only a rate-limited warning in the
       // masjid's own log.
-      if (outcome.prefixed && outcome.digits) noteStrangerAttempt(outcome.digits);
+      if (outcome.prefixed && outcome.senderId) noteStrangerAttempt(outcome.senderId);
       return;
     }
     case 'rate-limited': {
-      if (outcome.digits) log.warn(`WhatsApp commands: too many commands from ${maskDigits(outcome.digits)}.`);
+      if (outcome.senderId) log.warn(`WhatsApp commands: too many commands from ${maskDigits(outcome.senderId)}.`);
       if (outcome.notice && handler) void handler(outcome);
       return;
     }
+    case 'pairing-code':
+      if (handler) void handler(outcome);
+      return;
     default:
       // Everything else — ordinary conversation, our own echoes, group chatter — is
       // silent by design. No log line: otherwise this quietly becomes a record of

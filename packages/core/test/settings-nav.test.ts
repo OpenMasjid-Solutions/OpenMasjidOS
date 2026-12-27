@@ -29,8 +29,10 @@ const settings = fs.readFileSync(path.join(UI, 'routes', 'Settings.tsx'), 'utf8'
 const PANES = path.join(UI, 'routes', 'settings');
 const sections = fs.readFileSync(path.join(PANES, 'sections.ts'), 'utf8');
 const whatsapp = fs.readFileSync(path.join(PANES, 'WhatsAppPanel.tsx'), 'utf8');
+const messaging = fs.readFileSync(path.join(PANES, 'MessagingPane.tsx'), 'utf8');
 const en = JSON.parse(fs.readFileSync(path.join(UI, 'lib', 'i18n', 'en.json'), 'utf8')) as {
   settings: { nav?: Record<string, string>; whatsappTab?: Record<string, string> };
+  messaging: { tab: Record<string, string> };
 };
 
 /** Every .tsx file under `dir`, subdirectories included. */
@@ -46,6 +48,12 @@ function tsxFiles(dir: string): string[] {
 function sectionIds(): string[] {
   const block = sections.slice(sections.indexOf('const SECTIONS = ['), sections.indexOf('] as const;'));
   return [...block.matchAll(/id:\s*'([a-z]+)'/g)].map((m) => m[1]!);
+}
+
+/** The tabs of Settings → Messaging, read the same way. */
+function messagingTabs(): string[] {
+  const block = messaging.slice(messaging.indexOf('const TABS = ['), messaging.indexOf('] as const;'));
+  return [...block.matchAll(/'([a-z]+)'/g)].map((m) => m[1]!);
 }
 
 test('the section table is not empty (the test below is worthless if it is)', () => {
@@ -87,7 +95,14 @@ test('NO PANEL WAS ORPHANED by the split', () => {
     'TwoFactorPanel',
     'NotificationsPanel',
     'EmailPanel',
+    'MessagingPane',
     'WhatsAppPanel',
+    'WhatsAppGroups',
+    'WhatsAppCommands',
+    'DiscordPanel',
+    'SignalPanel',
+    'PeoplePanel',
+    'AssistantPanel',
     'AlertsPanel',
     'StripePanel',
     'CloudflarePanel',
@@ -122,10 +137,26 @@ test("the WhatsApp sub-tabs each render, and only once a phone is linked", () =>
   assert.match(whatsapp, /\{on && waLinked && \(/);
 });
 
+test('EVERY messaging tab renders its panel, and has a label', () => {
+  const tabs = messagingTabs();
+  assert.deepEqual(tabs, ['whatsapp', 'discord', 'signal', 'people', 'assistant']);
+  for (const id of tabs) {
+    assert.match(messaging, new RegExp(`show\\('${id}'\\) && <[A-Z]`), `the "${id}" tab would be blank`);
+  }
+  assert.deepEqual(Object.keys(en.messaging.tab), tabs, 'every tab needs a label, and only the tabs do');
+});
+
+test('the address WhatsApp had before it was a tab still opens it', () => {
+  // Every "WhatsApp needs linking again" email sent before this links to it.
+  const root = fs.readFileSync(path.join(UI, 'Root.tsx'), 'utf8');
+  assert.match(root, /path="\/settings\/whatsapp" element=\{<Navigate to="\/settings\/messaging\/whatsapp" replace \/>\}/);
+});
+
 test('the section routes exist, or every nav link is a 404', () => {
   const root = fs.readFileSync(path.join(UI, 'Root.tsx'), 'utf8');
   assert.match(root, /path="\/settings"/, 'bare /settings must still resolve');
   assert.match(root, /path="\/settings\/:section"/, 'the per-section route is what the nav links to');
+  assert.match(root, /path="\/settings\/:section\/:tab"/, 'the messaging tabs each have their own address');
 });
 
 test('an unknown section falls back rather than showing nothing', () => {
@@ -200,11 +231,13 @@ test('every section a deep link targets actually exists', () => {
   for (const dir of ['routes', 'components']) {
     for (const file of tsxFiles(path.join(UI, dir))) {
       const src = fs.readFileSync(file, 'utf8');
-      for (const m of src.matchAll(/to="\/settings\/([a-z]+)"/g)) targets.add(m[1]!);
+      for (const m of src.matchAll(/['"]\/settings\/([a-z]+(?:\/[a-z]+)?)['"]/g)) targets.add(m[1]!);
     }
   }
   for (const target of targets) {
-    assert.ok(ids.includes(target), `a link points at /settings/${target}, which is not a section`);
+    const [section, tab] = target.split('/');
+    assert.ok(ids.includes(section!), `a link points at /settings/${target}, which is not a section`);
+    if (tab) assert.ok(section === 'messaging' && messagingTabs().includes(tab), `/settings/${target} is not a tab`);
   }
   assert.ok(targets.size >= 3, 'expected the retargeted deep links to be present');
 });

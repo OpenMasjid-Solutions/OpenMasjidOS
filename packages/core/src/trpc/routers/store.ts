@@ -13,6 +13,7 @@ import { fetchCatalog, findCatalogApp } from '../../store/catalog';
 import { installCatalogApp } from '../../apps/manager';
 import { visibleCatalog } from '../../apps/managed';
 import { getWhatsAppConfig } from '../../store/whatsapp';
+import { getSignalConfig } from '../../store/signal';
 import { checkCompose } from '../../apps/compose-validate';
 import { UpdateBusyError } from '../../system/update-lock';
 
@@ -23,13 +24,16 @@ import { UpdateBusyError } from '../../system/update-lock';
  * opens. Listing it unconditionally would let someone install a gateway, link a phone in
  * its own UI and start sending — with none of the pacing that keeps the number unbanned,
  * and no warning that WhatsApp does not permit this at all. So it appears only after
- * Settings → WhatsApp is switched on, which is where the risk is explained and accepted.
+ * Settings → Messaging → WhatsApp is switched on, which is where the risk is explained and accepted.
  *
  * Filtering here rather than in the UI keeps it true for every surface at once — the
  * grid, the search, and anything added later.
  */
 function visibleToAdmin(apps: Awaited<ReturnType<typeof fetchCatalog>>) {
-  return visibleCatalog(apps, { whatsappEnabled: getWhatsAppConfig().provider !== 'none' });
+  return visibleCatalog(apps, {
+    whatsappEnabled: getWhatsAppConfig().provider !== 'none',
+    signalEnabled: getSignalConfig().enabled,
+  });
 }
 
 export const storeRouter = router({

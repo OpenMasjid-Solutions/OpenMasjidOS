@@ -359,7 +359,7 @@ function OpenOrSettings({ app, size }: { app: InstalledApp; size?: 'sm' }) {
   const navigate = useNavigate();
   if (app.managed) {
     return (
-      <Link to="/settings/whatsapp" className={size ? 'c-btn c-btn--sm' : 'c-btn'} data-opens={app.id}>
+      <Link to={app.id === 'signal-gateway' ? '/settings/messaging/signal' : '/settings/messaging/whatsapp'} className={size ? 'c-btn c-btn--sm' : 'c-btn'} data-opens={app.id}>
         {t('nav.settings')}
       </Link>
     );

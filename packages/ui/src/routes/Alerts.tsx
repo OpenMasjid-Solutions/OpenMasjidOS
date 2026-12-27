@@ -60,14 +60,23 @@ export function Alerts() {
   const email = trpc.email.test.useMutation();
   const webhook = trpc.notifications.test.useMutation();
   const whatsapp = trpc.whatsapp.test.useMutation();
-  const testing = email.isPending || webhook.isPending || whatsapp.isPending;
+  const discord = trpc.discord.test.useMutation();
+  const signal = trpc.signal.test.useMutation();
+  const testing = [email, webhook, whatsapp, discord, signal].some((m) => m.isPending);
   const working = channels.filter((c) => c.on);
   async function sendTest() {
-    const send = { email: () => email.mutateAsync({}), webhook: () => webhook.mutateAsync(), whatsapp: () => whatsapp.mutateAsync({}) };
+    const send: Record<AlertChannel['id'], (c: AlertChannel) => Promise<unknown>> = {
+      email: () => email.mutateAsync({}),
+      webhook: () => webhook.mutateAsync(),
+      whatsapp: () => whatsapp.mutateAsync({}),
+      // On only when somebody is chosen (settings/channels.ts).
+      discord: (c) => discord.mutateAsync({ personId: c.person! }),
+      signal: (c) => signal.mutateAsync({ personId: c.person! }),
+    };
     const sent: string[] = [];
     for (const c of working) {
       try {
-        await send[c.id]();
+        await send[c.id](c);
         sent.push(c.name);
       } catch (e) {
         showToast(t('console.alerts.testFailed', { channel: c.name, reason: errorText(e, t('errors.generic')) }), { tone: 'bad' });
@@ -78,7 +87,10 @@ export function Alerts() {
 
   const names = (all: string[]) => new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(all);
   // A switch that is on for a way out that is not: the alert goes nowhere, so say so.
-  const { off, nothing } = reach(rows, channels);
+  const { off: allOff, nothing } = reach(rows, channels);
+  // Working, with nobody chosen to read it there. It has a notice of its own, before any alert is sent that way.
+  const nobody = channels.filter((c) => c.person === null);
+  const off = nothing ? allOff : allOff.filter((c) => !nobody.includes(c));
 
   const setUp = (c: AlertChannel, words: string, from: typeof opener) =>
     c.id === 'webhook' ? (
@@ -161,6 +173,20 @@ export function Alerts() {
                 </Notice>
               </div>
             )}
+            {nobody.map((c) => (
+              <div key={c.id} className="al-notice">
+                <Notice
+                  action={
+                    <Link className="c-link" to={c.to}>
+                      {t('settings.alertsNobodyOpen', { app: c.name })}
+                    </Link>
+                  }
+                >
+                  <p className="st-strong">{t('settings.alertsNobodyTitle', { app: c.name })}</p>
+                  <p>{t('settings.alertsNobody', { app: c.name })}</p>
+                </Notice>
+              </div>
+            ))}
             {rows.length === 0 ? (
               <EmptyState icon={BellRing} title={t('console.alerts.none')}>
                 {t('settings.alertsNone')}
@@ -178,7 +204,10 @@ export function Alerts() {
                 {t('console.lists.noMatchBody')}
               </EmptyState>
             ) : (
-              <AlertsPanel rows={shown} />
+              <>
+                <AlertsPanel rows={shown} channels={channels} />
+                {channels.length < 5 && <p className="st-note st-gap">{t('settings.alertsMoreChannels')}</p>}
+              </>
             )}
           </>
         )}

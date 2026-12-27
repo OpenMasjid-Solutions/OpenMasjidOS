@@ -71,6 +71,11 @@ import { startAddressMonitor } from './system/address-monitor';
 import { startStripeMonitor } from './system/stripe-monitor';
 import { startWhatsAppMonitor } from './system/whatsapp-monitor';
 import { setInboundHandler, startWhatsAppInbound } from './notify/whatsapp-inbound';
+import { startDiscord } from './notify/discord-gateway';
+import { startSignal } from './notify/signal-gateway';
+import { startDiscordMonitor } from './system/discord-monitor';
+import { startSignalMonitor } from './system/signal-monitor';
+import { startAssistant } from './ai/engine';
 import { restoreWhatsAppQueue } from './notify/whatsapp';
 import { handleInboundCommand } from './commands/execute';
 import { registerTerminals } from './api/terminals';
@@ -605,6 +610,13 @@ async function main() {
   // straight away (notify/whatsapp.ts sendImmediate); it does not wait in the queue.
   setInboundHandler(handleInboundCommand);
   startWhatsAppInbound();
+  // The same commands from Discord and Signal, each off until it is switched on. Both dial
+  // out, so neither opens a port.
+  startDiscord(handleInboundCommand);
+  startSignal(handleInboundCommand);
+  startDiscordMonitor();
+  startSignalMonitor();
+  startAssistant();
 
   // Bring back anything the send queue was holding when we last stopped. Without this a
   // queued message is destroyed by a restart, silently: the caller was told 202 and there

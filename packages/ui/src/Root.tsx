@@ -128,6 +128,10 @@ export function Root() {
                 instead of to the top of a long page. */}
             <Route path="/settings/alerts" element={<Navigate to="/alerts" replace />} />
             <Route path="/settings/:section" element={<Settings />} />
+            <Route path="/settings/:section/:tab" element={<Settings />} />
+            {/* Where WhatsApp was until it became a tab of Messaging. Alerts already sent
+                link here. */}
+            <Route path="/settings/whatsapp" element={<Navigate to="/settings/messaging/whatsapp" replace />} />
             <Route path="/design-system" element={<DesignSystem />} />
             <Route path="*" element={<NotFound />} />
           </Routes>

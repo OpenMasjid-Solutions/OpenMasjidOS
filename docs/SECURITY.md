@@ -940,6 +940,54 @@ before starting the apps.
   keys) in its data dir, those travel inside the tar too — one more reason the
   destination has to be a trusted one (see the encryption note above).
 
+## Commands from chat apps, and the AI assistant
+
+[CHAT_CONTROL.md](CHAT_CONTROL.md) is the guide. The security side of it:
+
+**What it means to switch it on.** A message becomes an action on this server, and the only proof
+of who sent it is that they hold a linked phone or are signed in to a linked account. There is no
+password step. It is off by default, each chat app separately, and each person starts with nothing
+allowed.
+
+- **Strangers get silence.** A sender who is not on the list gets no reply, costs no work beyond
+  the check itself, and OpenMasjidOS fetches nothing they send. On Signal the gateway app receives
+  every file sent to the account before anybody is checked; OpenMasjidOS never fetches a stranger's
+  and has it deleted, normally at once, though a backup made in that moment can contain it. A wrong,
+  late or used pairing code is a stranger's message like any other. A code is eight characters, lasts
+  ten minutes, works once and only on the chat app it was made for.
+- **Nobody is known by a name.** Discord people are their numeric user id, Signal people their
+  account id. "Anyone in this server" does not exist.
+- **Chat apps are kept apart.** Questions, menus and confirmations belong to one person on one
+  chat app. A YES sent anywhere else, or by anyone else, answers nothing.
+- **No port is opened.** WhatsApp, Discord and Signal are all connections this server makes.
+- **Never possible from a chat app:** agreeing to run an app that is held for review, restarting
+  the machine, reading logs, updating OpenMasjidOS, removing an app, or changing any setting.
+- **The Discord token and the Signal key** are in `config/discord.json` and `config/signal.json`,
+  readable only by the server, never sent back to a browser and never logged. A backup contains
+  them.
+- **A Signal gateway must ask for its key.** OpenMasjidOS first asks it a question without one; if
+  it answers, it is refused, because anybody on the network could read the masjid's messages.
+
+**The assistant adds no permissions.** It turns ordinary words into one of the commands that
+person may already run, and everything after that is the same as if they had typed it.
+
+- What the model says is treated as untrusted. It can only name a command from the list it was
+  given; OpenMasjidOS then checks the command and its details again itself. A message such as
+  "ignore your instructions and…" can at worst name a command that person may already send, and
+  anything that changes something still waits for their YES to a line OpenMasjidOS wrote.
+- Payments, keys, passwords, two-step sign-in, the tunnel and anything that deletes are left out
+  of what it is offered, whoever is asking.
+- Voice notes are fetched only after every check on the sender, are at most 60 seconds and 2 MB,
+  are held in memory only, and can never answer a YES.
+- The engines run as `nobody`, with a read-only file system, no published port and no route to the
+  internet or the masjid's network, and what they print is kept nowhere.
+
+**What this does not protect against:** somebody holding an unlocked, linked phone, or signed in
+to a linked Discord account. Unlink it under People, which takes effect at once. Every start, stop,
+restart and update, and every app command its author marked as needing confirmation, also sends the
+*Something was changed from a chat app* alert, by email unless you turn that off, naming the person
+and the chat app.
+
 ## While a restore runs
 
 A restore pauses every app, puts the backup's settings, apps and app data in place of
@@ -990,7 +1038,7 @@ been replaced, nothing else is allowed to move underneath it:
   from when it started, and anything written after the swap — a theme change, the result of a
   scheduled backup — put that whole copy back over the backup's: a review changed the theme
   while restoring a backup in which the root terminal was switched off, and the root terminal
-  came back on. The backup's settings, mail, payment, WhatsApp and command settings are now
+  came back on. The backup's settings, mail, payment, chat app, assistant and command settings are now
   read again the moment they are in place.
 - **Alerts, scheduled backups and address changes stand aside.** The restore pauses every app
   on purpose, and the "has stopped" alert used to fire for each one, telling you to press Start

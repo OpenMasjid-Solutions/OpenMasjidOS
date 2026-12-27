@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 OpenMasjid-Solutions
+/**
+ * Settings → Messaging: the warning in front of the AI assistant, and that every tab can be found.
+ * What the server refuses without that warning is in ai-engine.test.ts. In the core's suite because
+ * packages/ui has no test runner.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const UI = path.join(__dirname, '..', '..', 'ui', 'src');
+const read = (...p: string[]) => fs.readFileSync(path.join(UI, ...p), 'utf8');
+const pane = (name: string) => read('routes', 'settings', name);
+const en = JSON.parse(read('lib', 'i18n', 'en.json')) as {
+  messaging: { assistant: Record<string, string>; tab: Record<string, string> };
+};
+const say = en.messaging.assistant;
+
+/** The one dialog that stands in front of downloading it and of switching it on. */
+const panel = pane('AssistantPanel.tsx');
+const from = panel.indexOf('open={asking !== null}');
+const warning = panel.slice(from, panel.indexOf('/>\n', panel.indexOf('onConfirm={', from)));
+
+test('THE ASSISTANT IS NEITHER DOWNLOADED NOR SWITCHED ON WITHOUT ITS WARNING', () => {
+  assert.ok(from > 0 && panel.lastIndexOf('<Confirm', from) > from - 40, 'the warning is a question that has to be answered');
+  for (const key of ['heavyTitle', 'heavyBody', 'heavyCost', 'heavyAfter', 'heavySetUp', 'heavyEnable'])
+    assert.ok(warning.includes(`t('messaging.assistant.${key}'`), `the dialog no longer says ${key}`);
+  // One place does each, and it is that dialog's button.
+  for (const call of ['setUp.mutateAsync({ model: choice, voice, accepted: true })', 'save.mutateAsync({ enabled: true, accepted: true })'])
+    assert.ok(warning.includes(call), `${call} must wait for the warning`);
+  assert.equal(panel.match(/\bsetUp\.mutate/g)?.length, 1);
+  assert.equal(panel.match(/enabled: true/g)?.length, 1);
+  assert.equal(panel.match(/accepted: true/g)?.length, 2);
+  // The switch and the button only open it, and nothing opens it by itself.
+  assert.match(panel, /onChange=\{\(on\) => \(on \? setAsking\('enable'\) : save\.mutateAsync\(\{ enabled: false \}\)\)\}/);
+  assert.match(panel, /onClick=\{\(\) => setAsking\('setUp'\)\}/);
+  assert.match(panel, /useState<'setUp' \| 'enable' \| null>\(null\)/);
+  assert.doesNotMatch(panel, /useEffect/);
+  // No other page can do either.
+  const others = fs
+    .readdirSync(UI, { recursive: true, encoding: 'utf8' })
+    .filter((f) => /\.tsx?$/.test(f) && !f.endsWith('AssistantPanel.tsx') && /trpc\.ai\.|utils\.ai\./.test(read(f)));
+  assert.deepEqual(others, []);
+});
+
+test('THE WARNING SAYS WHAT IT COSTS, in plain words: optional, processor, memory, disk, and slower on a small server', () => {
+  // On the page before anything is pressed, and again in the dialog.
+  assert.ok(panel.indexOf("t('messaging.assistant.optional')") < panel.indexOf('<Toggle'));
+  for (const text of [`${say.optionalTitle} ${say.optional}`, `${say.heavyTitle} ${say.heavyBody} ${say.heavyCost}`]) {
+    assert.match(text, /optional/i);
+    for (const word of [/processor/, /memory/, /disk space/, /slow/, /N100 or N150/, /8 to 16 GB/]) assert.match(text, word);
+    assert.match(text, /Commands starting with !/, 'and what they already have without it');
+  }
+  assert.match(say.optional!, /off, and nothing is downloaded, until you set it up/);
+  assert.match(say.heavyCost!, /\{\{ram\}\}.*\{\{disk\}\}/, 'the figures for what was chosen');
+});
+
+test('the larger model is marked as the heavier choice, and voice notes promise nothing about WhatsApp', () => {
+  assert.match(panel, /m\.id === 'qwen3-4b' && <Badge tone="warn">\{t\('messaging\.assistant\.heavier'\)\}/);
+  assert.match(panel, /recommended\.id === m\.id && <Badge tone="accent">\{t\('messaging\.assistant\.recommended'\)\}/);
+  assert.equal(say.heavier, 'Optional, heavier');
+  assert.match(panel, /hint=\{t\('messaging\.assistant\.voiceWhere'\)\}/);
+  assert.match(say.voiceWhere!, /Works on Discord and Signal\. WhatsApp voice notes do not work yet/);
+});
+
+test('EVERY MESSAGING TAB IS FOUND BY BOTH SEARCHES, AND OPENED AT ITS OWN ADDRESS', () => {
+  const sections = pane('sections.ts');
+  const tabs = [...sections.matchAll(/^ {6}id: '([a-z]+)',$/gm)].map((m) => m[1]!);
+  assert.deepEqual(tabs, Object.keys(en.messaging.tab));
+  assert.match(sections, /to: `\/settings\/messaging\/\$\{tab\.id\}`/);
+  // Settings: only while something is typed, or the list would show them twice over.
+  const settings = read('routes', 'Settings.tsx');
+  assert.match(settings, /wanted \? \[i\.label, \.\.\.i\.inside\]\.some\([^:]*: !i\.under/);
+  assert.match(settings, /item\.under \? item\.to === pathname : item\.id === active/);
+  // The top bar: "messaging" finds them all, and each says where it is.
+  assert.match(read('console', 'shell', 'Search.tsx'), /also: \[t\('nav\.settings'\), server, under\],\s*about: \[server, under, /);
+});

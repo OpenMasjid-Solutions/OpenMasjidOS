@@ -11,11 +11,13 @@ import { createRequire } from 'node:module';
 
 const { reach, worstOf } = createRequire(__filename)(path.join(__dirname, '..', '..', 'ui', 'src', 'lib', 'attention.ts')) as typeof import('../../ui/src/lib/attention');
 
-const ways = (email?: boolean, webhook?: boolean, whatsapp?: boolean) =>
-  [{ id: 'email', on: email }, { id: 'webhook', on: webhook }, { id: 'whatsapp', on: whatsapp }] as const;
-const alert = (id: string, ...on: ('email' | 'webhook' | 'whatsapp')[]) => ({
+const IDS = ['email', 'webhook', 'whatsapp', 'discord', 'signal'] as const;
+type Id = (typeof IDS)[number];
+/** Discord and Signal are ways only once they are switched on, so most of these have three. */
+const ways = (...on: (boolean | undefined)[]) => on.map((o, i) => ({ id: IDS[i]!, on: o }));
+const alert = (id: string, ...on: Id[]) => ({
   id,
-  channels: { email: on.includes('email'), webhook: on.includes('webhook'), whatsapp: on.includes('whatsapp') },
+  channels: Object.fromEntries(IDS.map((c) => [c, on.includes(c)])) as Record<Id, boolean>,
 });
 const lost = (...args: Parameters<typeof reach<ReturnType<typeof alert>, ReturnType<typeof ways>[number]>>) => reach(...args).lost.map((a) => a.id);
 
@@ -29,6 +31,9 @@ test('AN ALERT IS LOST ONLY WHEN EVERY WAY IT IS SENT IS KNOWN TO BE OFF', () =>
   assert.equal(reach([both], ways(false, undefined, false)).nothing, false);
   const { off, nothing } = reach([both], ways(false, false, false));
   assert.deepEqual([off.map((w) => w.id), nothing], [['email', 'webhook'], true], 'nothing goes to WhatsApp, so that is not one of them');
+  const chat = alert('chat', 'discord', 'signal');
+  assert.deepEqual(lost([chat], ways(true, true, true, false, false)), ['chat'], 'a chat app that is down counts like any other way');
+  assert.deepEqual(lost([chat], ways(true, true, true, false, true)), []);
 });
 
 test('WORST FIRST, AND ONLY DEVICES ARE EVER LEFT OUT, because only they have a page that lists them all', () => {
