@@ -18,9 +18,6 @@ import { Menu, MenuItem } from '../Menu';
 import { Tip } from '../Tip';
 import { fitTabs, keepShown, laterHalf, moveTab, tabOrder } from './tabs';
 
-/** Set on the drag by an app's card on the dashboard. */
-const APP_MIME = 'application/omos-app';
-
 /** The masjid's apps in the top bar, and its name in the middle, which makes way for them. */
 export function AppTabs() {
   const { t } = useTranslation();
@@ -63,7 +60,6 @@ export function AppTabs() {
   const rest = tabs.slice(fit.shown);
 
   const [dragId, setDragId] = useState<string | null>(null);
-  const [dropHint, setDropHint] = useState(false);
   const place = (src: string, target: string, after: boolean) => {
     const next = moveTab(order, src, target, after);
     if (next !== order) prefsStore.setPins(next);
@@ -90,22 +86,13 @@ export function AppTabs() {
     <>
       <div
         ref={box}
-        className={cn('c-apptabs', dropHint && 'c-apptabs--drop')}
+        className="c-apptabs"
         role="group"
         aria-label={t('dashboard.installedApps')}
-        onDragOver={(e) => {
-          if (!e.dataTransfer.types.includes(APP_MIME)) return;
-          e.preventDefault();
-          setDropHint(true);
-        }}
-        onDragLeave={() => setDropHint(false)}
         onDrop={(e) => {
           e.preventDefault();
-          setDropHint(false);
           // A tab dropped on "More apps" is gone from the bar, and its dragend with it.
           setDragId(null);
-          const id = e.dataTransfer.getData(APP_MIME);
-          if (id) prefsStore.pin(id);
         }}
       >
         {list.isPending &&

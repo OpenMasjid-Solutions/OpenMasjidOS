@@ -49,7 +49,7 @@
 .settings-pane > .st-group:first-child { padding-block-start: calc(var(--gap) / 2); }
 .st-group__title { padding-block: calc(var(--gap) * 2) calc(var(--gap) / 2); color: var(--text-1); font-weight: 600; }
 .st-group .c-row__control :is(.c-input, .c-search) { max-inline-size: 320px; }
-.st-group .c-row__control :is(textarea.c-input, .st-wide) { max-inline-size: none; }
+.st-group .c-row__control textarea.c-input { max-inline-size: none; }
 .st-group .c-row__label { color: var(--text-2); }
 .settings-pane > .c-notice { margin-block-end: var(--pad); }
 .st-group .c-notice { flex-basis: 100%; margin-block: calc(var(--gap) / 2); }

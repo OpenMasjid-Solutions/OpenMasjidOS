@@ -128,12 +128,6 @@ export const prefsStore = {
     persist();
     emit();
   },
-  pin(id: string) {
-    if (state.pinnedApps.includes(id)) return;
-    state = { ...state, pinnedApps: [...state.pinnedApps, id] };
-    persist();
-    emit();
-  },
   /** Replace the pinned order (dragging a tab in the top bar). The caller passes
    *  the full intended order. */
   setPins(ids: string[]) {
