@@ -13,11 +13,9 @@ import { CONFIG_DIR } from '../config';
 import { readJson, writeJson } from '../util/json-store';
 import { coerceChannel, DEFAULT_CHANNEL, type Channel } from '../system/channel';
 
-/** Presentation only — theme/wallpaper/accent/language. No masjid data. */
+/** Presentation only — theme/accent/language. No masjid data. */
 export interface Appearance {
   theme: 'system' | 'dark' | 'light';
-  wallpaper: string;
-  wallpaperImage: string;
   accent: string;
   lang: string;
 }
@@ -134,7 +132,7 @@ const DEFAULTS: PlatformSettings = {
   rootTerminal: false,
   communityRepos: [],
   updateChannel: DEFAULT_CHANNEL,
-  appearance: { theme: 'dark', wallpaper: 'aurora', wallpaperImage: '', accent: 'cyan', lang: 'en' },
+  appearance: { theme: 'dark', accent: 'cyan', lang: 'en' },
   notifications: { enabled: false, type: 'slack', url: '', label: '' },
   backups: {
     enabled: false,
@@ -166,6 +164,8 @@ const DEFAULTS: PlatformSettings = {
 /** Merge persisted settings over defaults so a settings.json written by an older
  *  version (missing newer keys/sections like `backups`) never yields undefined. */
 function withDefaults(s: Partial<PlatformSettings>): PlatformSettings {
+  // Picked, not spread: an older file still has a wallpaper in it, and the next save drops it.
+  const { theme, accent, lang } = { ...DEFAULTS.appearance, ...s.appearance };
   return {
     ...DEFAULTS,
     ...s,
@@ -177,7 +177,7 @@ function withDefaults(s: Partial<PlatformSettings>): PlatformSettings {
     updateChannel: coerceChannel(s.updateChannel),
     webTerminal: s.webTerminal === true, // "false" in a damaged file is not a yes
     rootTerminal: s.rootTerminal === true,
-    appearance: { ...DEFAULTS.appearance, ...(s.appearance ?? {}) },
+    appearance: { theme, accent, lang },
     notifications: { ...DEFAULTS.notifications, ...(s.notifications ?? {}) },
     backups: { ...DEFAULTS.backups, ...(s.backups ?? {}) },
     cloudflare: { ...DEFAULTS.cloudflare, ...(s.cloudflare ?? {}) },

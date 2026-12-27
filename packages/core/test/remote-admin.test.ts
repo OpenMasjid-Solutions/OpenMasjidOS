@@ -1049,7 +1049,7 @@ test("A STRANGER'S BODY IS COUNTED AS IT ARRIVES — even one that never says it
     });
     assert.equal(small.statusCode, 200, 'a real sign-in must pass');
     // On the masjid's network, and for a remote admin who is signed in, the
-    // dashboard's own limit applies — they upload wallpapers and paste compose files.
+    // dashboard's own limit applies — they upload a logo and paste compose files.
     const lan = await dash.inject({ method: 'POST', url: '/trpc/auth.login', headers: json, payload: big });
     assert.equal(lan.statusCode, 200);
     const remote = sessionsMod.createSession('admin', sessionsMod.currentCredential(), {

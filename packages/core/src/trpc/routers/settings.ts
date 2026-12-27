@@ -84,17 +84,12 @@ export const settingsRouter = router({
         // in the right order and refuses rather than half-switching. Accepting it
         // here as a plain field would let the UI persist a channel whose catalog we
         // have never successfully read.
-        // Presentation mirror, synced from the dashboard so apps can inherit it.
+        // Presentation mirror, synced from the dashboard so apps can inherit it. A tab from
+        // before an update may still send a wallpaper with it: ignored, never refused, so
+        // this must not become a strictObject.
         appearance: z
           .object({
             theme: z.enum(['system', 'dark', 'light']),
-            wallpaper: z.string().max(64),
-            // Served by the public appearance endpoint, so reject anything that
-            // isn't an http(s) URL (no javascript:/data:/credentialed schemes).
-            wallpaperImage: z
-              .string()
-              .max(2048)
-              .refine((v) => v === '' || /^https?:\/\//i.test(v), 'Must be an http(s) URL.'),
             accent: z.string().max(32),
             lang: z.string().max(16),
           })

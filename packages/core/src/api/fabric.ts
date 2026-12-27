@@ -12,7 +12,7 @@
  *                                 cross-origin page can't read another user's
  *                                 auth status. Bound to the calling app's identity.
  *   GET /api/public/appearance  — the dashboard's presentation prefs (theme,
- *                                 wallpaper, accent, lang) so an app can match
+ *                                 accent, lang) so an app can match
  *                                 the masjid's look. No masjid data, low
  *                                 sensitivity → public + CORS so an app's
  *                                 browser can poll it for live theme changes.
@@ -492,8 +492,10 @@ export function registerFabric(server: FastifyInstance): void {
     return {
       v: 1,
       theme: a.theme,
-      wallpaper: a.wallpaper,
-      wallpaperImage: a.wallpaperImage,
+      // There are no wallpapers. Said out loud, not left out: an app may have kept the
+      // picture it was last given, and this is what clears it.
+      wallpaper: 'none',
+      wallpaperImage: '',
       accent: a.accent,
       lang: a.lang,
       logo: hasLogo() ? '/api/public/logo' : '',
