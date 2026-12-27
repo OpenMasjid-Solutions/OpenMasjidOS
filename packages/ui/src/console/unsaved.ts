@@ -24,7 +24,10 @@ export function onUnsavedChange(listener: () => void): () => void {
   return () => void listeners.delete(listener);
 }
 
-/** Whether going there loses what was typed. A filter, a panel or an anchor in the address does not. */
+/**
+ * Whether going there loses what was typed. A filter, a panel or an anchor in the address does
+ * not: a page with a form in its panel (Alerts, Files) keeps that open and asks by itself.
+ */
 export function losesChanges(from: { pathname: string }, to: { pathname: string }): boolean {
   return anyUnsaved() && from.pathname !== to.pathname;
 }

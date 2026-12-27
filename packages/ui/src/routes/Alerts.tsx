@@ -8,7 +8,7 @@ import { trpc } from '../lib/trpc';
 import { errorText } from '../lib/errors';
 import { Button } from '../console/Button';
 import { DetailPanel } from '../console/DetailPanel';
-import { Confirm } from '../console/Dialog';
+import { Dialog } from '../console/Dialog';
 import { EmptyState } from '../console/EmptyState';
 import { FilterCheck } from '../console/FilterCheck';
 import { FilterPanel } from '../console/FilterPanel';
@@ -50,9 +50,10 @@ export function Alerts() {
   // one, as the other can be in a closed filter column.
   const [opener, setOpener] = useState<'list' | 'notice'>('list');
 
-  // The panel asks before it closes over something typed and not saved.
+  // The panel follows the address, except while something typed in it isn't saved: then it
+  // stays, and we ask. That catches the Back button too, as in Files.
   const [unsaved, setUnsaved] = useState(false);
-  const [leaving, setLeaving] = useState(false);
+  const leaving = unsaved && panel !== 'webhook';
 
   // One test over each way out that works, through the same calls their own pages make.
   const email = trpc.email.test.useMutation();
@@ -110,7 +111,7 @@ export function Alerts() {
               <button type="button" className="c-link" onClick={clearAll}>
                 {t('console.lists.clearFilters')}
               </button>
-              <button type="button" className="c-link" disabled={testing || working.length === 0} onClick={() => void sendTest()}>
+              <button type="button" className="c-link" disabled={working.length === 0} aria-disabled={testing || undefined} onClick={() => !testing && void sendTest()}>
                 {testing ? t('settings.notificationsTesting') : t('console.alerts.sendTest')}
               </button>
             </>
@@ -135,12 +136,12 @@ export function Alerts() {
         </FilterPanel>
       }
       panel={
-        panel === 'webhook' && (
+        (panel === 'webhook' || unsaved) && (
           <DetailPanel
             key="webhook"
             id="webhook"
             title={t('settings.alertsWebhook')}
-            onClose={() => (unsaved ? setLeaving(true) : closePanel())}
+            onClose={closePanel}
             tabs={[
               { id: 'webhook', label: t('settings.alertsWebhook'), icon: Webhook, content: <NotificationsPanel onDirty={setUnsaved} /> },
             ]}
@@ -182,15 +183,23 @@ export function Alerts() {
           </>
         )}
       </Loaded>
-      <Confirm
+      <Dialog
         open={leaving}
-        onClose={() => setLeaving(false)}
+        onClose={() => openPanel('webhook')}
         title={t('console.leave.title')}
-        body={t('console.leave.body')}
-        action={t('console.leave.action')}
-        danger
-        onConfirm={closePanel}
-      />
+        actions={
+          <>
+            <Button kind="quiet" onClick={() => openPanel('webhook')}>
+              {t('console.files.keepEditing')}
+            </Button>
+            <Button kind="danger" onClick={() => setUnsaved(false)}>
+              {t('console.leave.action')}
+            </Button>
+          </>
+        }
+      >
+        {t('console.leave.body')}
+      </Dialog>
     </Page>
   );
 }

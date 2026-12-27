@@ -151,6 +151,13 @@ test('closing something gives the keyboard its place back', () => {
   assert.match(src('Alerts.tsx'), /data-opens=\{opener === from \? 'webhook' : undefined\}/);
 });
 
+test('A WEBHOOK ADDRESS TYPED AND NOT SAVED IS ASKED ABOUT HOWEVER ITS PANEL IS LEFT', () => {
+  // Back and the rail change only the address, so the panel has to outlast it.
+  assert.match(src('Alerts.tsx'), /const leaving = unsaved && panel !== 'webhook';/);
+  assert.match(src('Alerts.tsx'), /\(panel === 'webhook' \|\| unsaved\) && \(\s*<DetailPanel/);
+  assert.match(src('Alerts.tsx'), /<Dialog\s+open=\{leaving\}/);
+});
+
 test('WHAT THESE PAGES SAY IS SO, STILL IS', () => {
   // A failed backup is recorded as well: the line went on saying the last one succeeded.
   const run = /backups\.runNow\.useMutation\(\{[\s\S]*?\n  \}\);/.exec(src('ScheduledBackupPanel.tsx'))![0];
