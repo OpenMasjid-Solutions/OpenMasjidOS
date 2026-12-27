@@ -57,7 +57,7 @@ same rule, so the text on a button can never belong to another accent.
 | Group | Tokens | What they are for |
 |---|---|---|
 | Surfaces | `--bg`, `--surface-1`, `--surface-2`, `--surface-3`, `--row-hover`, `--row-selected` | the page, a card or field, the top bar and tags, the chosen segment, table rows |
-| Lines | `--line`, `--line-strong`, `--control-line`, `--grid-line` | card and table outlines, a field's outline, a checkbox's, a chart's grid |
+| Lines | `--line`, `--line-strong`, `--control-line`, `--grid-line` | round a card or a table and between rows; under a table's head, round what floats and round a map tile; the edge of a field, a quiet button or a checkbox (3:1); a chart's grid |
 | Text | `--text-1` to `--text-4`, `--text-disabled` | headings and figures, body, secondary, hints; then what cannot be used |
 | Status | `--ok`, `--warn`, `--bad`, `--off`, `--caution`; `-fill`; `-solid` with `--on-solid` | text and dots; thin bars and lines; a block with white text on it |
 | Accent | `--accent`, `--accent-fill`, `--on-accent`, `--accent-soft`, `--accent-dim` | text and outlines; a filled button and its text; a chosen chip; the unlit part of a ring |

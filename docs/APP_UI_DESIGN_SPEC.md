@@ -82,98 +82,110 @@ and write the resolved value, so every selector has one thing to match on.
 
 ## 2. Tokens
 
-Define these as CSS custom properties and reference them everywhere. **Never write a raw hex in
-a component.** Transcribed from `packages/ui/src/styles/tokens.css`.
+Define these as CSS custom properties and use them everywhere. **Never write a raw hex in a
+component.** They are the dashboard's own values (`packages/ui/src/styles/tokens.css`), and
+`test/app-design-spec.test.ts` fails if this copy falls behind.
 
 ```css
 :root, [data-theme="dark"] {          /* DARK IS THE DEFAULT */
-  --color-surface:         #030D1A;   /* page background */
-  --color-surface-raised:  #0A1828;   /* cards */
-  --color-surface-overlay: #0F2040;   /* menus, popovers */
-  --color-surface-hover:   rgba(34, 211, 238, 0.07);
+  color-scheme: dark;
+  --bg: #131416;             /* the page, and a card or table with an outline */
+  --surface-1: #1d2023;      /* a field, a panel card */
+  --surface-2: #2a2d32;      /* the top bar, a tag */
+  --surface-3: #3a3f45;      /* the chosen part of a segmented control */
+  --row-hover: #1b1e21;
 
-  --color-ink:       #F4F7FB;         /* body text */
-  --color-ink-muted: #9FACC2;         /* secondary text */
-  --color-ink-faint: #5C6B83;         /* hints, timestamps */
-  --color-border:    rgba(148, 175, 210, 0.14);
+  --line: #3b4046;           /* round a card or a table, and between rows */
+  --line-strong: #565d65;    /* under a table's head, round what floats */
+  --control-line: #7f8892;   /* the edge of a field, a quiet button, a checkbox: 3:1 */
 
-  --color-primary:   #22D3EE;         /* OVERWRITTEN BY THE ACCENT — see §3 */
-  --color-btn:       #22D3EE;         /* filled-button background */
-  --color-on-primary:#00131C;         /* ink ON primary/btn */
+  --text-1: #f9fafa;         /* headings and figures */
+  --text-2: #dee0e3;         /* body */
+  --text-3: #b7bcc2;         /* secondary */
+  --text-4: #949ca6;         /* hints, times */
 
-  --color-accent:  #F59E0B;           /* warm accent, used sparingly */
-  --color-success: #34D399;
-  --color-warning: #FBBF24;
-  --color-danger:  #F87171;
-  --color-on-danger: #00131C;         /* dark ink: white on #F87171 is 2.77:1 */
-
-  --radius-card:   1rem;              /* panels, dialogs, menus */
-  --radius-button: 0.625rem;          /* controls */
+  --ok: #39cc64;  --warn: #f0a020;  --bad: #f4757a;   /* text and dots */
 }
 
 [data-theme="light"] {
-  --color-surface:         #F0F9FF;
-  --color-surface-raised:  #FFFFFF;
-  --color-surface-overlay: #E0F2FE;
-  --color-surface-hover:   rgba(2, 132, 199, 0.06);
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface-1: #f3f4f6;
+  --surface-2: #e5e8eb;
+  --surface-3: #ffffff;
+  --row-hover: #f4f6f8;
 
-  --color-ink:       #0C4A6E;
-  --color-ink-muted: #475569;
-  --color-ink-faint: #94A3B8;
-  --color-border:    rgba(2, 132, 199, 0.12);
+  --line: #ced3d9;
+  --line-strong: #a9b0b9;
+  --control-line: #7a828c;
 
-  --color-primary:   #0284C7;
-  --color-btn:       #0369A1;
-  --color-on-primary:#FFFFFF;
+  --text-1: #14171a;
+  --text-2: #2b3036;
+  --text-3: #50565e;
+  --text-4: #5f666f;
 
-  --color-accent:  #D97706;
-  --color-success: #16A34A;
-  --color-warning: #D97706;
-  --color-danger:  #DC2626;
-  --color-on-danger: #FFFFFF;         /* white passes here (4.83:1) */
+  --ok: #167a3a;  --warn: #9a5b00;  --bad: #c1272d;
+}
+
+:root {
+  /* A block with white text on it, a delete button included. The same in both themes. */
+  --ok-solid: #1f7f3e;  --warn-solid: #a5650a;  --bad-solid: #b8383e;  --on-solid: #ffffff;
+
+  --r-sm: 4px;               /* fields, buttons, tags, outlined cards */
+  --r-md: 8px;               /* panel cards, dialogs, menus */
+  --t-fast: 120ms;           /* a hover or a press */
+  --t-panel: 220ms;          /* a panel arriving */
+  --ease: cubic-bezier(.2, .8, .2, 1);
 }
 ```
 
-Note `--color-on-primary` and `--color-on-danger`. **A filled button needs ink chosen for its
-fill, not a fixed white.** Dark's danger is a light red; white on it measures 2.77:1, well under
-AA — and that is the *delete* button. This cost us a real bug; do not repeat it.
+**A filled button needs ink chosen for its fill.** Dark's `--bad` is a light red for text; white on it
+is 2.7:1, well under AA, and that is the *delete* button. Fill it with `--bad-solid` instead.
 
 ---
 
 ## 3. The accent is the admin's choice, and it moves at runtime
 
-`appearance.accent` is one of five. Each carries **its own ink**:
+`appearance.accent` is one of five, and each has its own values **in each theme**: a bright cyan that is
+right on black cannot be read on white. Each comes with its own ink.
 
-| id | primary | hover | onPrimary |
-|---|---|---|---|
-| `cyan` (default) | `#22D3EE` | `#67E8F9` | `#00131C` |
-| `teal` | `#2DD4BF` | `#5EEAD4` | `#00201B` |
-| `sky` | `#38BDF8` | `#7DD3FC` | `#001B2E` |
-| `violet` | `#A78BFA` | `#C4B5FD` | `#190B3D` |
-| `gold` | `#FBBF24` | `#FCD34D` | `#2B1B00` |
+```css
+:root, [data-theme="dark"],
+[data-accent="cyan"] { --accent: #22d3ee; --on-accent: #00131c; }
+[data-accent="teal"] { --accent: #2dd4bf; --on-accent: #00201b; }
+[data-accent="sky"] { --accent: #38bdf8; --on-accent: #001524; }
+[data-accent="violet"] { --accent: #a78bfa; --on-accent: #140a2e; }
+[data-accent="gold"] { --accent: #fbbf24; --on-accent: #241800; }
 
-```js
-const A = ACCENTS[appearance.accent] ?? ACCENTS.cyan;
-const r = document.documentElement.style;
-r.setProperty('--color-primary', A.primary);
-r.setProperty('--color-btn', A.primary);
-r.setProperty('--color-on-primary', A.onPrimary);   // ALWAYS together
+[data-theme="light"] { --accent: #0b6580; --on-accent: #ffffff; }
+[data-theme="light"][data-accent="teal"] { --accent: #0c6860; }
+[data-theme="light"][data-accent="sky"] { --accent: #0369a1; }
+[data-theme="light"][data-accent="violet"] { --accent: #6d28d9; }
+[data-theme="light"][data-accent="gold"] { --accent: #855505; }
 ```
 
-**Set the ink in the same breath as the fill, or don't set either.** Setting only the fill is
-how you get white text on gold at 1.67:1. In light mode the stylesheet's primary is a deep
-blue with white ink; swapping in a bright accent without its ink breaks every button at once.
+```js
+const root = document.documentElement.dataset;
+root.theme = resolved;              // 'dark' or 'light', never 'system'
+root.accent = appearance.accent;    // an unknown one simply stays cyan
+```
+
+Two attributes, and the stylesheet does the rest. Do not set the colours from script: the ink then has to
+be set in the same breath, and forgetting it is how you get white text on gold at 1.67:1.
+
+The accent means *"you can press this"* or *"this is the one chosen"*. It is never decoration.
 
 ---
 
 ## 4. Type
 
 ```css
---font-sans:    "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
---font-display: "Space Grotesk Variable", "Space Grotesk", var(--font-sans);
+--font: 'Inter Variable', Inter, 'Noto Naskh Arabic Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 ```
 
-Display face for headings only; body in the sans. **Self-host both** (see §8 — no CDNs).
+One face for everything, headings included, at a normal weight or 600. The dashboard's body text is 13px
+and its card titles 14px. **An app's own page may be larger**: a screen across a prayer hall or a tablet in
+a lobby is not a desk. **Self-host the font** (see §8 — no CDNs).
 
 **`font-variant-numeric: tabular-nums` on every prayer time, countdown, money amount and
 counter.** Proportional digits make a clock jitter as it ticks.
@@ -182,16 +194,16 @@ counter.** Proportional digits make a clock jitter as it ticks.
 
 ## 5. Surfaces, spacing, motion
 
-- Panels: `--color-surface-raised`, `border-radius: var(--radius-card)`, a 1px `--color-border`.
-- Controls: `--radius-button`.
-- The dashboard uses a frosted-glass treatment. **You do not have to copy it** — a solid
-  `--color-surface-raised` panel sits beside it perfectly well, and `backdrop-filter` is the
-  single most expensive thing you can put on a Raspberry Pi. If you do use it, keep it to one
-  layer and never nest it.
-- **Spring physics, not linear easing.** Cards lift on hover, buttons press.
-- Skeleton shimmer while loading, never a bare spinner.
-- Stagger a grid's entrance on first mount — **not on every data refresh.** Prayer times
-  re-render every minute; if they re-animate each time the screen never settles.
+- **The background is one flat colour**, `--bg`. No wallpaper, gradient, pattern, glow or blur.
+- **A box looks like a box.** A card or a table is `--bg` with a 1px `--line` round it, `--r-sm`. A panel
+  card inside something is `--surface-1`, `--r-md`. If a page looks bland, its lines are too weak.
+- A field, a quiet button and a checkbox have a `--control-line` edge, so people can see what to press.
+- **Very little movement.** A colour changes on a hover (`--t-fast`); a panel slides in (`--t-panel`).
+  Nothing bounces, lifts, or enters one after another.
+- While something loads, show the shape of what is coming, not a bare spinner. Never redraw what is already
+  on the screen because it was asked for again: prayer times refresh every minute, and a screen that
+  re-animates each time never settles.
+- A finger needs 44px. Rows and controls grow for one (`@media (pointer: coarse)`).
 
 ---
 

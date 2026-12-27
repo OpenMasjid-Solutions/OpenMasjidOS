@@ -361,7 +361,8 @@ Both live in memory and in one small file each, in `DATA_DIR/.records` and not i
 - The File Explorer keeps the folder private, as it does `config/` (`protectedReason`).
 - **A box runs off an SD card**, so each file is written at most once every five minutes
   (`throttledSave`) and both are bounded: a fixed number of steps for the chart, 30 days or 5,000
-  entries for the log. The cost is that the last few minutes are lost when the core is killed.
+  entries for the log. What is waiting is written
+  when the core is told to stop (`saveOnStop`), so only a power cut loses the last few minutes.
 - **What was not measured is null, and is drawn as a gap.** Never 0, and never a line across it. A
   step also says for how much of it the server was on, which is what tells "off" from "not known".
 - A Pi has no clock of its own, so nothing is thrown away because of its date alone: the chart's
@@ -543,10 +544,11 @@ progress window is told how its work ended*, below). `test/update-lock.test.ts`.
 **A core update or a restore keeps its lock until the core is replaced** (`withUpdateLock(key,
 busy, fn, { holdAfter })`, `HOLD_UNTIL_REPLACED_MS`, v0.51.2-dev.16). Both end by handing the
 core's replacement to a detached helper and returning, and the lock used to go with the
-return. But the old core runs on for about twelve seconds after that: the helper sleeps two,
-then `compose up --force-recreate` stops the old container with compose's ten-second timeout,
-which the core sits out in full — it is Node as PID 1 with no SIGTERM handler, so the signal is
-ignored and only the kill ends it. A review used that gap: pressing Update again launched
+return. But the old core runs on for a few seconds after that: the helper sleeps two, then
+`compose up --force-recreate` stops the old container. (It was about twelve when this was
+written: Node as PID 1 ignores a signal nobody handles, so the core sat out compose's ten-second
+timeout until it was killed. Now `saveOnStop` in `util/json-store.ts` writes the activity log
+and the stats history, then stops at once.) A review used that gap: pressing Update again launched
 helper after helper (three in its probe), and a restore accepted there was cut off by the
 replacement with one app's data half put back and every app left stopped. So `holdAfter(result)`
 keeps the key in `inFlight` for that many milliseconds once `fn` resolves — `runUpdate` for
@@ -559,7 +561,7 @@ minutes — released by an unref'd timer (`__releaseHeldLocksForTests` ends it i
   failed leaves the old core running, and nothing inside that core can tell a failed
   replacement from a slow one. Unbounded, that would refuse every update and restore — and,
   after a restore, every change on the dashboard (next section) — until someone restarted the
-  box by hand. Five minutes is far past the twelve seconds and short enough that a failed
+  box by hand. Five minutes is far past those few seconds and short enough that a failed
   restart costs little.
 - *Why never after a failure?* A throw, `unchanged`, or a restore that ends `not-restarted` or
   `restored-not-restarted` means no helper is replacing the core. Nothing is coming, and holding

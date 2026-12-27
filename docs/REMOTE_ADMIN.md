@@ -448,7 +448,7 @@ finished. Nothing was changed.*, or *OpenMasjidOS is being updated right now. Pl
 app once it has finished. Nothing was changed.* Two different apps can still be updated at once.
 
 Each counts as under way **until OpenMasjidOS has actually restarted**, not just until it has
-handed the restart over: the old OpenMasjidOS goes on running for about twelve seconds after that,
+handed the restart over: the old OpenMasjidOS goes on running for a few seconds after that,
 and work started in those seconds used to be cut off by the restart. In those last moments,
 whatever is held back says so plainly — *OpenMasjidOS is restarting to finish an update. Please
 try again in a minute or two. Nothing was changed.*, or *OpenMasjidOS is restarting to finish
@@ -1536,9 +1536,9 @@ the restore off part-way and left every app stopped.
 milliseconds more keep the key held, released by an `unref`'d timer; a failure (a throw) never
 holds. `runUpdate` holds for `restarting`, `runRestore` for `restarting` and
 `restarting-with-problems`, each for `HOLD_UNTIL_REPLACED_MS` (5 minutes). The old core goes on
-running for about 12 seconds after handing its replacement to the helper — the helper's
-`sleep 2`, then compose's 10-second stop timeout, because the core runs `node` as PID 1 (the
-image's entrypoint) with no SIGTERM handler, so the signal is ignored — and releasing the lock at
+running for a few seconds after handing its replacement to the helper — about 12 when a review
+found this, because the core ignored the signal to stop until it was killed; since then it saves
+its history and stops at once (`saveOnStop`) — and releasing the lock at
 the hand-off accepted a restore, an app update or a second core update in that gap, which the
 replacement then killed part-way: a review launched three helpers at once, and cut a restore off
 with one app's data half put back and every app left stopped. The new core starts with no locks,
