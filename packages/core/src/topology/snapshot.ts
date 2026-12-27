@@ -23,7 +23,7 @@ const MAX_LINK_URL = 300;
  * and the ones that turn the direction of the text around them become spaces: escaping HTML
  * does nothing about either. What is left has to be something a person can see.
  */
-const text = (max: number) =>
+export const text = (max: number) =>
   z
     .string()
     .transform((s) => s.replace(/[\p{Cc}\u202A-\u202E\u2066-\u2069]/gu, ' ').trim().slice(0, max))

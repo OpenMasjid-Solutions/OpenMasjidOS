@@ -173,7 +173,7 @@ test('IT STAYS THE SAME SIZE FOR EVER', () => {
     const h = fresh();
     for (let t = T0; t < T0 + 40 * DAY; t += MINUTE) {
       clock.mock.mockImplementation(() => t - T0);
-      h.recordStats(snap({ memUsed: 33.3 }), t);
+      h.recordStats(snap({ memUsed: 33.3 }), t, [1234, 7, 1, 8, 4, 4]);
       mock.timers.tick(MINUTE);
     }
     const now = T0 + 40 * DAY - 1;
@@ -182,7 +182,7 @@ test('IT STAYS THE SAME SIZE FOR EVER', () => {
     const saved = JSON.parse(fs.readFileSync(FILE, 'utf8')) as { steps: Record<string, unknown[]> };
     assert.deepEqual(Object.values(saved.steps).map((s) => s.length), [60, 288, 168, 180]);
     const bytes = fs.statSync(FILE).size;
-    assert.ok(bytes < 40_000, `${bytes} bytes`);
+    assert.ok(bytes < 55_000, `${bytes} bytes`);
   } finally {
     clock.mock.restore();
     mock.timers.reset();
@@ -245,6 +245,7 @@ test('A DAMAGED OR FOREIGN FILE NEVER STOPS THE START, AND IS NOT BELIEVED', () 
   ]) assert.deepEqual(read(text), [], text.slice(0, 60));
   for (const bad of [
     null, 'x', [], [m, 1], [...good, 1], [m, 0, 0, 0, 0, 0, 0, 0], [m, 2, 0, 0, 0, 0, 0, 0], [m, 1, 2000, 1, 0, 0, 0, 0],
+    [...good, 0, 0, 1, 1, 1], [...good, 70_000, 1, 0, 1, 1, 1], [...good, 0, 0, 2, 1, 1, 1], [...good, 0, 0, 1, 1, 2, 1], [...good, 0, 0, 1, 1, null, 1],
     [m, 1, 1, 0, 0, 0, 0, 0], [m, 1, -5, 1, 0, 0, 0, 0], [m, 1, 1.5, 1, 0, 0, 0, 0], [m + 0.5, 1, 0, 0, 0, 0, 0, 0], ['1', 1, 0, 0, 0, 0, 0, 0],
   ]) {
     const points = read(file({ first: m - 1, steps: { '1h': [[m - 1, 1, 100, 1, 0, 0, 0, 0], bad] } }));
