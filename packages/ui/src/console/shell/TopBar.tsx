@@ -17,6 +17,7 @@ import { Menu, MenuItem, MenuRule } from '../Menu';
 import { Tip } from '../Tip';
 import { AppTabs } from './AppTabs';
 import { usePages } from './pages';
+import { Search } from './Search';
 
 interface TopBarProps {
   onSignedOut: () => void;
@@ -44,6 +45,7 @@ export function TopBar({ onSignedOut, updateCount, updatesOpen, onUpdates, updat
       </Link>
       <AppTabs />
       <div className="c-tray">
+        <Search />
         <Clock />
         {windows.length > 0 && (
           <Menu trigger={<IconButton icon={AppWindow} label={t('console.shell.openWindows')} className="c-roundbtn" />}>

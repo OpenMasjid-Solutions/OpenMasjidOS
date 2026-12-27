@@ -52,7 +52,7 @@ span.store-card__state { display: flex; align-items: center; gap: var(--gap); }
 .store-check .c-check input { margin-block-start: 1px; }
 .store-check .store-hint { display: block; }
 .store-port { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); min-block-size: 40px; }
-.store-port .c-input { inline-size: 96px; border-color: var(--line-strong); background: var(--bg); }
+.store-port .c-input { inline-size: 96px; background: var(--bg); }
 
 /* ── Files ─────────────────────────────────────────────── */
 .files-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); min-inline-size: 0; overflow-wrap: anywhere; }

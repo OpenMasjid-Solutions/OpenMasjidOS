@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentPropsWithoutRef, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
+import { useRef, useState, useSyncExternalStore, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeftToLine, SlidersHorizontal, X } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { IconButton } from './Button';
 import { SearchField } from './fields';
-import { textBox, useEscape } from './useEscape';
+import { useEscape } from './useEscape';
 
 interface FilterPanelProps {
   /** Which page it is, to remember whether it was left open. */
@@ -47,7 +46,6 @@ export function FilterPanel({ id, lead, search, children, links }: FilterPanelPr
   if (!phone && sheet) setSheet(false);
   const open = phone ? sheet : column;
   const handle = useRef<HTMLButtonElement>(null);
-  const searchBox = useRef<HTMLInputElement>(null);
 
   function show(next: boolean) {
     if (phone) return setSheet(next);
@@ -64,23 +62,6 @@ export function FilterPanel({ id, lead, search, children, links }: FilterPanelPr
     handle.current?.focus();
   });
 
-  // "/" goes to the search from anywhere on the page.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
-      if (!searchBox.current || textBox(e)) return;
-      if (document.querySelector('[role=dialog], [role=alertdialog], [role=menu]')) return;
-      // Hidden with the rest of the page: on a phone the detail panel covers it all.
-      if (getComputedStyle(handle.current!).visibility === 'hidden') return;
-      e.preventDefault();
-      // Drawn first: a closed column can't take the focus.
-      if (!open) flushSync(() => show(true));
-      searchBox.current.focus({ preventScroll: true });
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
   return (
     <aside className="c-filters" data-open={open} aria-label={t('console.lists.filters')}>
       <IconButton
@@ -94,7 +75,7 @@ export function FilterPanel({ id, lead, search, children, links }: FilterPanelPr
       <div className="c-filters__body">
         <div className="c-filters__scroll">
           {lead}
-          {search && <SearchField ref={searchBox} {...search} />}
+          {search && <SearchField {...search} />}
           {children}
         </div>
         {links && <div className="c-filters__links">{links}</div>}

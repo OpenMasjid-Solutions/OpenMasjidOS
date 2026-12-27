@@ -1,0 +1,56 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (C) 2026 OpenMasjid-Solutions */
+/* search.css — the search in the top bar: a round button, a box where there is room for one,
+   and what either of them opens. */
+
+.c-find__open > :not(.c-icon) { display: none; }
+@media (min-width: 1200px) and (pointer: fine) {
+  .c-tray .c-find__open {
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+    inline-size: 200px;
+    block-size: var(--control-h);
+    padding-inline: var(--gap);
+    border: 1px solid var(--line-strong);
+    background: var(--bg);
+    color: var(--text-3);
+  }
+  .c-tray .c-find__open:hover:not(:disabled) { background: var(--bg); color: var(--text-1); }
+  .c-find__open::before { content: none; }
+  .c-find__open > :not(.c-icon) { display: block; }
+}
+.c-find__open kbd { margin-inline-start: auto; padding-inline: calc(var(--gap) * .75); border: 1px solid var(--line-strong); border-radius: var(--r-xs); font: var(--fs-mini)/1.5 var(--font); }
+
+/* Named with the dialog's own classes, to win over them. It hangs from the top, so it stays put while the list grows. */
+.c-scrim.c-find__scrim { align-items: start; padding-block-start: calc(var(--topbar-h) + var(--gap)); }
+.c-dialog.c-find { display: flex; flex-direction: column; inline-size: min(600px, 100%); padding: 0; overflow: hidden; }
+.c-find__bar { display: flex; align-items: center; gap: var(--gap); padding-inline: var(--pad) var(--gap); }
+.c-find__bar input {
+  flex: 1;
+  min-inline-size: 0;
+  block-size: calc(var(--control-h) + var(--pad));
+  color: var(--text-1);
+  font-size: var(--fs-app); /* A phone zooms in on a box with smaller letters. */
+}
+.c-find__bar input::placeholder { color: var(--text-4); opacity: 1; }
+/* A line under the bar instead of a ring: the ring is for the result that Enter opens. */
+.c-find__bar input:focus-visible { outline: none; }
+.c-find__bar:has(input:focus-visible) { box-shadow: inset 0 -2px var(--accent); }
+
+/* Half the window: on a phone the rest is its keyboard. */
+.c-find__list { max-block-size: 50vh; max-block-size: 50dvh; padding: var(--gap); border-block-start: 1px solid var(--line); overflow-y: auto; scrollbar-width: thin; }
+.c-find__title { padding: var(--gap); color: var(--text-4); font-size: var(--fs-small); font-weight: 600; }
+.c-find__row { display: flex; align-items: stretch; }
+.c-find__option { display: flex; align-items: center; gap: var(--pad); min-block-size: 44px; padding: calc(var(--gap) / 2) var(--gap); border-radius: var(--r-sm); scroll-margin-block: calc(var(--gap) * 5); cursor: pointer; }
+.c-find__option:hover { background: var(--surface-1); }
+.c-find__option[aria-selected='true'] { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--row-selected); }
+.c-find__option:not(.c-find__map) { flex: 1; min-inline-size: 0; }
+.c-find__option > :is(.c-icon, .app-icon) { inline-size: 20px; block-size: 20px; flex: none; }
+.c-find__option .app-icon { border-radius: var(--r-xs); font-size: var(--fs-mini); }
+.c-find__option > span { min-inline-size: 0; color: var(--text-1); overflow-wrap: anywhere; }
+.c-find__option small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--text-4); font-size: var(--fs-small); }
+.c-find__map { flex: none; gap: calc(var(--gap) * .75); color: var(--text-3); font-size: var(--fs-small); }
+.c-find__map > .c-icon { inline-size: 16px; block-size: 16px; }
+.c-find__note { padding: var(--pad); border-block-start: 1px solid var(--line); }
+.c-find__note + .c-find__note { padding-block-start: 0; border: 0; }

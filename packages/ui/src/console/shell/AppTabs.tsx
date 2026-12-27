@@ -5,12 +5,12 @@ import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { EllipsisVertical } from 'lucide-react';
-import { AppIcon } from '../../components/AppIcon';
 import { launchApp } from '../../lib/apps';
 import { cn } from '../../lib/cn';
 import { prefsStore, usePrefs } from '../../lib/prefs';
 import { trpc } from '../../lib/trpc';
 import type { InstalledApp } from '../../lib/types';
+import { appIcon } from '../appIcon';
 import { IconButton } from '../Button';
 import { pageDir } from '../dir';
 import { Menu, MenuItem } from '../Menu';
@@ -85,6 +85,10 @@ export function AppTabs() {
 
   const label = (app: InstalledApp) =>
     app.running ? shortName(app.name) : t('console.shell.appOff', { name: shortName(app.name) });
+  const symbol = (app: InstalledApp) => {
+    const Icon = appIcon(app.id);
+    return <Icon size={20} strokeWidth={1.5} aria-hidden />;
+  };
   const dot = (app: InstalledApp) => <i className={cn('c-dot', app.running && 'c-dot--ok')} aria-hidden />;
 
   return (
@@ -138,7 +142,7 @@ export function AppTabs() {
               }}
               onDragEnd={() => setDragId(null)}
             >
-              <AppIcon app={app} size={20} />
+              {symbol(app)}
               {dot(app)}
             </button>
           </Tip>
@@ -158,7 +162,7 @@ export function AppTabs() {
             <div className="c-menu__scroll">
               {rest.map((app) => (
                 <MenuItem key={app.id} onSelect={() => launchApp(app, navigate)}>
-                  <AppIcon app={app} size={20} />
+                  {symbol(app)}
                   <bdi>{label(app)}</bdi>
                   {dot(app)}
                 </MenuItem>

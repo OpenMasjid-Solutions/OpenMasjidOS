@@ -64,7 +64,7 @@ body:has(.c-shell) .scene { display: none; }
 
 /* ── Top bar ───────────────────────────────────────────── */
 .c-topbar { grid-area: top; position: relative; z-index: 30; display: flex; align-items: stretch; }
-.c-topbar.console { background: var(--surface-2); }
+.c-topbar.console { border-block-end: 1px solid var(--line); background: var(--surface-2); }
 /* The bar is the height of its links, so a ring outside them would be cut off. */
 .c-topbar a:focus-visible, .c-topbar .c-apptab:focus-visible { outline-offset: -2px; }
 .c-masjid { display: flex; align-items: center; gap: var(--gap); max-inline-size: 220px; padding-inline: calc(var(--gap) * 2); color: var(--text-1); }
@@ -87,7 +87,7 @@ body:has(.c-shell) .scene { display: none; }
   white-space: nowrap;
 }
 .c-topbar .c-apptab:hover:not(:disabled) { background: color-mix(in srgb, var(--bg) 40%, transparent); }
-.c-topbar .c-apptab--on, .c-topbar .c-apptab--on:hover:not(:disabled) { background: var(--bg); color: var(--accent); font-size: var(--fs-app); }
+.c-topbar .c-apptab--on, .c-topbar .c-apptab--on:hover:not(:disabled) { margin-block-end: -1px; /* over the bar's line: it is part of the page */ background: var(--bg); color: var(--accent); font-size: var(--fs-app); }
 .c-apptab--dragging { opacity: .4; }
 .c-apptab--wait { pointer-events: none; }
 .c-apptab--wait > .c-skel__bar { inline-size: 20px; block-size: 20px; border-radius: var(--r-xs); }
@@ -169,6 +169,7 @@ body:has(.c-shell) .scene { display: none; }
   flex-direction: column;
   inline-size: min(var(--panel-w), 100%);
   min-block-size: 0;
+  border-inline-start: 1px solid var(--line-strong);
   box-shadow: var(--shadow-panel);
   transform: translateX(110%);
   visibility: hidden;
