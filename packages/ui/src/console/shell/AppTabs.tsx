@@ -79,7 +79,7 @@ export function AppTabs() {
   };
 
   const label = (app: InstalledApp) =>
-    app.running ? shortName(app) : t('console.shell.appOff', { name: shortName(app) });
+    app.running || app.unread ? shortName(app) : t('console.shell.appOff', { name: shortName(app) });
   const dot = (app: InstalledApp) => <i className={cn('c-dot', app.running && 'c-dot--ok')} aria-hidden />;
 
   return (
