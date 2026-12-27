@@ -488,7 +488,7 @@ POST /fabric/giving/stats          ← on your app's own web port
   v: 1,
   currency: string,      // lower case, "usd"
   testMode: boolean,     // your payments are on test keys: the chart says "Test mode"
-  todayMinor: number,    // whole minor units (cents), after refunds, so it can be below zero
+  todayMinor: number,    // in the units Stripe uses (cents; whole yen for JPY), after refunds, so it can be below zero
   monthMinor: number,
   series: [{ at: string, totalMinor: number, count: number }],  // at: ISO 8601, the start of the step
 }
