@@ -526,3 +526,39 @@ test('when emailed codes cannot be used, the panel is told WHICH is missing — 
   const panel = fs.readFileSync(path.join(__dirname, '..', '..', 'ui', 'src', 'components', 'TwoFactorPanel.tsx'), 'utf8');
   assert.match(panel, /s\.emailMissing === 'address'\s*\? t\('settings\.twoFactor\.emailNoAddress'\)\s*: t\('settings\.twoFactor\.emailUnavailable'\)/);
 });
+
+// ── a typing mistake is not a sign-out ─────────────────────────────────────
+
+test('A MISTYPED PASSWORD OR CODE DOES NOT READ AS SIGNED OUT, so the dashboard keeps its key for the next try', async () => {
+  const UI = path.join(__dirname, '..', '..', 'ui', 'src');
+  const { isSignedOut } = req(path.join(UI, 'lib', 'errors.ts')) as typeof import('../../ui/src/lib/errors');
+  /** A refusal as the browser gets it. */
+  const refusal = (call: Promise<unknown>) =>
+    call.then(
+      () => assert.fail('it was let through'),
+      (e: { code: string; message: string }) => ({ message: e.message, data: { code: e.code } }),
+    );
+  const caller = signedIn();
+  await enrol(caller);
+
+  const typos = {
+    'change password': () => caller.changePassword({ currentPassword: WRONG, newPassword: 'another-long-password' }),
+    'two-step, password': () => caller.twoFactor.disable({ password: WRONG, code: '000000' }),
+    'two-step, code': () => caller.twoFactor.disable({ password: PASSWORD, code: '000000' }),
+    'two-step, no code': () => caller.twoFactor.disable({ password: PASSWORD }),
+  };
+  for (const [what, call] of Object.entries(typos)) {
+    const e = await refusal(call());
+    assert.equal(e.data.code, 'UNAUTHORIZED', `${what}: precondition`);
+    assert.equal(isSignedOut(e), false, `${what}: the dashboard would drop its key and refuse the next, right one`);
+  }
+
+  // What really is a sign-out still is one: no session, and a session without its key.
+  const { token } = sessions.createSession('admin', sessions.currentCredential());
+  for (const ctx of [{ username: null, sessionToken: null, csrf: null }, { username: 'admin', sessionToken: token, csrf: 'not-the-key' }]) {
+    const e = await refusal(authRouter.createCaller(ctx as never).twoFactor.status());
+    assert.equal(isSignedOut(e), true, JSON.stringify(ctx.username));
+  }
+  // The rule is only worth something where the key is dropped.
+  assert.match(fs.readFileSync(path.join(UI, 'App.tsx'), 'utf8'), /if \(!isSignedOut\(err\)\) return;\s*clearCsrf\(\);/);
+});

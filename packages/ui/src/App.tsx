@@ -6,6 +6,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { trpc } from './lib/trpc';
 import { makeTrpcClient } from './lib/trpcClient';
+import { isSignedOut } from './lib/errors';
 import { clearCsrf } from './lib/session';
 import { SceneBackground } from './components/SceneBackground';
 import { ToastProvider } from './components/ToastProvider';
@@ -52,21 +53,13 @@ const router = createBrowserRouter([
   },
 ]);
 
-// True when a tRPC error means "not signed in" (expired session, or a missing/
-// stale dashboard key). We read a couple of shapes the client may expose.
-function isUnauthorized(err: unknown): boolean {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TRPCClientError shape isn't statically known here
-  const e = err as any;
-  return e?.data?.code === 'UNAUTHORIZED' || e?.shape?.data?.code === 'UNAUTHORIZED';
-}
-
 export function App() {
   const [queryClient] = useState(() => {
     const holder: { qc?: QueryClient } = {};
     // On any "not signed in" response, drop the dashboard key and re-check auth
     // so the gate falls back to the login screen instead of showing dead data.
     const onError = (err: unknown) => {
-      if (!isUnauthorized(err)) return;
+      if (!isSignedOut(err)) return;
       clearCsrf();
       holder.qc?.invalidateQueries({
         predicate: (q) => {
