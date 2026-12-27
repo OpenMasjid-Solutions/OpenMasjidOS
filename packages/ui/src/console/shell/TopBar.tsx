@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import type { RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { DropdownMenu } from 'radix-ui';
@@ -13,8 +13,10 @@ import { prefsStore, usePrefs } from '../../lib/prefs';
 import { clearCsrf } from '../../lib/session';
 import { trpc } from '../../lib/trpc';
 import { IconButton } from '../Button';
+import { Confirm } from '../Dialog';
 import { Menu, MenuItem, MenuRule } from '../Menu';
 import { Tip } from '../Tip';
+import { anyUnsaved } from '../unsaved';
 import { AppTabs } from './AppTabs';
 import { usePages } from './pages';
 import { Search } from './Search';
@@ -109,27 +111,39 @@ function AccountMenu({ onSignedOut }: { onSignedOut: () => void }) {
       onSignedOut();
     },
   });
+  const [asking, setAsking] = useState(false);
 
   return (
-    <Menu trigger={<IconButton icon={User} label={t('profile.menu')} className="c-roundbtn" />}>
-      <MenuItem icon={isDark ? Sun : Moon} onSelect={() => prefsStore.patch({ theme: isDark ? 'light' : 'dark' })}>
-        {isDark ? t('profile.lightMode') : t('profile.darkMode')}
-      </MenuItem>
-      <MenuItem icon={Sparkles} onSelect={() => windows.open(changelogWindowOptions(t('changelog.title')))}>
-        {t('changelog.open')}
-      </MenuItem>
-      <MenuItem icon={Settings} onSelect={() => navigate('/settings')}>
-        {t('profile.settings')}
-      </MenuItem>
-      <MenuRule />
-      <MenuItem icon={LogOut} onSelect={() => logout.mutate()}>
-        {t('profile.signOut')}
-      </MenuItem>
-      {version && (
-        <div className="c-menu__foot">
-          <bdi dir="ltr">OpenMasjidOS v{version}</bdi>
-        </div>
-      )}
-    </Menu>
+    <>
+      <Menu trigger={<IconButton icon={User} label={t('profile.menu')} className="c-roundbtn" />}>
+        <MenuItem icon={isDark ? Sun : Moon} onSelect={() => prefsStore.patch({ theme: isDark ? 'light' : 'dark' })}>
+          {isDark ? t('profile.lightMode') : t('profile.darkMode')}
+        </MenuItem>
+        <MenuItem icon={Sparkles} onSelect={() => windows.open(changelogWindowOptions(t('changelog.title')))}>
+          {t('changelog.open')}
+        </MenuItem>
+        <MenuItem icon={Settings} onSelect={() => navigate('/settings')}>
+          {t('profile.settings')}
+        </MenuItem>
+        <MenuRule />
+        <MenuItem icon={LogOut} onSelect={() => (anyUnsaved() ? setAsking(true) : logout.mutate())}>
+          {t('profile.signOut')}
+        </MenuItem>
+        {version && (
+          <div className="c-menu__foot">
+            <bdi dir="ltr">OpenMasjidOS v{version}</bdi>
+          </div>
+        )}
+      </Menu>
+      <Confirm
+        open={asking}
+        onClose={() => setAsking(false)}
+        title={t('console.leave.signOutTitle')}
+        body={t('console.leave.body')}
+        action={t('console.leave.signOutAction')}
+        danger
+        onConfirm={() => logout.mutate()}
+      />
+    </>
   );
 }

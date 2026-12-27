@@ -1056,7 +1056,9 @@
     "leave": {
       "title": "Leave without saving?",
       "body": "The changes you made on this page haven't been saved, and will be lost.",
-      "action": "Leave without saving"
+      "action": "Leave without saving",
+      "signOutTitle": "Sign out without saving?",
+      "signOutAction": "Sign out without saving"
     },
     "shell": {
       "skip": "Skip to the page",

@@ -96,6 +96,16 @@ test('signing out forgets the dashboard key before anything else is told', () =>
   assert.match(src, /auth\.logout\.useMutation\(\{\s*onSettled: \(\) => \{\s*clearCsrf\(\);\s*onSignedOut\(\);/);
 });
 
+test('SIGNING OUT WITH SOMETHING UNSAVED ASKS FIRST, and with nothing unsaved it does not', () => {
+  const src = read('console', 'shell', 'TopBar.tsx');
+  assert.match(src, /icon=\{LogOut\} onSelect=\{\(\) => \(anyUnsaved\(\) \? setAsking\(true\) : logout\.mutate\(\)\)\}/);
+  assert.match(src, /<Confirm\s+open=\{asking\}[\s\S]*?signOutTitle[\s\S]*?onConfirm=\{\(\) => logout\.mutate\(\)\}/);
+  assert.equal(src.split('logout.mutate').length, 3, 'no other way to sign out');
+  // Settings, Files' editor and the webhook in Alerts say so through their SaveBar, which console-shared.test.ts holds to it.
+  for (const f of [['components', 'FileViewer.tsx'], ['routes', 'settings', 'NotificationsPanel.tsx']]) assert.match(read(...f), /<SaveBar\s+dirty=\{/);
+  assert.match(read('routes', 'StoreCustom.tsx'), /typed \? markUnsaved\(\) : undefined/);
+});
+
 test('the windows belong to the sign-in, and nothing in the shell is drawn over them', () => {
   const src = read('console', 'shell', 'ConsoleShell.tsx');
   const [open, grid, windows, close] = ['<WindowsProvider>', "<div className={cn('c-shell',", '<WindowManager />', '</WindowsProvider>'].map((s) => src.indexOf(s));
