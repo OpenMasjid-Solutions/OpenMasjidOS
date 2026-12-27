@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * The console's Devices and Apps pages: what they work out for themselves, and the app actions that must stay reachable.
+ * The console's Devices, Apps and Activity pages: what they work out for themselves, and the app actions that must stay reachable.
  * In the core's suite because packages/ui has no test runner.
  */
 import { test } from 'node:test';
@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { ACTIVITY, ACTIVITY_CATEGORIES } from '../src/activity/events';
 import { topologyEveryState, topologyFixture } from './fixtures/topology';
 
 const req = createRequire(__filename);
@@ -257,4 +258,93 @@ test('nobody is told to pin an app to a dock that is no longer there', () => {
   const en = JSON.parse(read('lib', 'i18n', 'en.json')) as { actions: Record<string, string> };
   assert.equal(en.actions.pin, 'Pin to top bar');
   assert.equal(en.actions.unpin, 'Remove from top bar');
+});
+
+// ---- The Activity page, and what an app is using -------------------------------------------
+
+const { CATEGORIES, IMPORTANCE, eventWords, everyPage, pieces, timeWords, toCsv } = req(
+  path.join(UI, 'lib', 'activity-rows.ts'),
+) as typeof import('../../ui/src/lib/activity-rows');
+const i18n = (req('i18next') as typeof import('i18next').default).createInstance();
+void i18n.init({
+  lng: 'en',
+  initImmediate: false,
+  resources: { en: { translation: JSON.parse(read('lib', 'i18n', 'en.json')) } },
+  interpolation: { escapeValue: false },
+});
+const t = (key: string, params?: object) => i18n.t(key, params as Record<string, unknown>) as string;
+const words = (event: string, params: Record<string, string | number>) => {
+  const { name, says } = eventWords({ event, params } as Parameters<typeof eventWords>[0], t);
+  return { name, says, text: pieces(says).join('') };
+};
+
+test('EVERYTHING THE ACTIVITY LOG CAN WRITE DOWN HAS WORDS, with and without what may be missing', () => {
+  const always = { app: 'OpenMasjid Clock', alert: 'Reader offline', where: 'here' };
+  const all = { ...always, version: '1.2', from: '1.1', to: '1.2', where: 'outside' };
+  for (const event of Object.keys(ACTIVITY)) {
+    const known = event === 'system.updated' ? [all] : [always, all, { ...always, to: '1.2' }];
+    for (const params of known) {
+      const { name, says } = words(event, params);
+      assert.ok(name && says && !/console\.|\{\{/.test(name + says), `${event}: ${name} / ${says}`);
+    }
+  }
+  for (const key of [...Object.values(CATEGORIES), ...Object.values(IMPORTANCE)]) assert.ok(i18n.exists(key), key);
+  assert.deepEqual(Object.keys(CATEGORIES).sort(), [...ACTIVITY_CATEGORIES].sort());
+  assert.equal(words('app.updated', all).text, 'OpenMasjid Clock was updated to 1.2, from 1.1.');
+});
+
+test('what happened again and was not written twice says how many times', () => {
+  const p = { app: 'OpenMasjid Clock', alert: 'Reader offline', where: 'outside', count: 3 };
+  for (const event of ['app.crashed', 'app.alert', 'system.started', 'account.failed']) {
+    assert.match(words(event, p).text, /\b3 times\b/, event);
+    assert.doesNotMatch(words(event, { ...p, count: 1 }).text, /times|\b1\b/, event);
+  }
+});
+
+test('AN EVENT THIS PAGE DOES NOT KNOW, from a newer server, does not take it down', () => {
+  assert.equal(words('weather.rain', { mm: 4 }).name, 'Something new');
+});
+
+test('A NAME FROM AN APP STAYS A NAME: it can’t end its own mark, or call up our words', () => {
+  const name = 'A\u2069 b $t(common.close)';
+  assert.deepEqual(pieces(words('app.alert', { app: name, alert: 'x' }).says), ['', 'A b $t(common.close)', ': ', 'x', '']);
+});
+
+test('THE SAVED FILE IS SAFE IN A SPREADSHEET: a cell that starts like a sum is text', () => {
+  const file = toCsv([['a "b", c', 'مسجد'], ['=1+1', '+1'], ['-1', '@x'], ['\tx', 'fine=1']]);
+  assert.equal(file, '\uFEFF"a ""b"", c","مسجد"\r\n"\'=1+1","\'+1"\r\n"\'-1","\'@x"\r\n"\'\tx","fine=1"\r\n');
+});
+
+test('the whole log is read, page after page, and a server that never says it is over is not asked for ever', async () => {
+  type Page = Awaited<ReturnType<Parameters<typeof everyPage>[0]>>;
+  const pages: Record<string, unknown> = { first: { items: [1, 2], next: 'b' }, b: { items: [3], next: 'c' }, c: { items: [4] } };
+  assert.deepEqual(await everyPage(async (cursor) => pages[cursor ?? 'first'] as Page), [1, 2, 3, 4]);
+  let asked = 0;
+  const endless = (n: number) => async () => (asked++, { items: Array(n).fill(0), next: 'more' }) as unknown as Page;
+  assert.equal((await everyPage(endless(500))).length, 5000);
+  assert.equal(asked, 10);
+  await everyPage(endless(0));
+  assert.equal(asked, 11);
+});
+
+test('a time is in the reader’s clock and zone, with its day unless that is today', () => {
+  const at = new Date('2026-03-02T21:05:00Z');
+  const kuwait = timeWords(true, 'Asia/Kuwait'); // the next day there
+  assert.match(kuwait.short(at, kuwait.day(at)), /^00[:.]05$/);
+  assert.match(kuwait.short(at, 'another day'), /3.*00[:.]05|00[:.]05.*3/);
+  assert.match(kuwait.full(at), /2026/);
+  const utc = timeWords(false, 'UTC');
+  assert.match(utc.short(at, utc.day(at)), /^9[:.]05/);
+  assert.ok(timeWords(true, 'Mars/Olympus').full(at), 'a zone the browser doesn’t know');
+});
+
+test('WHAT AN APP IS USING IS NEVER 0 FOR WANT OF AN ANSWER, and Docker is not asked for a page nobody sees', () => {
+  const page = read('routes', 'Apps.tsx');
+  assert.match(page, /apps\.usage\.useQuery\(undefined, \{ refetchInterval: 10_000 \}\)/);
+  assert.match(page, /if \(value != null\) return[\s\S]{0,200}console\.apps\.notReported/);
+});
+
+test('an app’s logs have an address, and the activity page uses it', () => {
+  assert.match(read('routes', 'Activity.tsx'), /to=\{`\/apps\?panel=\$\{encodeURIComponent\(app\.id\)\}&tab=logs`\}/);
+  assert.match(read('routes', 'Apps.tsx'), /useListUrl\(\{ \.\.\.FILTERS, tab: \['logs'\] \}\)/);
 });
