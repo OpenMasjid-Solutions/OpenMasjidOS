@@ -352,6 +352,28 @@ alert, which is the cheaper mistake. And state is **persisted**, unlike the upda
 tracking: "an update is pending" stays true and is safe to recompute, whereas a
 chargeback is a one-shot event that would re-alert on every restart.
 
+## What the machine remembers about itself: `.records`
+The dashboard's chart (`stats/history.ts`) and its Activity page (`activity/store.ts`) need a memory.
+Both live in memory and in one small file each, in `DATA_DIR/.records` and not in `config/`:
+
+- They are about THIS machine. A backup does not carry them, and a restore, which replaces `config/`
+  whole, keeps this machine's own rather than putting another's past in its place.
+- The File Explorer keeps the folder private, as it does `config/` (`protectedReason`).
+- **A box runs off an SD card**, so each file is written at most once every five minutes
+  (`throttledSave`) and both are bounded: a fixed number of steps for the chart, 30 days or 5,000
+  entries for the log. The cost is that the last few minutes are lost when the core is killed.
+- **What was not measured is null, and is drawn as a gap.** Never 0, and never a line across it. A
+  step also says for how much of it the server was on, which is what tells "off" from "not known".
+- A Pi has no clock of its own, so nothing is thrown away because of its date alone: the chart's
+  steps go by count, and the log drops nothing for its age in the first hour after a start.
+
+**The activity log holds what happened, never what was said.** An entry is one of a fixed list of
+events (`activity/events.ts`) and an app's name, an alert's label or a version, so the words are the
+dashboard's and can be translated. An alert an app raises is written down by the label in its
+manifest: its own title and text name donors and families, and are not. A sign-in says "here" or
+"outside", never who, what was typed, or an address. Sign-ins are watched through two of tRPC's own
+options (`activity/sign-ins.ts`), so the sign-in code knows nothing of the log.
+
 ## Boot must degrade, never exit
 The daemon runs under `restart: unless-stopped` on hardware that may be mounted on a
 wall, so a boot failure is not a crash — it is a crash-*loop*, with no dashboard
