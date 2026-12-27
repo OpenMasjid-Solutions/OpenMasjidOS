@@ -1212,6 +1212,12 @@
         "byHand": "Changed by hand",
         "byHandUntil": "Changed by hand until {{time}}"
       },
+      "next": {
+        "none": "Nothing planned this week",
+        "shows": "{{time}}: {{what}}",
+        "off": "{{time}}: turns off",
+        "why": "{{change}}. {{why}}"
+      },
       "when": {
         "everyDay": "Every day",
         "from": "{{days}}, from {{start}}",

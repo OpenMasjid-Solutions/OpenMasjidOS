@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { CalendarClock, Cable, Cctv, Nfc, Tablet, Tv, type LucideIcon } from 'lucide-react';
 import { format } from '../components/Clock';
 import type { Status } from '../console/types';
+import { isolate } from '../lib/activity-rows';
 import { usePrefs } from '../lib/prefs';
-import { ago, type Device, type DeviceKind, type DeviceLink } from './devices';
+import { ago, deviceKey, type Device, type DeviceKind, type DeviceLink } from './devices';
 
 export const KIND_ICON: Record<DeviceKind, LucideIcon> = {
   timetable: CalendarClock,
@@ -40,8 +41,24 @@ export function useDeviceWords() {
   /** Lit up but wanting a look, with no reason code: Display sends that when its prayer times are out of date. */
   const staleTimes = (d: Device) => d.kind === 'screen' && d.state === 'attention' && !d.reason;
 
+  /** A time alone is read as the next one, so a later one has its day as well. */
+  const moment = (at: number) => {
+    const { date, time } = format(new Date(at), clock24h, timezone);
+    return at - Date.now() < 86_400_000 ? time : `${date}, ${time}`;
+  };
+
+  /** Why a screen shows what it shows. */
+  function why(link: Pick<DeviceLink, 'why' | 'ruleName' | 'until'>): string {
+    if (link.why === 'schedule')
+      return link.ruleName ? t('console.device.why.schedule', { rule: link.ruleName }) : t('console.device.why.onSchedule');
+    if (link.why === 'override')
+      return link.until == null ? t('console.device.why.byHand') : t('console.device.why.byHandUntil', { time: moment(link.until) });
+    return t('console.device.why.usual');
+  }
+
   return {
     ago,
+    why,
     kind: (kind: DeviceKind) => kinds[kind],
     state: (state: Status) => states[state],
     /** Every reader comes with the same English name, so it is called by its kind. */
@@ -92,17 +109,24 @@ export function useDeviceWords() {
       return d.state === 'attention' ? t('console.device.help.attention', { app }) : null;
     },
 
-    /** Why a screen shows what it shows. */
-    why(link: DeviceLink): string {
-      if (link.why === 'schedule')
-        return link.ruleName ? t('console.device.why.schedule', { rule: link.ruleName }) : t('console.device.why.onSchedule');
-      if (link.why === 'override') {
-        if (link.until == null) return t('console.device.why.byHand');
-        const { date, time } = format(new Date(link.until), clock24h, timezone);
-        // A time alone is read as the next one.
-        return t('console.device.why.byHandUntil', { time: link.until - Date.now() < 86_400_000 ? time : `${date}, ${time}` });
-      }
-      return t('console.device.why.usual');
+    /**
+     * What a screen changes to by itself, and when: "2:00 PM: Lecture encoder. Schedule: Friday
+     * lecture". Null when the app didn't say. `devices`: all of them, for the name.
+     */
+    nextChange({ next, app }: Device, devices: Device[]): string | null {
+      if (next === null) return t('console.device.next.none');
+      // One that has passed is an old answer: what the app says next will have another.
+      if (!next || next.at <= Date.now()) return null;
+      const time = moment(next.at);
+      const off = next.contentId === null;
+      const source = devices.find((d) => d.key === deviceKey(app.id, next.contentId ?? ''));
+      const change = off
+        ? t('console.device.next.off', { time })
+        : source
+          ? t('console.device.next.shows', { time, what: isolate(source.name) })
+          : time;
+      // Off is not anybody's "usual content".
+      return off && next.why === 'default' ? change : t('console.device.next.why', { change, why: why(next) });
     },
 
     /** When a scheduled link starts and ends: "Fri, 12:45 PM to 6:00 PM". Null when the app did not say. */

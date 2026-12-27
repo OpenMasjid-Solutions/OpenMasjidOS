@@ -294,3 +294,33 @@ test('a screen\'s row: what it shows now, and the schedule that starts soonest',
   const both = graph([withDevices(display, [camera(1), screen(1)], weekly.map((l) => ({ ...l, from: 'cam-1', to: 'tv-1' })))]);
   assert.deepEqual(line(both, 'display:cam-1', 'display:tv-1', 'scheduled')?.links.map((l) => l.ruleName), ['Friday lesson', 'Saturday lesson']);
 });
+
+test('A SCREEN\'S NEXT CHANGE, IN WORDS: when, what and why, and never a guess', () => {
+  const React = req('react') as { createElement: (c: unknown) => unknown; useSyncExternalStore: unknown };
+  const { renderToStaticMarkup } = req('react-dom/server') as { renderToStaticMarkup: (el: unknown) => string };
+  React.useSyncExternalStore = (_: unknown, get: () => unknown) => get(); // the look settings have no server side
+  req(ui('lib', 'i18n', 'index.ts'));
+  type Device = ReturnType<typeof flatten>['devices'][number];
+  type Words = { nextChange: (d: Device, all: Device[]) => string | null };
+  const { useDeviceWords } = req(ui('topology', 'words.ts')) as { useDeviceWords: () => Words };
+  let words!: Words;
+  renderToStaticMarkup(React.createElement(() => ((words = useDeviceWords()), null)));
+
+  const { devices } = flatten(topologyFixture.apps);
+  const main = devices.find((d) => d.key === 'display:tv-main')!;
+  const says = (next: typeof main.next) => words.nextChange({ ...main, next }, devices)?.replace(/[\u2068\u2069]/g, '') ?? null;
+  const at = Date.now() + 2 * 3_600_000;
+  const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', hour12: true }).format(at);
+
+  assert.equal(says({ at, contentId: 'enc-lec', why: 'schedule', ruleName: 'Friday lecture' }), `${time}: Lecture encoder. Schedule: Friday lecture`);
+  assert.equal(says({ at, contentId: 'tt-foyer', why: 'default' }), `${time}: Foyer timetable. Usual content`);
+  assert.equal(says({ at, contentId: null, why: 'schedule', ruleName: 'Night' }), `${time}: turns off. Schedule: Night`);
+  assert.equal(says({ at, contentId: null, why: 'default' }), `${time}: turns off`);
+  assert.equal(says({ at, contentId: 'gone', why: 'schedule' }), `${time}. On a schedule`, 'a source we were not told about is not named');
+  assert.match(says({ at: at + 3 * 86_400_000, contentId: null, why: 'default' })!, /^\w{3}, \w{3} \d+, .+: turns off$/, 'another day says which');
+  assert.equal(says(null), 'Nothing planned this week');
+  assert.equal(says(undefined), null, "an older Display doesn't say");
+  assert.equal(says({ at: Date.now() - 1000, contentId: null, why: 'default' }), null, 'one that has passed is an old answer, not the next one');
+  // The id is the app's own: another app's device with the same id is not it.
+  assert.equal(words.nextChange({ ...main, app: { ...main.app, id: 'signs' }, next: { at, contentId: 'enc-lec', why: 'schedule' } }, devices), `${time}. On a schedule`);
+});
