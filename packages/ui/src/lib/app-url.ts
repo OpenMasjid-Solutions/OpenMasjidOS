@@ -46,7 +46,7 @@ export const sharesOnline = (cf?: { enabled: boolean; domain: string }) => !cf |
  */
 export function isAppTarget(to: string): boolean {
   return (
-    to.length <= 1024 &&
+    to.length <= 2048 &&
     /^\/(?:[\w~-][\w.~-]*(?:\/[\w~-][\w.~-]*)*\/?)?(?:\?[\x21-\x7e]*)?$/.test(to) &&
     !/[\\#]|\/\//.test(to)
   );

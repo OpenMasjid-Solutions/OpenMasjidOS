@@ -59,7 +59,7 @@ export function isAppPathShape(seg: string): boolean {
  */
 export function isAppTarget(to: string): boolean {
   return (
-    to.length <= 1024 &&
+    to.length <= 2048 &&
     /^\/(?:[\w~-][\w.~-]*(?:\/[\w~-][\w.~-]*)*\/?)?(?:\?[\x21-\x7e]*)?$/.test(to) &&
     !/[\\#]|\/\//.test(to)
   );

@@ -12,7 +12,9 @@ import { createRequire } from 'node:module';
 
 const req = createRequire(__filename);
 const core = req('../src/apps/paths') as typeof import('../src/apps/paths');
-const ui = req(path.join(__dirname, '..', '..', 'ui', 'src', 'lib', 'app-url.ts')) as typeof import('../../ui/src/lib/app-url');
+const UI = path.join(__dirname, '..', '..', 'ui', 'src');
+const ui = req(path.join(UI, 'lib', 'app-url.ts')) as typeof import('../../ui/src/lib/app-url');
+const links = req(path.join(UI, 'topology', 'links.ts')) as typeof import('../../ui/src/topology/links');
 
 /** Every kind of place the apps publish. */
 const GOOD = [
@@ -55,7 +57,7 @@ const BAD = [
   '/\r\nset-cookie: a=1',
   '/?a=\u0000',
   '/?name=مسجد', // must arrive encoded: this goes in a header
-  `/?a=${'x'.repeat(1100)}`,
+  `/?a=${'x'.repeat(2050)}`,
 ];
 
 test('A LINK CAN ONLY CHOOSE A PLACE INSIDE THE APP IT NAMES', () => {
@@ -76,6 +78,28 @@ test('whatever a good link is put after, the browser ends up inside that app', (
       assert.ok(at.pathname.startsWith(new URL(base).pathname), to);
       assert.equal(at.hash, '', to);
     }
+  }
+});
+
+test('EVERY DEVICE HAS THE PLACE IN ITS APP that was agreed with Display and Kiosk', () => {
+  const at = (kind: string, open?: 'change' | 'show' | 'flash', parentId?: string) =>
+    links.deviceTarget({ id: 'x1', kind, parentId } as Parameters<typeof links.deviceTarget>[0], open);
+  assert.equal(at('screen'), '/?screen=x1');
+  assert.equal(at('screen', 'change'), '/?screen=x1&open=change');
+  assert.equal(at('camera'), '/?source=x1');
+  assert.equal(at('encoder', 'show'), '/?source=x1&open=show');
+  assert.equal(at('timetable'), '/?timetable=x1');
+  assert.equal(at('kiosk'), '/?go=kiosks&item=x1');
+  assert.equal(at('kiosk', 'flash'), '/?go=kiosks&item=x1&open=flash');
+  assert.equal(at('reader', undefined, 'k1'), '/?go=kiosks&item=k1', "a reader goes to its kiosk's card");
+  assert.equal(at('reader'), '/?go=kiosks');
+  assert.equal(links.ADD_SOURCE, '/?page=media&open=add');
+  assert.equal(links.PAIR_KIOSK, '/?go=kiosks&open=pair');
+  // An id is text from an app: none may break a link or steer it anywhere else.
+  for (const id of ['a&open=flash', '#x', '//example.org', '\\', 'مسجد '.repeat(25), '\ud800', '../..', 'a\r\nb', '{{x}}']) {
+    const to = links.deviceTarget({ id, kind: 'screen', parentId: undefined });
+    assert.ok(core.isAppTarget(to), JSON.stringify(id));
+    assert.deepEqual([...new URL(to, 'http://x').searchParams.keys()], ['screen'], JSON.stringify(id));
   }
 });
 
