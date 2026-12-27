@@ -133,19 +133,19 @@ May Allah reward everyone who made it possible.
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/06-compose.png" alt="Paste a Docker Compose file"><br><sub><b>Bring your own app.</b> Paste a Docker Compose file, risk-checked first.</sub></td>
-    <td width="50%"><img src="docs/screenshots/07-app-menu.png" alt="App card menu"><br><sub><b>Your apps, your way.</b> Open, restart, shut down, pin, or remove.</sub></td>
+    <td width="50%"><img src="docs/screenshots/07-app-menu.png" alt="An app's menu on the Apps page"><br><sub><b>Your apps, your way.</b> Open, restart, shut down, pin, or remove.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/08-logs.png" alt="App logs window"><br><sub><b>Live logs</b> in a draggable, macOS-style window.</sub></td>
-    <td width="50%"><img src="docs/screenshots/09-terminal.png" alt="App shell terminal"><br><sub><b>A terminal</b> into any app, or into the platform itself.</sub></td>
+    <td width="50%"><img src="docs/screenshots/08-logs.png" alt="An app's logs in its panel"><br><sub><b>Live logs</b> beside your apps, which you can pause and copy.</sub></td>
+    <td width="50%"><img src="docs/screenshots/09-terminal.png" alt="App shell terminal"><br><sub><b>A terminal</b> into any app, or into the platform itself. Off until you turn it on.</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/10-files.png" alt="File manager"><br><sub><b>File manager.</b> Browse, upload, download — drag &amp; drop included.</sub></td>
-    <td width="50%"><img src="docs/screenshots/11-file-editor.png" alt="File editor / viewer"><br><sub><b>Edit &amp; view files</b> — text, images and video, in a window.</sub></td>
+    <td width="50%"><img src="docs/screenshots/11-file-editor.png" alt="File editor / viewer"><br><sub><b>Edit &amp; view files</b> beside the list: text, images and video.</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/12-settings.png" alt="Settings — customise"><br><sub><b>Make it yours.</b> Theme, accent colour, your logo, clock, and more.</sub></td>
-    <td width="50%"><img src="docs/screenshots/13-light-mode.png" alt="Light mode"><br><sub><b>Light or dark.</b> Both first-class; dark is the default.</sub></td>
+    <td width="50%"><img src="docs/screenshots/13-light-mode.png" alt="The map of screens, cameras and kiosks, in light"><br><sub><b>A map of your screens, cameras and kiosks</b>, in light or dark. Dark is the default.</sub></td>
   </tr>
 </table>
 
@@ -158,7 +158,7 @@ Everything lives behind a login on a single, polished dashboard.
 ### Your apps
 
 - **An App Store** — browse the [OpenMasjidAPPS](https://github.com/OpenMasjid-Solutions/OpenMasjidAPPS) catalog and install with one click. Each app collects the details it needs (a prayer-calculation method, say) at install time, so the platform itself stays generic.
-- **Full app control** — open, restart, shut down, update, or remove any app; each one has a tab at the top; watch live logs in a draggable window.
+- **Full app control** — open, restart, shut down, update, or remove any app; each one has a tab at the top; watch its live logs beside the list.
 - **Port conflicts handled for you** — if an app wants a port something else is using, you're offered a free one instead of a failed install.
 - **Every app is its own isolated Docker container**, so **updating OpenMasjidOS never touches your apps or their data.**
 
