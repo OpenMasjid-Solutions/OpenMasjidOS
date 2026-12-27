@@ -52,6 +52,14 @@ export function isAppTarget(to: string): boolean {
   );
 }
 
+/** What a link to `/open/<app>?to=` can do: go there, or the reason it can't. `app`: the installed one. */
+export function openStep(app: (OpenableApp & { running: boolean }) | undefined, to: string): 'go' | 'missing' | 'off' | 'no-page' | 'bad-place' {
+  if (!app) return 'missing';
+  if (!app.running) return 'off'; // before its page: one that is off has no port to show for it
+  if (app.openPort == null) return 'no-page';
+  return isAppTarget(to) ? 'go' : 'bad-place';
+}
+
 export interface Viewpoint {
   /** This dashboard is the remote one (auth.me → remote, which follows the front
    *  door's hand-over, not a header). */

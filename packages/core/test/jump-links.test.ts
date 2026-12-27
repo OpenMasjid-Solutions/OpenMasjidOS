@@ -81,6 +81,15 @@ test('whatever a good link is put after, the browser ends up inside that app', (
   }
 });
 
+test('A LINK OPENS ONLY AN APP THAT IS HERE, ON, AND HAS A PAGE, and otherwise says which it is', () => {
+  const app = { running: true, openPort: 8085 };
+  for (const to of GOOD) assert.equal(ui.openStep(app, to), 'go', to);
+  for (const to of BAD) assert.equal(ui.openStep(app, to), 'bad-place', JSON.stringify(to));
+  assert.equal(ui.openStep(undefined, '/'), 'missing');
+  assert.equal(ui.openStep({ running: false, openPort: null }, '/'), 'off', 'an app that is off has no port, and is not one without a page');
+  assert.equal(ui.openStep({ running: true, openPort: null }, '/'), 'no-page');
+});
+
 test('EVERY DEVICE HAS THE PLACE IN ITS APP that was agreed with Display and Kiosk', () => {
   const at = (kind: string, open?: 'change' | 'show' | 'flash', parentId?: string) =>
     links.deviceTarget({ id: 'x1', kind, parentId } as Parameters<typeof links.deviceTarget>[0], open);

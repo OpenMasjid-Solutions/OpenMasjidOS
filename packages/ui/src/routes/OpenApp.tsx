@@ -1,6 +1,154 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-/** `/open/<app>?to=<place>`: a link from one app to a place in another. */
+/**
+ * `/open/<app>?to=<place>`: a link from one app to a place in another, so no app has to know
+ * another's address. It goes there in this tab, and otherwise says why not and what to do.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { AppWindow, CircleAlert, LayoutGrid, Link2Off, Power } from 'lucide-react';
+import { Button } from '../console/Button';
+import { EmptyState } from '../console/EmptyState';
+import { TechnicalDetails } from '../console/Notice';
+import { Page } from '../console/Page';
+import { Skeleton } from '../console/Skeleton';
+import { openStep } from '../lib/app-url';
+import { appAddress } from '../lib/apps';
+import { shortName } from '../lib/device-rows';
+import { errorText } from '../lib/errors';
+import { trpc } from '../lib/trpc';
+
 export function OpenApp() {
-  return null;
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { id = '' } = useParams();
+  const to = useSearchParams()[0].get('to') || '/';
+
+  const installed = trpc.apps.list.useQuery();
+  const app = installed.data?.find((a) => a.id === id);
+  const step = installed.data && openStep(app, to);
+
+  const [refused, setRefused] = useState<{ error: unknown }>();
+  const here = useRef(false);
+  // What was asked for already: strict mode runs the effect twice, and from outside each address
+  // works once.
+  const asked = useRef('');
+
+  async function go() {
+    setRefused(undefined);
+    try {
+      const url = await appAddress(app!, to);
+      if (!url) throw new Error('no address');
+      // Replaced, so Back goes to where the link was and not to this page again.
+      if (here.current) window.location.replace(url);
+    } catch (error) {
+      setRefused({ error });
+    }
+  }
+  useEffect(() => {
+    here.current = true;
+    if (step === 'go' && asked.current !== `${id} ${to}`) {
+      asked.current = `${id} ${to}`;
+      void go();
+    }
+    return () => {
+      here.current = false;
+    };
+  }, [step, id, to]);
+
+  const name = { app: app && shortName(app) };
+  const toApp = (
+    <Button kind="solid" onClick={() => navigate(`/apps/${encodeURIComponent(id)}`)}>
+      {t('console.open.goTo', name)}
+    </Button>
+  );
+  const seeApps = <Button onClick={() => navigate('/apps')}>{t('console.open.seeApps')}</Button>;
+
+  function what() {
+    if (!step)
+      return installed.isError ? (
+        <EmptyState
+          icon={CircleAlert}
+          title={t('console.open.listFailedTitle')}
+          action={
+            <Button kind="solid" busy={installed.isFetching} onClick={() => void installed.refetch()}>
+              {t('common.tryAgain')}
+            </Button>
+          }
+          details={<TechnicalDetails>{installed.error.message}</TechnicalDetails>}
+        >
+          {t('console.open.listFailedBody')}
+        </EmptyState>
+      ) : (
+        <Skeleton rows={3} />
+      );
+    switch (step) {
+      case 'missing':
+        return (
+          <EmptyState
+            icon={LayoutGrid}
+            title={t('console.open.missingTitle')}
+            action={
+              <>
+                <Button kind="solid" onClick={() => navigate('/store')}>
+                  {t('console.map.openStore')}
+                </Button>
+                {seeApps}
+              </>
+            }
+          >
+            {t('console.open.missingBody')}
+          </EmptyState>
+        );
+      case 'off':
+        return (
+          <EmptyState icon={Power} title={t('console.open.offTitle', name)} action={toApp}>
+            {t('console.open.offBody')}
+          </EmptyState>
+        );
+      case 'no-page':
+        return (
+          <EmptyState icon={AppWindow} title={t('console.open.noPageTitle', name)} action={toApp}>
+            {t('console.open.noPageBody')}
+          </EmptyState>
+        );
+      case 'bad-place':
+        return (
+          <EmptyState
+            icon={Link2Off}
+            title={t('console.open.badPlaceTitle')}
+            action={
+              <Button kind="solid" onClick={() => navigate(`/open/${encodeURIComponent(id)}`, { replace: true })}>
+                {t('console.map.openApp', name)}
+              </Button>
+            }
+          >
+            {t('console.open.badPlaceBody', name)}
+          </EmptyState>
+        );
+      case 'go':
+        return refused ? (
+          <EmptyState
+            icon={CircleAlert}
+            title={t('console.open.refusedTitle', name)}
+            action={
+              <>
+                <Button kind="solid" onClick={() => void go()}>
+                  {t('common.tryAgain')}
+                </Button>
+                {seeApps}
+              </>
+            }
+          >
+            {errorText(refused.error, t('errors.openApp'))}
+          </EmptyState>
+        ) : (
+          <p className="c-empty" role="status">
+            {t('console.open.opening', name)}
+          </p>
+        );
+    }
+  }
+  return <Page title={t('console.open.title')}>{what()}</Page>;
 }
