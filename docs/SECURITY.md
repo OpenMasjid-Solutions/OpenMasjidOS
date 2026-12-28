@@ -973,6 +973,9 @@ allowed.
 - **The masjid's Signal account lives on this machine and in its backups.** Whoever has a backup can
   write as the masjid. The registration PIN stops somebody else registering the number, and is not
   stored anywhere here. The captcha, the code, the PIN and the number are never logged.
+- **A changed Signal key is not trusted by itself.** When a listed person's key changes, their messages
+  are ignored until an admin accepts it in Settings. It can be a new phone, or somebody who has taken
+  over their account, so the admin compares a safety number, and only the key shown is trusted.
 - **A Signal gateway must ask for its key.** OpenMasjidOS first asks it a question without one; if
   it answers, it is refused, because anybody on the network could read the masjid's messages.
 

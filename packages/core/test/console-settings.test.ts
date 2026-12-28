@@ -43,7 +43,7 @@ test('EVERY CHANGE THE OLD PAGES COULD MAKE CAN STILL BE MADE', () => {
     email: ['save', 'test'],
     notifications: ['test'],
     settings: ['saveMasjid', 'update'],
-    signal: ['cancelRegister', 'register', 'remove', 'save', 'setEnabled', 'setName', 'setPin', 'test', 'unregister', 'verify'],
+    signal: ['cancelRegister', 'register', 'remove', 'save', 'setEnabled', 'setName', 'setPin', 'test', 'trustPerson', 'unregister', 'verify'],
     stripe: ['remove', 'save'],
     system: ['addSshKey', 'freeSpace', 'reboot', 'reconnectApps', 'regenerateCert', 'setCustomCert', 'setUpdateChannel'],
     whatsapp: [
@@ -94,6 +94,7 @@ test('WHAT CANNOT BE TAKEN BACK ASKS FIRST', () => {
     ['DiscordPanel.tsx', 'remove.mutateAsync(', 'messaging.discord.removeTitle'],
     ['SignalPanel.tsx', 'setEnabled.mutateAsync({ enabled: true })', 'messaging.signal.riskTitle'],
     ['SignalPanel.tsx', 'unregister.mutateAsync(', 'messaging.signal.unregisterTitle'],
+    ['SignalPanel.tsx', 'trustPerson.mutateAsync(', 'messaging.signal.trustTitle'],
     ['SignalPanel.tsx', 'remove.mutateAsync(', 'messaging.signal.removeTitle'],
     ['AssistantPanel.tsx', 'remove.mutateAsync(', 'messaging.assistant.removeTitle'],
   ] as const) {

@@ -1026,6 +1026,14 @@
       "riskCost": "Signal does not offer an official way to do this. It could stop working if Signal changes something, so keep email as your main alerts.",
       "lostTitle": "Signal has stopped working",
       "lostBody": "If the internet has been off, this puts itself right. Otherwise the number may have been registered on a phone or another app, which takes it off this machine. To use it here again, unregister it below and register it again.",
+      "newPhoneTitle": "{{name}}'s Signal key changed (new phone?)",
+      "newPhoneBody": "Their messages are ignored until you say it is really them.",
+      "trust": "Trust new phone",
+      "trustTitle": "Trust {{name}}'s new phone?",
+      "trustBody": "Check with them first, in person or by calling them, that they really have a new phone or installed Signal again. If somebody else has taken over their account, trusting it lets that person run commands here.",
+      "trustCompare": "To be sure, ask them to open their Signal chat with the masjid, tap its name and choose \"View safety number\". It must be the same as this:",
+      "trustNoNumber": "Signal gave no safety number to compare this time, so checking with them is the only way to be sure.",
+      "trusted": "{{name}}'s new phone is trusted. Ask them to send their command again.",
       "ownTitle": "Your own gateway"
     },
     "assistant": {

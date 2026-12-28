@@ -89,6 +89,7 @@ const MY_ACI = '0a0a0a0a-1111-4222-8333-444444444444';
 const YUSUF = 'b5b5b5b5-1111-4222-8333-555555555555';
 const YUSUF_PHONE = '447700900123';
 const STRANGER = 'c6c6c6c6-1111-4222-8333-666666666666';
+const MARYAM = 'd7d7d7d7-1111-4222-8333-777777777777';
 const CAPTCHA = 'signalcaptcha://signal-hcaptcha.5fad97ac.registration.captcha-secretpart';
 const CODE = '482913';
 const PIN = 'pin-7731';
@@ -153,6 +154,8 @@ const fresh = () => ({
   skipped: [] as { number: string; aci: string }[],
   /** The PIN the number was locked with before. */
   lockedWith: '',
+  /** The keys signal-cli knows, as it lists them. */
+  identities: [] as Record<string, unknown>[],
   /** Bytes sent of an attachment that never ends. */
   sent: 0,
   socketMoved: '',
@@ -177,6 +180,15 @@ function registering(c: Call): Reply {
   return { status: 201 };
 }
 
+/** signal-cli checks a safety number against the key it has now, and takes one way or the other. */
+function trusting(c: Call): Reply {
+  const key = world.identities.find((k) => k.uuid === decodeURIComponent(c.url.split('/')[5]!));
+  const { verified_safety_number: number, trust_all_known_keys: all } = c.body;
+  if (!key || (number ? all !== undefined || number !== key.safety_number : all !== true)) return said('Failed to trust the identity')();
+  key.status = number ? 'TRUSTED_VERIFIED' : 'TRUSTED_UNVERIFIED';
+  return { status: 204 };
+}
+
 function usual(c: Call): Reply {
   if (c.url === '/v1/about') return { status: 200, body: { versions: ['v1', 'v2'], build: 2, mode: 'json-rpc', version: '0.102' } };
   if (c.url === '/v1/accounts') return { status: 200, body: world.accounts };
@@ -189,6 +201,8 @@ function usual(c: Call): Reply {
   if (c.method === 'POST' && c.url.startsWith('/v1/unregister/')) return isThere(c) ? { status: 204 } : NO_ACCOUNT;
   if (c.method === 'POST' && /^\/v1\/accounts\/[^/]+\/pin$/.test(c.url)) return isThere(c) ? { status: 201 } : NO_ACCOUNT;
   if (c.method === 'PUT' && c.url.startsWith('/v1/profiles/')) return isThere(c) ? { status: 204 } : NO_ACCOUNT;
+  if (c.method === 'GET' && c.url.startsWith('/v1/identities/')) return isThere(c) ? { status: 200, body: world.identities } : NO_ACCOUNT;
+  if (c.method === 'PUT' && c.url.startsWith('/v1/identities/')) return trusting(c);
   if (c.url === '/v2/send') return { status: 201, body: { timestamp: '1' } };
   if (c.url.startsWith('/v1/attachments/') && c.method === 'DELETE') return { status: 204 };
   return { status: 404, body: { error: 'not found' } };
@@ -296,17 +310,26 @@ async function online(): Promise<Link> {
   return link();
 }
 
+/** What signal-cli delivers instead of a message, when the sender's key has changed. */
+const refusedKey = (sourceUuid = YUSUF) =>
+  frame(null, { sourceUuid }, { exception: { message: `Untrusted identity ${sourceUuid}`, type: 'UntrustedIdentityException' } });
+const NUMBER = Array.from({ length: 12 }, (_, i) => String(41_300 + i)).join(' ');
+const keyOf = (uuid: string, over: Record<string, unknown> = {}) => ({
+  number: '', status: 'UNTRUSTED', fingerprint: 'ab cd', added: '1', safety_number: NUMBER, uuid, ...over,
+});
+
 /** Send something, then a real command, and wait for the command: whatever was going to
  *  happen to the first has happened by then. */
 let marks = 0;
-async function deliver(l: Link, ...frames: unknown[]): Promise<void> {
+async function deliverAs(who: string, l: Link, ...frames: unknown[]): Promise<void> {
   for (const f of frames) l.ws.send(typeof f === 'string' ? f : JSON.stringify(f));
   const mark = `!mark ${++marks}`;
   convo.resetConversations(); // the marker must not be rate limited
-  l.ws.send(JSON.stringify(says(mark)));
+  l.ws.send(JSON.stringify(says(mark, { sourceUuid: who })));
   await until(() => bodies().includes(mark), 'the marker');
   outcomes = outcomes.filter((o) => !(o.pass && o.msg.body === mark));
 }
+const deliver = (l: Link, ...frames: unknown[]) => deliverAs(YUSUF, l, ...frames);
 
 before(async () => {
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -346,7 +369,7 @@ afterEach(async () => {
   await until(() => state() === 'off' && world.links.every((l) => !l.open), 'every connection closed');
   assert.deepEqual(elsewhere, [], 'something tried to reach the internet');
   assert.deepEqual(foreignVisits, [], 'a redirect was followed');
-  for (const secret of [KEY, OTHER_KEY, CAPTCHA, 'secretpart', CODE, PIN, OLD_PIN, ME, ME.slice(1), YUSUF, YUSUF_PHONE, STRANGER, MY_ACI, 'os stats', '!mark']) {
+  for (const secret of [KEY, OTHER_KEY, CAPTCHA, NUMBER, NUMBER.slice(0, 11), 'Yusuf', 'secretpart', CODE, PIN, OLD_PIN, ME, ME.slice(1), YUSUF, YUSUF_PHONE, STRANGER, MY_ACI, 'os stats', '!mark']) {
     assert.ok(!logged.includes(secret), `the log says ${secret}`);
   }
 });
@@ -608,15 +631,113 @@ test('a code from Settings links an account that is not on the list yet', async 
 });
 
 test('A LISTED PERSON WHOSE KEY HAS CHANGED IS NOT TRUSTED, and Settings says why they are ignored', async () => {
+  const maryam = people.addCommandPerson(null, 'Maryam', ['os:read']).find((p) => p.label === 'Maryam')!;
+  people.setPersonIdentity(maryam.id, 'signal', MARYAM);
   const l = await online();
-  const changed = (sourceUuid: string) =>
-    frame(null, { sourceUuid }, { exception: { message: `Untrusted identity ${sourceUuid}`, type: 'UntrustedIdentityException' } });
-  await deliver(l, changed(STRANGER));
+  await deliverAs(MARYAM, l, refusedKey(STRANGER));
   assert.equal(signal.signalStatus().detail, 'Listening for commands.', 'a stranger cannot put words there');
-  await deliver(l, changed(YUSUF));
+  assert.deepEqual((await admin().get()).untrusted, []);
+
+  await deliverAs(MARYAM, l, refusedKey());
   assert.match(signal.signalStatus().detail, /new phone/);
   assert.equal(state(), 'connected');
   assert.deepEqual(bodies(), []);
+  const { untrusted } = await admin().get();
+  assert.deepEqual(untrusted, [{ personId: people.listCommandPeople().find((p) => p.label === 'Yusuf')!.id, label: 'Yusuf' }], 'who, and nothing else');
+
+  // A renewed connection says "listening" again, and must not wipe it.
+  ahead += 16 * 60_000;
+  await until(() => world.links.length === 2 && link().open && signal.signalStatus().connectedAt, 'renewed');
+  assert.match(signal.signalStatus().detail, /new phone/);
+  assert.doesNotMatch(signal.signalStatus().detail, /Yusuf|\d/, 'the detail is logged, so it names nobody');
+});
+
+/** Yusuf's key has changed: say so, and wait until Settings knows. */
+async function changedKey(l: Link): Promise<void> {
+  l.ws.send(JSON.stringify(refusedKey()));
+  await until(() => signal.untrustedPeople().length === 1, 'the new key');
+}
+
+test('TRUSTING A NEW PHONE: the admin compares its number, exactly that key is trusted, and the warning goes', async () => {
+  const caller = admin();
+  await changedKey(await online());
+  world.identities = [
+    keyOf(STRANGER, { safety_number: NUMBER.replace('41300', '99999') }),
+    keyOf(MY_ACI, { status: 'TRUSTED_VERIFIED' }),
+    keyOf(YUSUF),
+  ];
+  assert.deepEqual(await caller.safetyNumber({ personId: personId() }), { safetyNumber: NUMBER });
+  assert.deepEqual(calls('PUT /v1/identities/'), [], 'looking trusts nothing');
+
+  const after = await caller.trustPerson({ personId: personId(), safetyNumber: NUMBER });
+  assert.deepEqual(calls('GET /v1/identities/').at(-1)!.url, at('/v1/identities'));
+  assert.deepEqual(calls('PUT').map((c) => [c.url, c.body]), [[at('/v1/identities', `/trust/${YUSUF}`), { verified_safety_number: NUMBER }]]);
+  assert.deepEqual([after.untrusted, after.status.detail], [[], 'Listening for commands.']);
+  assert.deepEqual(world.identities.map((k) => k.status), ['UNTRUSTED', 'TRUSTED_VERIFIED', 'TRUSTED_VERIFIED'], 'nobody else is');
+});
+
+test('A KEY THE ADMIN WAS NOT SHOWN IS NEVER TRUSTED', async () => {
+  const caller = admin();
+  await changedKey(await online());
+  const id = { personId: personId() };
+  // It changed again while they were comparing, or appeared after they were told there was none.
+  world.identities = [keyOf(YUSUF, { safety_number: NUMBER.replace('41300', '99999') })];
+  for (const safetyNumber of [NUMBER, null]) await assert.rejects(caller.trustPerson({ ...id, safetyNumber }), refusedWith('BAD_REQUEST', /not the one you were shown/));
+  // Until signal-cli has fetched the new key it lists the old one, which IS trusted.
+  for (const identities of [[keyOf(YUSUF, { status: 'TRUSTED_UNVERIFIED' })], [keyOf(STRANGER)], []]) {
+    world.identities = identities;
+    await assert.rejects(caller.safetyNumber(id), refusedWith('BAD_REQUEST', /doesn't have their new key yet/));
+    await assert.rejects(caller.trustPerson({ ...id, safetyNumber: null }), refusedWith('BAD_REQUEST', /doesn't have their new key yet/));
+  }
+  // Could not ask is not "there is no number".
+  for (const [status, words] of [[500, /didn't answer/], [0, /didn't answer/], [404, /may need an update/]] as const) {
+    world.answers['GET /v1/identities/'] = () => ({ status });
+    await assert.rejects(caller.safetyNumber(id), refusedWith('BAD_REQUEST', words));
+    await assert.rejects(caller.trustPerson({ ...id, safetyNumber: null }), refusedWith('BAD_REQUEST', words));
+  }
+  assert.deepEqual(calls('PUT'), []);
+  assert.equal((await caller.get()).untrusted.length, 1, 'still waiting');
+});
+
+test('a new key with no number to compare can be trusted once the admin was told so, and a refusal changes nothing', async () => {
+  const caller = admin();
+  await changedKey(await online());
+  const id = { personId: personId() };
+  for (const none of ['', null, 'not a number']) {
+    world.identities = [keyOf(YUSUF, { safety_number: none })];
+    assert.deepEqual(await caller.safetyNumber(id), { safetyNumber: null });
+  }
+  world.answers['PUT /v1/identities/'] = said(`Failed to trust ${YUSUF}`);
+  await assert.rejects(caller.trustPerson({ ...id, safetyNumber: null }), refusedWith('BAD_REQUEST', /didn't accept that/));
+  assert.equal((await caller.get()).untrusted.length, 1);
+  world.answers = {};
+  assert.deepEqual((await caller.trustPerson({ ...id, safetyNumber: null })).untrusted, []);
+  assert.deepEqual(calls('PUT').at(-1)!.body, { trust_all_known_keys: true });
+
+  await assert.rejects(caller.trustPerson({ personId: 'gone', safetyNumber: null }), refusedWith('NOT_FOUND', /not on your list/));
+  const maryam = people.addCommandPerson(null, 'Maryam', ['os:read']).find((p) => p.label === 'Maryam')!;
+  await assert.rejects(caller.trustPerson({ personId: maryam.id, safetyNumber: null }), refusedWith('PRECONDITION_FAILED', /Maryam has not linked/));
+});
+
+test('THE NEW PHONE WARNING GOES when the person is unlinked, writes again, or the number is unregistered', async () => {
+  const caller = admin();
+  const l = await online();
+  await changedKey(l);
+  people.setPersonIdentity(personId(), 'signal', null);
+  assert.deepEqual([signal.untrustedPeople(), signal.signalStatus().detail], [[], 'Listening for commands.']);
+  people.setPersonIdentity(personId(), 'signal', YUSUF);
+
+  await changedKey(l);
+  await deliver(l, says('hello')); // it got through, so the key was trusted at the gateway
+  assert.deepEqual(signal.untrustedPeople(), []);
+
+  await changedKey(l);
+  await caller.unregister();
+  assert.deepEqual((await caller.get()).untrusted, []);
+  await assert.rejects(caller.trustPerson({ personId: personId(), safetyNumber: null }), refusedWith('BAD_REQUEST', /Register a phone number first/));
+  world.accounts = [{ number: ME, aci: MY_ACI }];
+  await signal.startRegistration(ME, CAPTCHA, false);
+  assert.deepEqual((await caller.get()).untrusted, [], 'nor does the same number bring it back');
 });
 
 // ── voice notes and files ────────────────────────────────────────────────────────
@@ -886,11 +1007,13 @@ test('NOTHING OF THE OLD WAY IS LEFT: no route but the ones the gateway allows i
   await until(() => state() === 'connected', 'listening');
   await signal.sendSignalMessage(YUSUF, 'hello');
   await monitor.checkSignalHealthNow();
+  world.identities = [keyOf(YUSUF)];
+  await signal.trustNewPhone(YUSUF, NUMBER);
   await signal.unregisterSignal();
   const allowed = [
     /^GET \/v1\/(about|accounts)$/, /^POST \/v1\/register\/[^/]+(\/verify\/[^/]+)?$/, /^(POST|DELETE) \/v1\/accounts\/[^/]+\/pin$/,
     /^PUT \/v1\/profiles\/[^/]+$/, /^POST \/v1\/unregister\/[^/]+$/, /^DELETE \/v1\/devices\/[^/]+\/local-data$/, /^POST \/v2\/send$/,
-    /^(GET|DELETE) \/v1\/attachments\/[^/]+$/,
+    /^(GET|DELETE) \/v1\/attachments\/[^/]+$/, /^GET \/v1\/identities\/[^/]+$/, /^PUT \/v1\/identities\/[^/]+\/trust\/[^/]+$/,
   ];
   for (const c of world.calls) assert.ok(allowed.some((r) => r.test(`${c.method} ${c.url}`)), `${c.method} ${c.url}`);
   const root = path.join(__dirname, '../..');
@@ -951,7 +1074,7 @@ const refusedWith = (code: string, words: RegExp) => (e: unknown) => {
   const err = e as { code: string; message: string };
   assert.equal(err.code, code, err.message);
   assert.match(err.message, words);
-  for (const secret of [KEY, OTHER_KEY, 'secretpart', PIN, OLD_PIN, YUSUF]) assert.ok(!err.message.includes(secret));
+  for (const secret of [KEY, OTHER_KEY, 'secretpart', PIN, OLD_PIN, YUSUF, NUMBER]) assert.ok(!err.message.includes(secret));
   return true;
 };
 const personId = () => people.listCommandPeople()[0]!.id;
@@ -962,6 +1085,7 @@ test('nobody who is not signed in can ask or change anything', async () => {
     () => caller.get(), () => caller.setEnabled({ enabled: true }), () => caller.save({}), () => caller.cancelRegister(),
     () => caller.register({ number: ME, captcha: CAPTCHA, voice: false }), () => caller.verify(finish), () => caller.unregister(),
     () => caller.setName({ name: 'x' }), () => caller.setPin({ pin: PIN }), () => caller.test({ personId: 'x' }), () => caller.remove(),
+    () => caller.safetyNumber({ personId: 'x' }), () => caller.trustPerson({ personId: 'x', safetyNumber: null }),
   ]) await assert.rejects(call(), refusedWith('UNAUTHORIZED', /sign in/));
 });
 

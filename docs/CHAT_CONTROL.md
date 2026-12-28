@@ -155,6 +155,12 @@ Your backups hold the account, so restoring one brings the number back with noth
 
 If Signal stops working you get an alert by email or webhook.
 
+**When somebody gets a new phone**, or installs Signal again, their messages are ignored until you
+say it is really them, because it could also be somebody who has taken over their account. The Signal
+page names them, with **Trust new phone**. Check with them in person or by calling them, and compare
+the safety number shown there with the one on their phone: in their Signal chat with the masjid,
+they tap its name, then **View safety number**. Then ask them to send their command again.
+
 ## The AI assistant
 
 **Settings → Messaging → AI assistant.** Lets a listed person write "restart the notice board"

@@ -16,7 +16,7 @@ import { log } from '../logger';
 import { getFabricSecret, listInstalledWithHealth } from '../apps/manager';
 import { SIGNAL_APP_ID } from '../apps/managed';
 import { appOrigin } from '../system/app-host';
-import { authoriseSender } from '../store/commands';
+import { authoriseSender, peopleOn } from '../store/commands';
 import { getSignalConfig, isSignalOn, saveSignalConfig } from '../store/signal';
 import { canonicalSenderId } from '../commands/channels';
 import { receiveMessage, type CommandHandler } from '../commands/receive';
@@ -325,10 +325,28 @@ let attempt = 0;
 let retryTimer: NodeJS.Timeout | null = null;
 let retryAt = 0;
 
+/** Listed people Signal has a new key for, by account id: a new phone, or somebody who has
+ *  taken over their account. Their messages are refused until an admin trusts it. In memory:
+ *  after a restart, the next thing they send puts them back here. */
+const newKeys = new Map<string, { account: string; since: number }>();
+
+/** Who that is now. Somebody unlinked or removed drops out, and so does everybody once the
+ *  masjid's own number is gone or is another one. */
+export function untrustedPeople(): { personId: string; label: string }[] {
+  const { account } = getSignalConfig();
+  return peopleOn('signal')
+    .filter((p) => newKeys.get(p.signalId ?? '')?.account === account)
+    .map((p) => ({ personId: p.id, label: p.label }));
+}
+
 export function signalStatus(): SignalStatus {
   return {
     state,
-    detail,
+    // Worked out here, so renewing the connection cannot wipe it.
+    detail:
+      state === 'connected' && untrustedPeople().length > 0
+        ? 'Listening, but somebody on your list may have a new phone. Their messages are ignored until you trust it.'
+        : detail,
     account: getSignalConfig().account || null,
     connectedAt: connectedAt ? new Date(connectedAt).toISOString() : null,
     retryInMs: retryAt ? Math.max(0, retryAt - Date.now()) : null,
@@ -579,13 +597,12 @@ async function onFrame(raw: string, mine: Account): Promise<void> {
   if (frame.account !== mine.id || !handler) return;
   const env = obj(frame.envelope);
 
-  if (obj(frame.exception).type === 'UntrustedIdentityException' && authoriseSender(String(env.sourceUuid ?? ''), 'signal')) {
-    // signal-cli refuses a message from an account whose key has changed: a new phone, or
-    // somebody who has taken over the number. Nothing arrives to answer, so say it here.
-    setState(
-      'connected',
-      'Listening, but somebody on your list has set Signal up again on a new phone, so their messages are ignored for safety. If it is really them, unregister the number here and register it again.',
-    );
+  // signal-cli refuses a message from an account whose key has changed. Nothing arrives to
+  // answer, so Settings says it. A stranger's is nobody's business.
+  const signalId = canonicalSenderId('signal', env.sourceUuid);
+  if (signalId && obj(frame.exception).type === 'UntrustedIdentityException' && authoriseSender(signalId, 'signal')) {
+    if (!newKeys.has(signalId)) log.info('Signal: somebody on the list has a new key, so their messages are ignored until an admin trusts it.');
+    newKeys.set(signalId, { account: mine.id, since: Date.now() });
     return;
   }
 
@@ -594,6 +611,8 @@ async function onFrame(raw: string, mine: Account): Promise<void> {
   const carriers = [env.dataMessage, obj(env.editMessage).dataMessage, obj(env.syncMessage).sentMessage];
   const left = new Set(carriers.flatMap(storedFor).map((f) => String(f.id ?? '')).filter((id) => FILE_ID_RE.test(id)));
   const msg = readEnvelope(env, mine, left);
+  // Signal let it through, so their key is trusted, wherever that was done.
+  if (msg?.senderId) newKeys.delete(msg.senderId);
   if (msg) await receiveMessage(msg, { now: Date.now(), connectedAt: listeningSince }, handler);
   discard(left);
 }
@@ -684,6 +703,7 @@ const isListed = async (number: string) => (await listAccounts())?.some((a) => a
 function useAccount(number: string, adopted: boolean): void {
   saveSignalConfig({ account: number, displayName: '', adopted });
   pending = null;
+  newKeys.clear();
   log.info('Signal: a number is registered.');
   reconcileSignal();
 }
@@ -776,7 +796,46 @@ export async function unregisterSignal({ force = false } = {}): Promise<{ cleare
     cleared = worked(r.status) && worked(gone.status);
   }
   pending = null;
+  newKeys.clear();
   saveSignalConfig({ account: '', displayName: '', adopted: false });
   reconcileSignal();
   return { cleared };
+}
+
+// ── somebody's new phone ─────────────────────────────────────────────────────────
+//
+// A safety number says who talks to whom, so it is never logged.
+
+/**
+ * The safety number of the key Signal is refusing: 60 digits in groups of five, as the Signal
+ * app shows it, or null when the gateway has the key but no number for it.
+ *
+ * There must BE a refused key. signal-cli fetches the new one a moment after it refuses a
+ * message, and until then it still has the old key, which is trusted: trusting "whatever is
+ * there" would then say it worked and change nothing.
+ */
+export async function newSafetyNumber(signalId: string): Promise<string | null> {
+  const r = await call('GET', at('identities', registered()), { timeoutMs: SEND_TIMEOUT_MS, maxBytes: MAX_FRAME_BYTES });
+  const known = r.status === 200 ? parse(r.body) : null;
+  if (!Array.isArray(known)) throw new Error(notAsked(r) ?? NO_ANSWER);
+  const key = rows(known).find((k) => k.status === 'UNTRUSTED' && canonicalSenderId('signal', k.uuid) === signalId);
+  if (!key) throw new Error("Signal doesn't have their new key yet. Ask them to send any message, then try again in a minute.");
+  const digits = String(key.safety_number ?? '').replace(/\s/g, '');
+  return /^\d{60}$/.test(digits) ? digits.match(/\d{5}/g)!.join(' ') : null;
+}
+
+/** Trust the new key of one person. `shown` is what the admin was shown to compare, and only
+ *  that key is trusted: signal-cli checks the number against the key it has. */
+export async function trustNewPhone(signalId: string, shown: string | null): Promise<void> {
+  const startedAt = Date.now();
+  const number = await newSafetyNumber(signalId);
+  if (number !== shown) throw new Error('Their safety number is not the one you were shown. Close this and press "Trust new phone" again.');
+  const r = await call('PUT', `${at('identities', registered())}/trust/${encodeURIComponent(signalId)}`, {
+    body: number ? { verified_safety_number: number } : { trust_all_known_keys: true },
+    timeoutMs: SEND_TIMEOUT_MS,
+  });
+  if (!worked(r.status)) throw new Error(notAsked(r) ?? "Signal didn't accept that. Please try again in a minute.");
+  // Refused again since we asked: that may be yet another key.
+  if ((newKeys.get(signalId)?.since ?? 0) <= startedAt) newKeys.delete(signalId);
+  log.info("Signal: an admin trusted somebody's new key.");
 }

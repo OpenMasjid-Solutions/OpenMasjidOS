@@ -29,8 +29,9 @@ sysadmin. One `## <version>` heading per release, then short bullets.
 - **Run things from Signal.** The same commands from a phone number kept for the masjid. The number is
   registered with Signal on this machine: solve Signal's puzzle, type the code it sends, set a PIN and
   a name. There is no code to scan and no phone to keep. Your backups hold the account, so a restore
-  brings it back. It needs a small Signal app, on the Development channel only for now. Off until you
-  turn it on.
+  brings it back. When somebody on your list gets a new phone, Settings asks you to check it is really
+  them before their commands work again. It needs a small Signal app, on the Development channel only
+  for now. Off until you turn it on.
 - **One list of people.** Each person has one set of permissions, whichever chat app they use. To
   link their Discord or Signal account, press Link and have them send the code. Everyone you had
   added for WhatsApp is still there with the same permissions.

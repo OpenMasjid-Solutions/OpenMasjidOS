@@ -95,7 +95,8 @@ to it must go on doing.
   two minutes old, is ignored on purpose, so an old command never runs late.
 - **`JSON_RPC_TRUST_NEW_IDENTITIES: on-first-use`.** When somebody's key changes, their messages
   are refused rather than accepted. A changed key is a new phone, or somebody who has taken over
-  the number, and these messages can restart a masjid's apps.
+  the number, and these messages can restart a masjid's apps. An admin accepts one person's new
+  key in Settings, after checking with them ([below](#somebodys-new-phone)).
 - **Do not set `JSON_RPC_IGNORE_ATTACHMENTS`.** It would also stop voice notes: a file that was
   not downloaded when the message came in cannot be fetched later. The files are cleared away
   instead, as below.
@@ -126,6 +127,8 @@ to it must go on doing.
    | `PUT /v1/profiles/{number}` | The name people see: `{"name": "…"}` |
    | `POST /v1/unregister/{number}` | Take the number off Signal. Sent with no body |
    | `DELETE /v1/devices/{number}/local-data` | Delete the account's keys afterwards; the body is `{"ignore_registered": true}` |
+   | `GET /v1/identities/{number}` | The keys it knows, with their safety numbers. Asked only when an admin looks at somebody's new phone |
+   | `PUT /v1/identities/{number}/trust/{recipient}` | Trust that person's new key: `{"verified_safety_number": "…"}`, or `{"trust_all_known_keys": true}` when there was no number to compare |
    | `POST /v2/send` | One message to one person |
    | `GET /v1/receive/{number}` | The WebSocket the messages arrive on |
    | `GET /v1/attachments/{id}` | A voice note |
@@ -209,6 +212,27 @@ the proxy's side; signal-cli-rest-api on its own is refused.
   your gateway, with its keys.
 - The platform never deletes an account at your gateway that it did not register itself.
 
+## Somebody's new phone
+
+When a listed person's key changes, signal-cli hands over an `UntrustedIdentityException` instead of
+their message. Settings then names them, with **Trust new phone**:
+
+1. The platform asks `GET /v1/identities/{number}` and finds that person's entry by its `uuid`. Its
+   `status` has to be `UNTRUSTED`. signal-cli fetches a new key a moment after it refuses the message;
+   until then it lists the old one, which is trusted, and the admin is asked to try again.
+2. The admin compares the `safety_number` with the one on that person's phone.
+3. `PUT /v1/identities/{number}/trust/{recipient}`, with the account id as the recipient and the
+   number the admin was shown. If the key has changed again since, nothing is trusted.
+
+`trust_all_known_keys` is sent only when the entry has no safety number and the admin was told so.
+Strangers' keys are never listed or trusted, and no name, number or safety number is logged. Who is
+waiting is kept in memory: after a restart, the next message they send brings the warning back. The
+warning also goes when the person is unlinked, when a message of theirs gets through, and when the
+masjid's number is unregistered.
+
+A gateway that does not pass these two requests on still works. **Trust new phone** then says it
+may need an update.
+
 ## Known limits
 
 - **A number registered again on a phone may not be noticed at once.** Signal takes it off this
@@ -219,7 +243,3 @@ the proxy's side; signal-cli-rest-api on its own is refused.
 - Use a phone number kept for the masjid: registering it here takes it off any phone that uses it
   for Signal. Every message it gets passes through the gateway, and any
   file somebody sends it is on this machine for a moment.
-- Somebody on the list who sets Signal up on a new phone is ignored until the masjid's number is
-  unregistered and registered again. Settings says so when it happens. (signal-cli can accept one
-  new key on its own, `PUT /v1/identities/{number}/trust/{recipient}`, but the proxy does not pass
-  that on.)

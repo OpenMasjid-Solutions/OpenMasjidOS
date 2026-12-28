@@ -53,6 +53,9 @@ function Signal({ cfg }: { cfg: SignalConfig }) {
   // What did not take when the number was registered: it stays on the page until it is done.
   const [notSet, setNotSet] = useState({ pin: false, name: false });
   const [askRemove, setAskRemove] = useState(false);
+  // Whose new phone, and the number to compare: only the key that was shown is trusted.
+  const [askTrust, setAskTrust] = useState<(typeof cfg.untrusted)[number] & { safetyNumber: string | null } | null>(null);
+  const [looking, setLooking] = useState('');
 
   const refresh = () => {
     void utils.commands.get.invalidate();
@@ -89,6 +92,18 @@ function Signal({ cfg }: { cfg: SignalConfig }) {
     },
   });
   const test = trpc.signal.test.useMutation({ onSuccess: () => showToast(t('messaging.testSent')), onError });
+  const trustPerson = trpc.signal.trustPerson.useMutation({ onSuccess: refresh });
+  const lookAt = async (person: (typeof cfg.untrusted)[number]) => {
+    setLooking(person.personId);
+    try {
+      const { safetyNumber } = await utils.signal.safetyNumber.fetch({ personId: person.personId }, { staleTime: 0 });
+      setAskTrust({ ...person, safetyNumber });
+    } catch (e) {
+      onError(e);
+    } finally {
+      setLooking('');
+    }
+  };
   const remove = trpc.signal.remove.useMutation({
     onSuccess: ({ cleared }) => {
       if (!cleared) showToast(t('messaging.signal.removedPart'), { tone: 'bad' });
@@ -137,6 +152,21 @@ function Signal({ cfg }: { cfg: SignalConfig }) {
             <p>{t('messaging.signal.lostBody')}</p>
           </Notice>
         )}
+        {enabled &&
+          cfg.untrusted.map((p) => (
+            <Notice
+              key={p.personId}
+              tone="warn"
+              action={
+                <Button busy={looking === p.personId} disabled={looking !== ''} onClick={() => void lookAt(p)}>
+                  {t('messaging.signal.trust')}
+                </Button>
+              }
+            >
+              <p className="st-strong">{t('messaging.signal.newPhoneTitle', { name: p.label })}</p>
+              <p>{t('messaging.signal.newPhoneBody')}</p>
+            </Notice>
+          ))}
       </Group>
 
       {enabled && !gatewayInstalled && !own && (
@@ -271,6 +301,33 @@ function Signal({ cfg }: { cfg: SignalConfig }) {
         action={adopted ? t('messaging.signal.forget') : t('messaging.signal.unregister')}
         danger
         onConfirm={() => unregister.mutateAsync()}
+      />
+      <Confirm
+        open={askTrust !== null}
+        onClose={() => setAskTrust(null)}
+        title={t('messaging.signal.trustTitle', { name: askTrust?.label ?? '' })}
+        body={
+          <div className="st-stack">
+            <p>{t('messaging.signal.trustBody')}</p>
+            {askTrust?.safetyNumber ? (
+              <>
+                <p>{t('messaging.signal.trustCompare')}</p>
+                <bdi className="st-value st-strong" dir="ltr">
+                  {askTrust.safetyNumber}
+                </bdi>
+              </>
+            ) : (
+              <p>{t('messaging.signal.trustNoNumber')}</p>
+            )}
+          </div>
+        }
+        action={t('messaging.signal.trust')}
+        onConfirm={async () => {
+          if (!askTrust) return;
+          const { personId, label, safetyNumber } = askTrust;
+          await trustPerson.mutateAsync({ personId, safetyNumber });
+          showToast(t('messaging.signal.trusted', { name: label }));
+        }}
       />
       <Confirm
         open={askRemove}

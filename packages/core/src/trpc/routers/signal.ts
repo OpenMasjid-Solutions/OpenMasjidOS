@@ -26,6 +26,7 @@ import {
   gatewayAddress,
   gatewayProblem,
   listAccounts,
+  newSafetyNumber,
   pendingNumber,
   reconcileSignal,
   sendSignalMessage,
@@ -33,7 +34,9 @@ import {
   setSignalPin,
   signalStatus,
   startRegistration,
+  trustNewPhone,
   unregisterSignal,
+  untrustedPeople,
 } from '../../notify/signal-gateway';
 import { clearChatAlerts } from '../../notify/alerts';
 import { clearSignalIncident, signalIncident } from '../../system/signal-monitor';
@@ -49,6 +52,8 @@ const view = async () => ({
   pendingNumber: pendingNumber(),
   /** Set once the account is known to be lost, until it works again. */
   incident: signalIncident(),
+  /** People whose messages are refused until their new phone is trusted. */
+  untrusted: untrustedPeople(),
   gatewayInstalled: (await getInstalled(SIGNAL_APP_ID)) !== null,
 });
 
@@ -59,6 +64,16 @@ function bad(message: string): never {
 /** The gateway module's errors are already plain words, with nothing secret in them. */
 const orSay = <T>(work: Promise<T>): Promise<T> => work.catch((err) => bad((err as Error).message));
 
+/** Somebody on the list, with the Signal account they linked. */
+function linkedPerson(id: string): { label: string; signalId: string } {
+  const person = getCommandPerson(id);
+  if (!person) throw new TRPCError({ code: 'NOT_FOUND', message: 'That person is not on your list any more.' });
+  const { label, signalId } = person;
+  if (!signalId) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: `${label} has not linked a Signal account yet.` });
+  return { label, signalId };
+}
+
+const PERSON = z.object({ personId: z.string().min(1).max(60) });
 const PIN = z.string().trim().regex(/^[\x21-\x7e]{4,20}$/, 'A PIN is 4 to 20 letters or digits, with no spaces.');
 const NAME = z.string().trim().min(1, 'Type a name for people to see.').max(60, 'That name is too long.');
 
@@ -220,17 +235,27 @@ export const signalRouter = router({
   }),
 
   /** One real message, to show it arrives. */
-  test: protectedProcedure.input(z.object({ personId: z.string().min(1).max(60) })).mutation(async ({ input }) => {
-    const person = getCommandPerson(input.personId);
-    if (!person) throw new TRPCError({ code: 'NOT_FOUND', message: 'That person is not on your list any more.' });
-    if (!person.signalId) {
-      throw new TRPCError({ code: 'PRECONDITION_FAILED', message: `${person.label} has not linked a Signal account yet.` });
-    }
+  test: protectedProcedure.input(PERSON).mutation(async ({ input }) => {
+    const { signalId } = linkedPerson(input.personId);
     if (!isSignalOn()) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Switch Signal on first.' });
-    const r = await sendSignalMessage(person.signalId, 'Test message from OpenMasjidOS.');
+    const r = await sendSignalMessage(signalId, 'Test message from OpenMasjidOS.');
     if (!r.ok) bad(NOT_SENT[r.error ?? ''] ?? "Signal wouldn't take the message. Please try again in a minute.");
     return { sent: true };
   }),
+
+  /** The safety number of somebody's new phone, for the admin to compare with them. */
+  safetyNumber: protectedProcedure.input(PERSON).query(async ({ input }) => ({
+    safetyNumber: await orSay(newSafetyNumber(linkedPerson(input.personId).signalId)),
+  })),
+
+  /** Accept somebody's new phone, once the admin has checked that it is theirs. */
+  trustPerson: protectedProcedure
+    // Null = the admin was told there was no number to compare.
+    .input(PERSON.extend({ safetyNumber: z.string().max(100).nullable() }))
+    .mutation(async ({ input }) => {
+      await orSay(trustNewPhone(linkedPerson(input.personId).signalId, input.safetyNumber));
+      return view();
+    }),
 
   /**
    * Forget Signal: the account, the gateway's key, everybody's Signal account and every
