@@ -373,6 +373,69 @@ test("AN APP READS THE MASJID'S DETAILS WITH ITS OWN SECRET, AND NOTHING ELSE DO
   }
 });
 
+// ── the dashboard's top bar, for an app's own admin pages ────────────────────────
+
+const { docker } = req('../src/docker/client') as { docker: { listContainers: unknown } };
+const { registerFabricTunnelGuard } = req('../src/system/via-tunnel') as typeof import('../src/system/via-tunnel');
+
+test('AN APP CAN DRAW THE TOP BAR: the masjid and its apps, without the ones the platform drives', async () => {
+  fabric.__resetFabricRateForTests();
+  const SHELL = `shell-secret-${'h'.repeat(40)}`;
+  installApp('display', SHELL, {}); // it asked for nothing in its manifest
+  for (const id of ['donations', 'openwa', 'signal-gateway']) installApp(id, `${id}-${'z'.repeat(40)}`, {});
+  for (const [id, name] of [['display', 'OpenMasjid Display'], ['donations', 'OpenMasjid Donations']] as const) {
+    const file = path.join(DATA, 'apps', id, 'meta.json');
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), name }));
+  }
+  const container = (id: string) => ({ Labels: { 'com.docker.compose.project': `omos-${id}` }, State: 'running', Ports: [] });
+  const realList = docker.listContainers;
+  docker.listContainers = async () => ['display', 'openwa', 'signal-gateway'].map(container);
+  settingsStore.updateSettings({ masjid: { ...EMPTY, name: ' Masjid An-Noor ', timezone: 'Europe/London' } });
+
+  const app = Fastify();
+  registerFabricTunnelGuard(app);
+  fabric.registerFabric(app);
+  await app.ready();
+  const ask = (headers: Record<string, string>) => app.inject({ method: 'GET', url: '/api/fabric/shell', remoteAddress: BUS, headers });
+  const mine = { 'x-openmasjid-app-secret': SHELL };
+  try {
+    for (const headers of [{}, { 'x-openmasjid-app-secret': '' }, { 'x-openmasjid-app-secret': `${SHELL}x` }]) {
+      const refused = await ask(headers as Record<string, string>);
+      assert.equal(refused.statusCode, 403);
+      assert.doesNotMatch(refused.body, /Noor|display/i);
+    }
+    for (const outside of [{ 'cf-ray': 'abc-LHR' }, { 'x-forwarded-proto': 'https' }]) {
+      assert.equal((await ask({ ...mine, ...(outside as object) })).statusCode, 404, 'never through the tunnel, secret or not');
+    }
+
+    const r = await ask({ ...mine, origin: 'http://192.168.1.50:8080' });
+    assert.equal(r.statusCode, 200);
+    assert.equal(r.headers['cache-control'], 'no-store');
+    assert.equal(r.headers['access-control-allow-origin'], undefined, 'for a backend, not a page');
+    const { apps, ...rest } = r.json() as { apps: { id: string }[] };
+    assert.deepEqual(rest, { v: 1, masjidName: 'Masjid An-Noor', timezone: 'Europe/London' });
+    assert.deepEqual(apps.filter((a) => ['display', 'donations'].includes(a.id)), [
+      { id: 'display', name: 'Display', running: true },
+      { id: 'donations', name: 'Donations', running: false },
+    ]);
+    assert.ok(!apps.some((a) => ['openwa', 'signal-gateway'].includes(a.id)), 'an app the platform drives is not a tab');
+
+    docker.listContainers = () => Promise.reject(new Error('docker is busy'));
+    const unread = await ask(mine);
+    assert.equal(unread.statusCode, 200);
+    assert.deepEqual(unread.json().apps, apps, 'Docker could not be read, which does not mean the apps are off');
+
+    let last = 200;
+    for (let i = 0; i < 125 && last === 200; i++) last = (await ask(mine)).statusCode;
+    assert.equal(last, 429, 'an app has a budget here as everywhere');
+  } finally {
+    docker.listContainers = realList;
+    settingsStore.updateSettings({ masjid: EMPTY });
+    fabric.__resetFabricRateForTests();
+    await app.close();
+  }
+});
+
 test("THE MASJID'S DETAILS ARE CHECKED, and every one may be left empty", async () => {
   assert.deepEqual(await saveMasjid({}), EMPTY);
   assert.deepEqual(

@@ -132,6 +132,8 @@ new place.
 - **Settings → Masjid profile**: the masjid's name, address, time zone, currency, email, phone, website
   and place on the map, once, for the apps that can use them (`GET /api/fabric/masjid`, on the masjid's
   network only).
+- For apps: `GET /api/fabric/shell` gives an app's own admin pages the masjid's name and the installed
+  apps, to draw the same top bar as the dashboard.
 - **Settings** has a list of sections with an Overview. Alerts are a page of their own.
 - **Leaving with something unsaved asks first**, on every page with a Save button and in the windows
   where you paste a key, and so does signing out.

@@ -24,7 +24,9 @@ import { COOKIE_NAME, getSessionUser } from '../auth/sessions';
 import { appAccessSsoUser } from '../system/app-access';
 import { findFabricApp, appDeclaresAlert, listAppAlerts, type FabricApp } from '../apps/manager';
 import { recordActivity } from '../activity/store';
+import { isPlatformManaged } from '../apps/managed';
 import { registerAppLink } from '../fabric/appLink';
+import { listApps } from '../fabric/ask';
 import { sendNotification } from '../notify/notify';
 import { sendEmail } from '../notify/email';
 import {
@@ -248,6 +250,22 @@ function noteSsoSuccess(appId: string): void {
 /** The configured Stripe accounts the admin gave this app, in the vault's order. */
 function stripeAccountsOf(app: FabricApp) {
   return listAccountsPublic().filter((a) => app.stripeAccounts.includes(a.id));
+}
+
+/** The last app list Docker vouched for, for `GET /api/fabric/shell`. */
+let shellApps: { id: string; name: string; running: boolean }[] = [];
+
+/** The apps in the dashboard's top bar. When Docker cannot be read the last answer stands:
+ *  a failed read says every app is off, which is not known. */
+async function listShellApps() {
+  const live = await listApps().catch(() => null);
+  if (live?.discoveryOk) {
+    shellApps = live.apps
+      .filter((a) => !isPlatformManaged(a.id))
+      // The short name the dashboard's own tabs use (ui `shortName`).
+      .map((a) => ({ id: a.id, name: a.name.replace(/^OpenMasjid\s+/, ''), running: a.running }));
+  }
+  return shellApps;
 }
 
 export function registerFabric(server: FastifyInstance): void {
@@ -482,6 +500,18 @@ export function registerFabric(server: FastifyInstance): void {
       longitude,
       hasLogo: hasLogo(),
     };
+  });
+
+  // What an app's admin pages need to draw the dashboard's top bar: the masjid's name and the
+  // installed apps. Any app with its secret may ask; no CORS, so only its backend can.
+  server.get('/api/fabric/shell', async (req, reply) => {
+    const { app, limited } = fabricCaller(req);
+    if (limited) return reply.code(429).send({ error: 'Too many requests.' });
+    if (!app) return reply.code(403).send({ error: 'This app is not allowed to read the app list.' });
+    const apps = await listShellApps();
+    const { name, timezone } = getSettings().masjid;
+    reply.header('cache-control', 'no-store');
+    return { v: 1, masjidName: name.trim(), timezone, apps };
   });
 
   // A2 — public presentation prefs, readable cross-origin by apps. `logo` is the

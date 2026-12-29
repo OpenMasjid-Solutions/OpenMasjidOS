@@ -530,6 +530,30 @@ GET ${OPENMASJID_BASE_URL}/api/fabric/masjid
 - LAN-only, like every `/api/fabric` route, and never for a browser: these are the masjid's contact
   details. Don't log them.
 
+## The dashboard's top bar (`GET /api/fabric/shell`)
+
+What your admin pages need to draw the same top bar as the dashboard. Your **backend** asks, with the
+same secret; no manifest flag is needed beyond whatever got your app one (`sso: true`, for example):
+
+```
+GET ${OPENMASJID_BASE_URL}/api/fabric/shell
+  X-OpenMasjid-App-Secret: <OPENMASJID_APP_SECRET>
+```
+
+```json
+{ "v": 1, "masjidName": "Masjid An-Noor", "timezone": "Europe/London",
+  "apps": [{ "id": "display", "name": "Display", "running": true }] }
+```
+
+- `apps` is every installed app, yours included, except the gateways the platform runs itself. `name` is
+  the short one (no leading "OpenMasjid"). Link to a sibling at `/open/<id>` on the dashboard.
+- `masjidName` and `timezone` are `""` until the admin fills in the masjid's profile.
+- When the platform cannot read Docker, `apps` is the last list it had, or `[]` if it has none yet. So
+  `[]` never means "nothing is installed".
+- A `404` means an older OpenMasjidOS. Draw your pages without the bar, as you do when it can't be reached.
+- LAN-only, like every `/api/fabric` route, and never for a browser. Keep the answer for about 15 seconds:
+  it counts towards your app's 120 requests a minute.
+
 ## Tunnel uplink (`tunnel: true` — being reachable from the internet)
 
 By default an app is not public: on the LAN it is reached at its own port, and from outside only the

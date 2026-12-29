@@ -96,13 +96,13 @@ async function ask<T>(
 
 let listing: ReturnType<typeof listInstalledWithHealth> | null = null;
 
-/** The installed apps. A request that is stuck is left to finish rather than joined by
- *  another on every poll. */
-function listApps() {
+/** The installed apps, or null when Docker is stuck. A request that is stuck is left to
+ *  finish rather than joined by another on every poll. */
+export function listApps(timeoutMs = DOCKER_TIMEOUT_MS) {
   listing ??= listInstalledWithHealth().finally(() => {
     listing = null;
   });
-  return listing;
+  return within(listing, timeoutMs);
 }
 
 /** Every installed app, oldest first, asked side by side. `answer` is null for one that does
@@ -111,7 +111,7 @@ export async function askApps<T>(
   q: Question<T>,
   { appTimeoutMs = APP_TIMEOUT_MS, dockerTimeoutMs = DOCKER_TIMEOUT_MS } = {},
 ) {
-  const live = await within(listApps(), dockerTimeoutMs);
+  const live = await listApps(dockerTimeoutMs);
   // Docker stuck: our own records still say which apps there are.
   const installed = live?.apps ?? listMetaSummaries().map((a) => ({ ...a, running: false, ports: [] }));
   return Promise.all(
