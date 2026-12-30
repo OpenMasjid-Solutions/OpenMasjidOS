@@ -327,6 +327,8 @@
     "webTerminalHint": "Adds an \"Open shell\" option to each app so you can run commands inside it from the browser. Powerful: anyone signed in gets shell access to your apps.",
     "rootTerminal": "Root terminal",
     "rootTerminalHint": "Adds a root terminal with full control of this server. Only enable this if you understand the risk.",
+    "oneDashboard": "Open Display inside this dashboard (trial)",
+    "oneDashboardHint": "The top bar stays in place when you open Display at the masjid. From outside, apps open as they do now. Turn it off at any time and everything goes back to how it was.",
     "rootTerminalOpen": "Open root terminal",
     "rootTerminalTitle": "Root terminal: OpenMasjidOS",
     "appShellTitle": "Shell: {{name}}",
@@ -1113,6 +1115,11 @@
       "listFailedBody": "The app you want may be fine. Try again in a moment.",
       "refusedTitle": "Couldn't open {{app}}",
       "seeApps": "See your apps"
+    },
+    "framed": {
+      "lateTitle": "{{app}} didn't load here",
+      "lateBody": "Your browser may need to be told once that this page is safe. Firefox does. Press “Allow it here” and accept the warning, or open {{app}} on its own page.",
+      "allow": "Allow it here"
     },
     "internet": {
       "title": "Internet",

@@ -32,7 +32,7 @@ import { appOrigin } from '../system/app-host';
 import { assertAppFree, isUpdating, withUpdateLock } from '../system/update-lock';
 import { findCatalogApp } from '../store/catalog';
 import { listAccountsPublic } from '../store/stripe';
-import { ensureProxy, stopProxy, allocateHttpsPort, activeProxyPorts } from '../system/app-proxy';
+import { ensureProxy, stopProxy, stopFrame, allocateHttpsPort, activeProxyPorts } from '../system/app-proxy';
 // Runtime-only import (called inside functions, never at module load) — no cycle
 // hazard with cloudflared.ts, which imports getAppPath from here.
 import { intendedPublicUrl } from '../system/cloudflared';
@@ -804,11 +804,34 @@ function openTarget(meta: AppMeta | null, ports: number[]): { https: boolean; op
 /** Pick a free dedicated HTTPS port for a flagged app, avoiding ports already
  *  assigned to other apps and any live proxy. Null if the range is exhausted. */
 function pickHttpsPort(): number | null {
+  return allocateHttpsPort(appHttpsPorts());
+}
+
+/** Every HTTPS port that belongs to an app, running or not. */
+export function appHttpsPorts(): Set<number> {
   const used = activeProxyPorts();
   for (const { meta } of listMetas({ includeInfra: true })) {
     if (meta?.httpsPort) used.add(meta.httpsPort);
   }
-  return allocateHttpsPort(used);
+  return used;
+}
+
+/** One of our own images, whole: no variable, and nobody else's repository. */
+const OWN_IMAGE_RE = /^ghcr\.io\/openmasjid-solutions\/[a-z0-9][a-z0-9._-]*(:[\w.-]+)?(@sha256:[0-9a-f]{64})?$/;
+
+/**
+ * Is this app ours, as it is on disk now: from the store, free to start, and running our images
+ * only? A record and a compose can both come out of a backup, so neither is taken at its word.
+ */
+export function isOwnApp(id: string): boolean {
+  if (loadMeta(id)?.kind !== 'catalog' || startBlockedReason(id)) return false;
+  try {
+    const { parsed, dangers, refusals } = checkCompose(fs.readFileSync(composePath(id), 'utf8'));
+    const services = Object.values((parsed?.services ?? {}) as Record<string, { image?: unknown } | null>);
+    return !dangers.length && !refusals.length && services.length > 0 && services.every((s) => typeof s?.image === 'string' && OWN_IMAGE_RE.test(s.image));
+  } catch {
+    return false; // no file, or not one we can read
+  }
 }
 
 /** How long to wait before asking Docker again, when it could not be read at boot. */
@@ -2126,6 +2149,7 @@ export async function removeApp(id: string, deleteData = false): Promise<void> {
   const name = nameOf(id); // its record goes with it
   // `compose down` stops it for some seconds before its record goes: not an outage.
   suppressOfflineAlert(id);
+  stopFrame(id);
   const file = fs.existsSync(composePath(id)) ? composePath(id) : undefined;
   // When deleting data, also drop the app's images so the space is reclaimed.
   let res = await composeDown(projectOf(id), file, deleteData, deleteData);

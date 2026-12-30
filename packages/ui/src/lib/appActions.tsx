@@ -6,6 +6,7 @@
  * would depend on which button somebody happened to press.
  */
 import { Fragment, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ExternalLink,
@@ -29,7 +30,7 @@ import { Checkbox } from '../console/fields';
 import { Menu, MenuItem, MenuRule } from '../console/Menu';
 import { showToast } from '../console/Toast';
 import { appUpdates, onAppUpdates, startAppUpdate } from './app-updates';
-import { openApp } from './apps';
+import { launchApp } from './apps';
 import { errorText } from './errors';
 import { prefsStore, usePrefs } from './prefs';
 import { trpc } from './trpc';
@@ -76,6 +77,7 @@ export function useAppActions({ webTerminal, onUpdate, onLogs, onUninstalled }: 
   const stop = trpc.apps.stop.useMutation();
   const restart = trpc.apps.restart.useMutation();
   const remove = trpc.apps.remove.useMutation();
+  const navigate = useNavigate();
   const [working, setWorking] = useState<Record<string, string>>({});
   const runs = useSyncExternalStore(onAppUpdates, appUpdates);
   const updating = (id: string) => runs[id]?.ending === null;
@@ -132,7 +134,7 @@ export function useAppActions({ webTerminal, onUpdate, onLogs, onUninstalled }: 
     const held = app.review;
     const pinned = pinnedApps.includes(app.id);
     const list: (AppAction | false | undefined)[] = [
-      app.running && app.openPort != null && { id: 'open', label: t('actions.open'), icon: ExternalLink, run: () => void openApp(app) },
+      app.running && app.openPort != null && { id: 'open', label: t('actions.open'), icon: ExternalLink, run: () => launchApp(app, navigate) },
       app.running && {
         id: 'restart',
         label: t('actions.restart'),

@@ -10,6 +10,7 @@ import { router, protectedProcedure } from '../trpc';
 import { APP_ID_RE } from '../../util/id';
 import {
   listInstalled,
+  listInstalledWithHealth,
   getInstalled,
   appLogs,
   startApp,
@@ -23,6 +24,7 @@ import {
 import { isAppTarget } from '../../apps/paths';
 import { getAppUsage } from '../../stats/usage';
 import { APP_OPEN_PATH, mintAppTicket } from '../../system/app-access';
+import { withFrames } from '../../system/embed';
 import { appHostname, remoteAdminEnabled } from '../../system/remote-admin';
 
 // App ids are used as filesystem segments + compose project names, so they are
@@ -56,7 +58,11 @@ async function wrap<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 export const appsRouter = router({
-  list: protectedProcedure.query(() => listInstalled()),
+  list: protectedProcedure.query(async ({ ctx }) => {
+    const { apps } = await listInstalledWithHealth();
+    // From outside nothing is shown inside the dashboard, and nothing says there is a port for it.
+    return ctx.viaTunnel || ctx.handedOver ? apps : withFrames(apps);
+  }),
 
   /** Processor, memory and start time per app. Asked for only while a page shows it. */
   usage: protectedProcedure.query(() => getAppUsage()),

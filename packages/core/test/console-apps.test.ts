@@ -256,7 +256,8 @@ test('an app the platform runs itself is never listed, and its panel offers noth
 
 test('/apps/<id>, in a bookmark or an alert already sent, still opens that app', () => {
   const root = read('Root.tsx');
-  assert.match(root, /path="\/apps\/:id" element=\{<ToAppPanel \/>\}/);
+  assert.match(root, /path="\/apps\/:id\/\*" element=\{<FramedApp \/>\}/);
+  assert.match(read('routes', 'FramedApp.tsx'), /if \(!app \|\| !isFramed\(app\)\) return <ToAppPanel \/>;/, 'every app but one shown in the dashboard');
   assert.match(read('routes', 'Apps.tsx'), /const params = new URLSearchParams\(useLocation\(\)\.search\);\s+params\.set\('panel', id\);/, 'other parameters stay');
 });
 

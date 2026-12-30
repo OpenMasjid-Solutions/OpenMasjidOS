@@ -141,6 +141,7 @@ export function useSettingsSections(): SettingsSection[] {
         t('settings.customApps'),
         t('settings.webTerminal'),
         t('settings.rootTerminal'),
+        t('settings.oneDashboard'),
         t('console.settings.backups'),
         t('settings.restore'),
         t('settings.offsiteBackups'),

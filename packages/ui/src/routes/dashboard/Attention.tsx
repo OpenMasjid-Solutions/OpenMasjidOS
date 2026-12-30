@@ -143,13 +143,13 @@ export const Attention = memo(function Attention({ diskPercent, apps, topology, 
 
   for (const app of apps ?? [])
     if (app.review)
-      say(`review:${app.id}`, 'attention', `/apps/${encodeURIComponent(app.id)}`, t('console.attention.held', { app: shortName(app) }), t('console.attention.heldBody'));
+      say(`review:${app.id}`, 'attention', `/apps?panel=${encodeURIComponent(app.id)}`, t('console.attention.held', { app: shortName(app) }), t('console.attention.heldBody'));
   // What such an app has is not known, so none of it is in the rows under these.
   for (const app of asked) {
     if (app.status === 'ok') continue;
     const mine = apps?.find((a) => a.id === app.id);
     if (mine?.review) continue;
-    const to = `/apps/${encodeURIComponent(app.id)}`;
+    const to = `/apps?panel=${encodeURIComponent(app.id)}`;
     const name = { app: shortName(app) };
     if (app.status === 'stopped') say(`app:${app.id}`, 'attention', to, t('console.map.appOff', name), undefined, { action: mine && <TurnOn app={mine} /> });
     else say(`app:${app.id}`, 'attention', to, t(app.status === 'too-old' ? 'console.map.appOld' : 'console.map.appQuiet', name));

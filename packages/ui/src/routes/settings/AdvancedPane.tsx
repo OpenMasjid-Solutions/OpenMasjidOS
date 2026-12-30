@@ -123,9 +123,10 @@ export function AdvancedPane({ onUpdate, onRestore, onReboot, restoring }: Advan
   }
 
   const updateSettings = trpc.settings.update.useMutation();
-  async function save(change: { allowCustomApps?: boolean; webTerminal?: boolean; rootTerminal?: boolean }) {
+  async function save(change: { allowCustomApps?: boolean; webTerminal?: boolean; rootTerminal?: boolean; oneDashboardPilot?: boolean }) {
     await updateSettings.mutateAsync(change);
     await utils.settings.get.invalidate();
+    if (change.oneDashboardPilot !== undefined) await utils.apps.list.invalidate(); // where Display opens
   }
 
   const freeSpace = trpc.system.freeSpace.useMutation({
@@ -215,6 +216,14 @@ export function AdvancedPane({ onUpdate, onRestore, onReboot, restoring }: Advan
               {t('settings.rootTerminalOpen')}
             </Button>
           )}
+        </Row>
+        <Row label={t('settings.oneDashboard')} info={t('settings.oneDashboardHint')}>
+          <Toggle
+            checked={s?.oneDashboardPilot ?? false}
+            disabled={!s}
+            onChange={(oneDashboardPilot) => save({ oneDashboardPilot })}
+            label={t('settings.oneDashboard')}
+          />
         </Row>
       </Group>
 

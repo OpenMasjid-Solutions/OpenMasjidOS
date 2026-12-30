@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (C) 2026 OpenMasjid-Solutions */
+/* An app under the dashboard's top bar. It brings its own rail, so ours makes way for it. */
+.framed-app { display: block; inline-size: 100%; block-size: 100%; border: 0; }
+/* Not display: none, which some browsers put off loading or measuring for. */
+.framed-app[hidden] { position: absolute; inset: 0; visibility: hidden; }
+.c-main:has(.framed-app) { overflow: hidden; }
+.c-shell:has(.framed-app:not([hidden])) { --rail-w: 0px; --phonebar-h: 0px; }
+.c-shell:has(.framed-app:not([hidden])) .c-rail { display: none; }
+
+/* Said only when it takes longer than a moment. */
+.framed-wait { transition: opacity 0s .8s; }
+@starting-style { .framed-wait { opacity: 0; } }

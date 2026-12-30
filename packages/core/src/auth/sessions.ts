@@ -588,6 +588,31 @@ export function appAccessUser(value: string | null | undefined, appId: string): 
 }
 
 /**
+ * The same idea for an app shown inside the dashboard on the masjid's network
+ * (system/embed.ts): the app gets this in place of the admin's session. Its prefix and its MAC
+ * are its own, so it is worth nothing from outside, where only an `a1.` token counts. It lives
+ * exactly as long as the session, and is good for one app.
+ */
+const EMBED_TOKEN_RE = /^l1\.([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{43})$/;
+const embedMac = (token: string, appId: string) =>
+  crypto.createHmac('sha256', token).update(`omos-app-embed:v1:${appId}`).digest('base64url');
+
+export function embedToken(sessionToken: string, appId: string): string | null {
+  if (!getSessionUser(sessionToken)) return null;
+  return `l1.${sessionHandle(sessionToken)}.${embedMac(sessionToken, appId)}`;
+}
+
+/** Who such a token belongs to, for THIS app, or null. */
+export function embedUser(value: string | null | undefined, appId: string): string | null {
+  const m = EMBED_TOKEN_RE.exec(value ?? '');
+  if (!m) return null;
+  const token = [...sessions.keys()].find((t) => sessionHandle(t) === m[1]);
+  const user = getSessionUser(token);
+  if (!token || !user) return null;
+  return crypto.timingSafeEqual(Buffer.from(embedMac(token, appId)), Buffer.from(m[2]!)) ? user : null;
+}
+
+/**
  * Keep the CALLER's remote session through a change to the second factor it made
  * itself.
  *

@@ -21,7 +21,8 @@ import { Page } from '../console/Page';
 import { Skeleton } from '../console/Skeleton';
 import { showToast } from '../console/Toast';
 import { openingPage, openStep } from '../lib/app-url';
-import { appAddress, isRemoteSession } from '../lib/apps';
+import { appAddress, isFramed, isRemoteSession } from '../lib/apps';
+import { framedPage } from '../lib/embed';
 import { shortName } from '../lib/device-rows';
 import { errorText } from '../lib/errors';
 import { trpc } from '../lib/trpc';
@@ -30,15 +31,17 @@ import { ToApp } from '../topology/panels';
 /** How long a started app gets to answer before it is opened all the same. */
 const ANSWER_TRIES = 20;
 
-export function OpenApp() {
+/** `framedAt`: this is `/apps/<app>/…`, the app is stopped, and it goes there once it is on. */
+export function OpenApp({ framedAt, onStarting }: { framedAt?: string; onStarting?: (now: boolean) => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { id = '' } = useParams();
-  const to = useSearchParams()[0].get('to') || '/';
+  const asksFor = useSearchParams()[0].get('to') || '/';
+  const to = framedAt ?? asksFor;
 
   const installed = trpc.apps.list.useQuery();
   const app = installed.data?.find((a) => a.id === id);
-  const startPage = !!useMatch('/app/:id');
+  const startPage = !!useMatch('/app/:id') || framedAt !== undefined;
   const step = installed.data && !app?.unread && openStep(app, to, isRemoteSession());
 
   const [refused, setRefused] = useState<{ error: unknown }>();
@@ -54,6 +57,7 @@ export function OpenApp() {
   /** Docker says "running" before the app's page is there: gone to at once, it is a browser error. */
   async function turnOn() {
     setStarting(true);
+    onStarting?.(true);
     try {
       await start.mutateAsync({ id });
       for (let i = 0; i < ANSWER_TRIES && here.current; i++) {
@@ -66,6 +70,7 @@ export function OpenApp() {
       showToast(errorText(e, t('errors.generic')), { tone: 'bad' });
     } finally {
       setStarting(false);
+      onStarting?.(false);
     }
   }
 
@@ -84,7 +89,7 @@ export function OpenApp() {
   }
   useEffect(() => {
     here.current = true;
-    if (step === 'go' && !startPage && asked.current !== `${id} ${to}`) {
+    if (step === 'go' && !startPage && !isFramed(app!) && asked.current !== `${id} ${to}`) {
       asked.current = `${id} ${to}`;
       void go();
     }
@@ -95,7 +100,7 @@ export function OpenApp() {
 
   const name = { app: app && shortName(app) };
   const toApp = (
-    <Button kind="solid" onClick={() => navigate(`/apps/${encodeURIComponent(id)}`)}>
+    <Button kind="solid" onClick={() => navigate(`/apps?panel=${encodeURIComponent(id)}`)}>
       {t('console.open.goTo', name)}
     </Button>
   );
@@ -110,6 +115,7 @@ export function OpenApp() {
       );
     if (step && step !== 'missing' && startPage !== (step === 'off'))
       return <Navigate to={openingPage(startPage ? 'open' : 'app', id, to)} replace />;
+    if (step === 'go' && isFramed(app!)) return <Navigate to={framedPage(id, to)} replace />;
     if (!step)
       return installed.isError || app?.unread ? (
         <EmptyState

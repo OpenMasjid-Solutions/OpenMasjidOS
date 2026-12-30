@@ -24,7 +24,8 @@ interface PageProps {
  */
 export function Page({ title, filters, panel, children, flush }: PageProps) {
   const { pathname } = useLocation();
-  const here = usePages().find((p) => pathname === p.to || (p.to !== '/' && pathname.startsWith(`${p.to}/`)));
+  // Under /apps/ is an app, which is not the page about apps.
+  const here = usePages().find((p) => pathname === p.to || (!['/', '/apps'].includes(p.to) && pathname.startsWith(`${p.to}/`)));
   return (
     <div className="console c-page">
       {filters}

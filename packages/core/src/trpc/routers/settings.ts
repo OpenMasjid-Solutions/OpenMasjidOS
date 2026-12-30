@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { router, protectedProcedure } from '../trpc';
 import { getSettings, updateSettings } from '../../settings/store';
+import { stopFrames } from '../../system/embed';
 import { toDigits } from '../../util/phone';
 
 /** One line of plain text. `is` names the field, because the message is all the admin sees. */
@@ -78,6 +79,7 @@ export const settingsRouter = router({
         allowCustomApps: z.boolean().optional(),
         webTerminal: z.boolean().optional(),
         rootTerminal: z.boolean().optional(),
+        oneDashboardPilot: z.boolean().optional(),
         // The channel is NOT settable here. Switching it has side effects — the
         // catalog must be re-read before we commit, and every installed app then
         // needs moving — so it goes through system.setUpdateChannel, which does that
@@ -119,9 +121,11 @@ export const settingsRouter = router({
           .optional(),
       }),
     )
-    .mutation(({ input }) =>
-      updateSettings({ ...input, appearance: { ...getSettings().appearance, ...input.appearance } }),
-    ),
+    .mutation(({ input }) => {
+      const saved = updateSettings({ ...input, appearance: { ...getSettings().appearance, ...input.appearance } });
+      if (!saved.oneDashboardPilot) stopFrames(); // at once, live connections too
+      return saved;
+    }),
 
   /** Changes nothing in any app: they read it (GET /api/fabric/masjid) and keep their own copy. */
   saveMasjid: protectedProcedure.input(masjidProfile).mutation(({ input }) => updateSettings({ masjid: { ...getSettings().masjid, ...input } }).masjid),

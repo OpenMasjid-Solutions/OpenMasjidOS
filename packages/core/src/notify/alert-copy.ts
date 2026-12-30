@@ -31,7 +31,7 @@ export interface AlertAction {
   label: string;
   /** What to do once there, in words. */
   note: string;
-  /** Dashboard-relative path, e.g. "/" or "/apps/<id>". */
+  /** Dashboard-relative path, e.g. "/" or "/apps?panel=<id>". */
   path: string;
 }
 
@@ -63,7 +63,7 @@ export function appOffline(name: string, id: string): AlertCopy {
       { label: 'Status', value: 'Stopped' },
     ],
     // Start lives on the app's own page.
-    action: { label: 'Open OpenMasjidOS', note: 'Then press Start.', path: `/apps/${id}` },
+    action: { label: 'Open OpenMasjidOS', note: 'Then press Start.', path: `/apps?panel=${id}` },
   };
 }
 

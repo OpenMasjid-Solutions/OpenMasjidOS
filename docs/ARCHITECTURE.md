@@ -435,6 +435,31 @@ so the address that spends one never sees a place it did not approve.
 **It only navigates.** Anybody can put a link in front of an admin, so nothing at the end of one may act
 by itself. That half is the app's, and is in `docs/APP_MANIFEST_SPEC.md`.
 
+## An app inside the dashboard: a frame on a port of its own (a trial, v0.51.3-dev)
+Wanted: the top bar stays put when Display opens, with no page load. Three ways were weighed.
+
+- **Serve the app under the dashboard's own address** (a reverse proxy at `/apps/display/`). Refused: the
+  browser's boundary is the origin, never the path, so any script in the app could use the dashboard as the
+  admin, up to a root terminal.
+- **Each app draws the same bar and opens in the same tab.** This is what ships for every app. Safe, but
+  each step is a page load.
+- **The dashboard frames the app from another origin.** Chosen for the trial: a port of its own on the same
+  machine. The browser keeps the two apart, and they speak only by checked `postMessage`.
+
+`system/embed.ts` is the port, and `routes/FramedApp.tsx` with `lib/embed.ts` the page. The session cookie
+reaches the port because cookies ignore ports, which is what makes a token in the address unnecessary.
+
+**The address and Back.** An app's own `pushState` in a frame is already a step in the tab's history. So
+the dashboard only ever *replaces* its address to match (`route`), and the app *replaces* its own when it is
+told to go somewhere (`navigate`). If both pushed, Back would need two presses.
+
+**Firefox asks about a self-signed certificate for each port**, and shows nothing useful inside a frame. An
+app that has not said `ready` in 5 seconds gets a page that says so. *Allow it here* opens the port as a
+page of its own, where the warning can be accepted; the port then sends the browser straight back.
+
+**From outside it is not offered.** Through the tunnel every app shares one hostname with the dashboard, so
+there is no second origin to frame.
+
 ## Boot must degrade, never exit
 The daemon runs under `restart: unless-stopped` on hardware that may be mounted on a
 wall, so a boot failure is not a crash — it is a crash-*loop*, with no dashboard

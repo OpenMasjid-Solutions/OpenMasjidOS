@@ -132,8 +132,8 @@ test('the title is short enough to survive a subject line, and repeats nothing',
 
 test('the action button points at the dashboard, and warns when that is LAN-only', () => {
   const { html, text } = email.brandedEmail(copy.appOffline('Parking Attendant', 'parking-attendant'));
-  assert.match(html, /href="http:\/\/192\.168\.1\.24\/apps\/parking-attendant"/);
-  assert.match(text, /http:\/\/192\.168\.1\.24\/apps\/parking-attendant/);
+  assert.match(html, /href="http:\/\/192\.168\.1\.24\/apps\?panel=parking-attendant"/);
+  assert.match(text, /http:\/\/192\.168\.1\.24\/apps\?panel=parking-attendant/);
   // A bare LAN IP is useless on mobile data — say so rather than look broken.
   assert.match(text, /only works on the masjid's own network/);
 });

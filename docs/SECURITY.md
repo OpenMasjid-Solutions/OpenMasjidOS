@@ -94,6 +94,20 @@ What it does ask for, unprompted:
   they share the address; the platform removes it before forwarding anything to
   an app, so it is never sent to your apps.
 
+## Display inside the dashboard (a trial, off by default)
+
+*Settings → Advanced → Open Display inside this dashboard* shows Display under the dashboard's own top bar,
+on the masjid's network only. Display's page is in a frame, served from a port of its own (one of
+8443-8452), so to a browser it is a different site. It cannot read the dashboard's page, its storage or the
+dashboard key, and it cannot call the dashboard's API.
+
+- Only for Display installed from our App Store, running only our own images, and not held for review.
+- It is never given your sign-in. It gets a token that signs you in to Display alone and ends when you sign
+  out, change your password or turn the switch off.
+- That port answers only the dashboard's frame and Display's own pages, and never through the tunnel.
+- **What it does not protect:** if Display itself were taken over, it could still misuse what Display holds,
+  and it could draw a false sign-in page under our top bar. The dashboard never asks for your password there.
+
 ## Login throttle
 
 - argon2id hashing, the credential verify is **serialized** (one at a time, so a

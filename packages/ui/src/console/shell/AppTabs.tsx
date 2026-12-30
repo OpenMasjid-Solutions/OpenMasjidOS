@@ -6,7 +6,7 @@ import { useMatch, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { EllipsisVertical } from 'lucide-react';
 import { AppIcon } from '../../components/AppIcon';
-import { launchApp } from '../../lib/apps';
+import { isFramed, launchApp } from '../../lib/apps';
 import { cn } from '../../lib/cn';
 import { shortName } from '../../lib/device-rows';
 import { prefsStore, usePrefs } from '../../lib/prefs';
@@ -31,8 +31,10 @@ export function AppTabs() {
   const apps = (list.data ?? []).filter((a) => !a.managed);
   const order = tabOrder(apps, pinnedApps);
   // The page of an app that is stopped (/app/<id>) belongs to that app's tab, so it has one there
-  // even when it is not one of the pins.
-  const here = useMatch('/app/:id')?.params.id;
+  // even when it is not one of the pins. So does an app shown inside the dashboard (/apps/<id>/…).
+  const stopped = useMatch('/app/:id')?.params.id;
+  const inside = useMatch('/apps/:id/*')?.params.id;
+  const here = stopped ?? apps.find((a) => a.id === inside && isFramed(a))?.id;
   const tabs = [...order, ...(here && !order.includes(here) ? [here] : [])].flatMap((id) => apps.filter((a) => a.id === id));
   const last = useRef({ pinned: pinnedApps, order });
   useLayoutEffect(() => {

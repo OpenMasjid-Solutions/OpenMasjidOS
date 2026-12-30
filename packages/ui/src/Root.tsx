@@ -32,7 +32,7 @@ const NotFound = lazy(() => import('./routes/NotFound').then((m) => ({ default: 
 const Topology = lazy(() => import('./routes/Topology').then((m) => ({ default: m.Topology })));
 const Devices = lazy(() => import('./routes/Devices').then((m) => ({ default: m.Devices })));
 const Apps = lazy(() => import('./routes/Apps').then((m) => ({ default: m.Apps })));
-const ToAppPanel = lazy(() => import('./routes/Apps').then((m) => ({ default: m.ToAppPanel })));
+const FramedApp = lazy(() => import('./routes/FramedApp').then((m) => ({ default: m.FramedApp })));
 const OpenApp = lazy(() => import('./routes/OpenApp').then((m) => ({ default: m.OpenApp })));
 const Activity = lazy(() => import('./routes/Activity').then((m) => ({ default: m.Activity })));
 const Alerts = lazy(() => import('./routes/Alerts').then((m) => ({ default: m.Alerts })));
@@ -104,7 +104,8 @@ export function Root() {
           going to another page tries again — and every Settings section is ONE page:
           keyed on the full address, each section click remounted Settings, and with it
           the restore upload, a restore's progress and the update dialog (§13.5). So is
-          every app: /apps/<id> is a panel on the Apps page. */}
+          every app: /apps/<id> is a panel on the Apps page, or the app itself, which goes on
+          running while its address changes. */}
       <ErrorBoundary
         key={/^\/(settings|apps)(?=\/|$)/.exec(location.pathname)?.[0] ?? location.pathname}
         fallback={<PageLoadFailed />}
@@ -117,7 +118,7 @@ export function Root() {
             <Route path="/topology" element={<Topology />} />
             <Route path="/devices" element={<Devices />} />
             <Route path="/apps" element={<Apps />} />
-            <Route path="/apps/:id" element={<ToAppPanel />} />
+            <Route path="/apps/:id/*" element={<FramedApp />} />
             <Route path="/open/:id" element={<OpenApp />} />
             <Route path="/app/:id" element={<OpenApp />} />
             <Route path="/activity" element={<Activity />} />

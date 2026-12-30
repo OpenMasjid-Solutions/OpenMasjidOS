@@ -118,6 +118,8 @@ export interface PlatformSettings {
   webTerminal: boolean;
   /** Adds a root terminal into the OpenMasjidOS core itself. */
   rootTerminal: boolean;
+  /** Trial: Display opens inside the dashboard, on the masjid's network only (system/embed.ts). */
+  oneDashboardPilot: boolean;
   /** CasaOS-compatible community app-store repo URLs. */
   communityRepos: string[];
   /** Update channel for the OS, the catalog and every installed app together
@@ -139,6 +141,7 @@ const DEFAULTS: PlatformSettings = {
   allowCustomApps: false,
   webTerminal: false,
   rootTerminal: false,
+  oneDashboardPilot: false,
   communityRepos: [],
   updateChannel: DEFAULT_CHANNEL,
   appearance: { theme: 'dark', accent: 'cyan', lang: 'en' },
@@ -194,6 +197,7 @@ function withDefaults(s: Partial<PlatformSettings>): PlatformSettings {
     updateChannel: coerceChannel(s.updateChannel),
     webTerminal: s.webTerminal === true, // "false" in a damaged file is not a yes
     rootTerminal: s.rootTerminal === true,
+    oneDashboardPilot: s.oneDashboardPilot === true,
     appearance,
     notifications: { ...DEFAULTS.notifications, ...(s.notifications ?? {}) },
     backups: { ...DEFAULTS.backups, ...(s.backups ?? {}) },

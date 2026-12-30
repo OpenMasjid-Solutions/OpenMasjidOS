@@ -22,6 +22,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { COOKIE_NAME, getSessionUser } from '../auth/sessions';
 import { appAccessSsoUser } from '../system/app-access';
+import { embedSsoUser } from '../system/embed';
 import { findFabricApp, appDeclaresAlert, listAppAlerts, type FabricApp } from '../apps/manager';
 import { recordActivity } from '../activity/store';
 import { isPlatformManaged } from '../apps/managed';
@@ -333,8 +334,9 @@ export function registerFabric(server: FastifyInstance): void {
     // token the remote dashboard's Open button gave this very app
     // (system/app-access.ts). The token is bound to ONE app, so it is checked against
     // the app presenting it; the ingress is what makes sure it is the only platform
-    // cookie an app receives through the tunnel.
-    const username = getSessionUser(cookie) ?? (app ? appAccessSsoUser(cookie, app.id) : null);
+    // cookie an app receives through the tunnel. The third is an app shown inside the
+    // dashboard, which gets a token of its own too (system/embed.ts).
+    const username = getSessionUser(cookie) ?? (app ? (appAccessSsoUser(cookie, app.id) ?? embedSsoUser(cookie, app.id)) : null);
     if (!username) {
       // The diagnostic that was missing. A cookie the platform does not recognise is
       // the signature of an expired session or one lost before sessions persisted —

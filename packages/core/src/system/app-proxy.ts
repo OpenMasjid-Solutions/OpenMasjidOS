@@ -31,7 +31,7 @@ const APP_TLS_MIN = envInt('OPENMASJID_APP_TLS_MIN', 8443);
 const APP_TLS_MAX = envInt('OPENMASJID_APP_TLS_MAX', 8452);
 /** How the core reaches an app's published host port — one definition, shared with the
  *  Fabric broker, the tunnel ingress and the WhatsApp gateway client. */
-const TARGET_HOST = appHost();
+export const TARGET_HOST = appHost();
 
 // Client-supplied forwarding/hop-by-hop headers we must not relay verbatim (this
 // edge is a trust boundary; apps trust X-Forwarded-* behind the OS proxy).
@@ -71,7 +71,7 @@ function clientIp(req: import('node:http').IncomingMessage): string {
 
 /** Strip spoofable forwarding headers and set trusted ones. TLS is terminated
  *  HERE, so the forwarded protocol upstream is always https. */
-function trustedHeaders(
+export function trustedHeaders(
   req: import('node:http').IncomingMessage,
 ): NodeJS.Dict<string | string[]> {
   const headers: NodeJS.Dict<string | string[]> = { ...req.headers };
@@ -90,7 +90,14 @@ interface AppProxy {
 
 const proxies = new Map<string, AppProxy>();
 
-/** Ports currently bound by app proxies (so allocation doesn't collide). */
+/**
+ * The listeners that show an app inside the dashboard (system/embed.ts), by app. Kept here
+ * because they take their ports from the same range and follow the same certificate.
+ */
+export const frames = new Map<string, { server: https.Server; httpsPort: number }>();
+
+/** Ports currently bound by app proxies (so allocation doesn't collide). A frame's is not
+ *  counted: an app that needs one takes it (`ensureProxy`). */
 export function activeProxyPorts(): Set<number> {
   return new Set([...proxies.values()].map((p) => p.httpsPort));
 }
@@ -103,12 +110,28 @@ export function allocateHttpsPort(used: Set<number>): number | null {
   return null;
 }
 
+/** The last free one, for a frame, so apps and frames meet only when the range is full. */
+export function allocateFramePort(used: Set<number>): number | null {
+  for (let p = APP_TLS_MAX; p >= APP_TLS_MIN; p--) if (!used.has(p)) return p;
+  return null;
+}
+
+/** Stop showing an app inside the dashboard. What is still open on its port ends too. */
+export function stopFrame(id: string): void {
+  const frame = frames.get(id);
+  if (!frame) return;
+  frames.delete(id);
+  frame.server.close();
+  frame.server.closeAllConnections();
+}
+
 /** Start (or move) the TLS proxy for an app: terminate TLS on httpsPort and
  *  forward to the app's HTTP port. Idempotent. No-op if no cert (dev). */
 export function ensureProxy(id: string, httpsPort: number, targetPort: number): void {
   const existing = proxies.get(id);
   if (existing && existing.httpsPort === httpsPort && existing.targetPort === targetPort) return;
   if (existing) stopProxy(id);
+  for (const [frame, f] of frames) if (f.httpsPort === httpsPort) stopFrame(frame);
 
   let cert: { cert: Buffer; key: Buffer };
   try {
@@ -199,7 +222,7 @@ export function reloadProxyCerts(): void {
   } catch {
     return;
   }
-  for (const p of proxies.values()) {
+  for (const p of [...proxies.values(), ...frames.values()]) {
     try {
       p.server.setSecureContext({ key: cert.key, cert: cert.cert });
     } catch {

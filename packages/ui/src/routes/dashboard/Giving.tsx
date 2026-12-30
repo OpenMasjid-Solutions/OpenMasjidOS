@@ -73,7 +73,7 @@ export const Giving = memo(function Giving({ ready }: { ready: boolean }) {
       {missing.map((app) => (
         <p key={app.id} className="dash__hint">
           {why[app.why](shortName(app))}{' '}
-          <Link className="c-link" to={`/apps/${encodeURIComponent(app.id)}`}>
+          <Link className="c-link" to={`/apps?panel=${encodeURIComponent(app.id)}`}>
             {t('console.giving.openApp', { app: shortName(app) })}
           </Link>
         </p>

@@ -26,6 +26,9 @@ import './search.css';
 
 const COMBO = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl+K';
 
+/** On window: the app shown inside the dashboard was asked for the search (routes/FramedApp.tsx). */
+export const OPEN_SEARCH = 'omos:open-search';
+
 /** The button in the bar, and the keys. */
 export function Search() {
   const { t } = useTranslation();
@@ -53,8 +56,15 @@ export function Search() {
       if (open) setOpen(false);
       else show();
     };
+    const onAsk = () => {
+      if (!document.querySelector('[role=dialog], [role=alertdialog], [role=menu]')) show();
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener(OPEN_SEARCH, onAsk);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener(OPEN_SEARCH, onAsk);
+    };
   }, [open]);
 
   // Whichever way another page was reached, the Back button included.

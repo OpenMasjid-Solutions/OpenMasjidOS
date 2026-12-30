@@ -174,7 +174,8 @@ test('THE PAGE OF A STOPPED APP STARTS IT ONLY WHEN THE BUTTON IS PRESSED', () =
 
 test("A STOPPED APP'S PAGE BELONGS TO ITS TAB, and not to Home", () => {
   const tabs = fs.readFileSync(path.join(UI, 'console', 'shell', 'AppTabs.tsx'), 'utf8');
-  assert.match(tabs, /const here = useMatch\('\/app\/:id'\)\?\.params\.id;/);
+  assert.match(tabs, /const stopped = useMatch\('\/app\/:id'\)\?\.params\.id;/);
+  assert.match(tabs, /const here = stopped \?\? apps\.find\(\(a\) => a\.id === inside && isFramed\(a\)\)\?\.id;/, 'and one shown in the dashboard to its own');
   assert.match(tabs, /here && !order\.includes\(here\) \? \[here\]/, 'one that is off has no tab otherwise, unless it is pinned');
   assert.match(tabs, /app\.id === here && 'c-apptab--on'/);
   assert.match(tabs, /aria-current=\{app\.id === here \? 'page' : undefined\}/);

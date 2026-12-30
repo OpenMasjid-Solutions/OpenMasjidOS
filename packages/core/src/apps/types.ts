@@ -309,6 +309,9 @@ export interface InstalledApp {
   /** The port to open the app on — the HTTPS proxy port if https, else the first
    *  published HTTP port. Null when the app publishes no web port. */
   openPort: number | null;
+  /** The HTTPS port to show this app at INSIDE the dashboard (system/embed.ts). Only there for a
+   *  dashboard on the masjid's network, with the trial on, and an app that may be shown. */
+  framePort?: number;
   /** Whether this app is exposed over the Cloudflare tunnel (admin-controlled).
    *  Grandfathered true for apps installed before per-app exposure existed. */
   exposed: boolean;

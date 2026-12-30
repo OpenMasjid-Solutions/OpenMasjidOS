@@ -50,7 +50,9 @@ type Tracked =
    * review found a private app still answering a socket opened before the admin signed
    * out. A socket opened with no token is the public's, and nothing ends it here.
    */
-  | { kind: 'app'; appId: string; token: string };
+  | { kind: 'app'; appId: string; token: string }
+  /** The socket of an app shown inside the dashboard, on the masjid's network (system/embed.ts). */
+  | { kind: 'frame'; keep: () => boolean };
 
 const tracked = new Map<Duplex, Tracked>();
 let timer: NodeJS.Timeout | null = null;
@@ -76,15 +78,15 @@ let refusalLoggedAt = 0;
 function add(socket: Duplex, t: Tracked): boolean {
   const full =
     tracked.size >= MAX_TRACKED_SOCKETS ||
-    (t.kind === 'app' && [...tracked.values()].filter((x) => x.kind === 'app').length >= MAX_APP_SOCKETS);
+    (t.kind !== 'dashboard' && [...tracked.values()].filter((x) => x.kind !== 'dashboard').length >= MAX_APP_SOCKETS);
   if (full) {
     // Once a minute at most: a reconnect loop would otherwise write a line per attempt,
     // and the core's log is not rotated.
     if (Date.now() - refusalLoggedAt > 60_000) {
       refusalLoggedAt = Date.now();
       log.warn(
-        t.kind === 'app'
-          ? `Remote administration: refused an app's connection from outside — ${MAX_APP_SOCKETS} are already open.`
+        t.kind !== 'dashboard'
+          ? `Refused an app's connection — ${MAX_APP_SOCKETS} are already open.`
           : `Remote administration: refused a connection from outside — ${MAX_TRACKED_SOCKETS} are already open.`,
       );
     }
@@ -116,6 +118,11 @@ export function trackAppSocket(socket: Duplex, appId: string, token: string): bo
   return add(socket, { kind: 'app', appId, token });
 }
 
+/** Record a framed app's socket, closed once `keep` says no. */
+export function trackFrameSocket(socket: Duplex, keep: () => boolean): boolean {
+  return add(socket, { kind: 'frame', keep });
+}
+
 /**
  * Close every recorded socket that no longer qualifies: the door is shut (remote
  * administration off, no second factor…), or the session it was
@@ -132,14 +139,16 @@ export function sweepHandedOverSockets(): number {
   let closed = 0;
   for (const [socket, t] of tracked) {
     const keep =
-      open &&
-      (t.kind === 'dashboard' ? isRemoteSessionAt(t.token, epoch) : appAccessUser(t.token, t.appId) !== null);
+      t.kind === 'frame'
+        ? t.keep()
+        : open &&
+          (t.kind === 'dashboard' ? isRemoteSessionAt(t.token, epoch) : appAccessUser(t.token, t.appId) !== null);
     if (keep) continue;
     tracked.delete(socket);
     socket.destroy();
     closed++;
   }
-  if (closed > 0) log.info(`Remote administration: closed ${closed} connection(s) from outside that no longer qualify.`);
+  if (closed > 0) log.info(`Closed ${closed} live connection(s) whose sign-in, or whose way in, has ended.`);
   if (tracked.size === 0 && timer) {
     clearInterval(timer);
     timer = null;

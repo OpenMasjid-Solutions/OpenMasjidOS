@@ -62,6 +62,7 @@ import {
 } from './system/remote-admin';
 import { trackHandedOverSocket } from './system/remote-sockets';
 import { registerAppOpen } from './system/app-access';
+import { dashboardCsp } from './system/embed';
 import { adoptLegacyEmailBinding } from './auth/twofactor';
 import { startAlertMonitor } from './system/alert-monitor';
 import { startStatsHistory } from './stats/history';
@@ -223,7 +224,7 @@ async function main() {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'no-referrer');
     if (!reply.getHeader('content-security-policy')) {
-      reply.header('Content-Security-Policy', "frame-ancestors 'self'");
+      reply.header('Content-Security-Policy', dashboardCsp(req));
     }
     // Nothing the remote dashboard sends is for Cloudflare to keep. Its edge caches
     // by address alone, and some of these addresses end in .pdf or .png — a file

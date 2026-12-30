@@ -2,6 +2,7 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 /** Opening an installed app. */
 import { prefsStore } from './prefs';
+import { framedPage } from './embed';
 import { appBaseUrl, appOpenUrl, isAppTarget, openingPage, type OpenableApp, type Viewpoint } from './app-url';
 
 /**
@@ -45,7 +46,7 @@ function viewpoint(): Viewpoint {
  * and is cross-origin safe. An integrated app reads it on load to match the
  * dashboard's look; apps that don't understand it just ignore the hash.
  */
-function appearanceHash(): string {
+export function appearanceHash(more: { embed?: 1; parentOrigin?: string } = {}): string {
   const p = prefsStore.get();
   const payload = {
     v: 1,
@@ -57,6 +58,7 @@ function appearanceHash(): string {
     accent: p.accent,
     s: p.style,
     lang: p.language,
+    ...more,
   };
   // base64url(JSON) — no padding, URL-safe.
   const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
@@ -117,13 +119,17 @@ export async function appAddress(app: AnApp, to: string): Promise<string | null>
   return url && withPrefs(app, url + to);
 }
 
+/** Is this app shown inside the dashboard? The server says so, and never from outside. */
+export const isFramed = (app: { framePort?: number }) => !remoteSession && app.framePort !== undefined;
+
 /** Open a running app. One that is stopped goes to the page that can start it, and one with no
  *  web page to its own on Apps. */
 export function launchApp(
-  app: AnApp & { running: boolean },
+  app: AnApp & { running: boolean; framePort?: number },
   navigate: (path: string) => void,
   to?: string,
 ): void {
-  if (!app.running) navigate(openingPage('app', app.id, to));
-  else if (!openApp(app, to)) navigate(`/apps/${encodeURIComponent(app.id)}`);
+  if (isFramed(app)) navigate(framedPage(app.id, to));
+  else if (!app.running) navigate(openingPage('app', app.id, to));
+  else if (!openApp(app, to)) navigate(`/apps?panel=${encodeURIComponent(app.id)}`);
 }

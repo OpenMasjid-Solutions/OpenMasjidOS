@@ -565,6 +565,42 @@ GET ${OPENMASJID_BASE_URL}/api/fabric/shell
 - LAN-only, like every `/api/fabric` route, and never for a browser. Keep the answer for about 15 seconds:
   it counts towards your app's 120 requests a minute.
 
+## Shown inside the dashboard (a trial, Display only)
+
+At the masjid the dashboard can show an app under its own top bar, in a frame, from an HTTPS port of the
+app's own. **Nothing an app declares turns this on**: the list is fixed in the platform, and has one app.
+
+**You are framed only when all three hold**; otherwise your pages stay exactly as they are:
+
+1. `window.self !== window.top`;
+2. the `#omos=` fragment has `embed: 1` and a `parentOrigin`;
+3. `parentOrigin` is `https://` and the same host as your `OPENMASJID_BASE_URL` or the page's own. Never
+   take it on trust, and never post to `'*'`.
+
+Then hide your own top bar, keep your rail, and fill the frame. Every message is
+`{ ns: 'omos-embed', v: 1, type, … }`. Ignore anything else, and anything whose `event.origin` is not that
+`parentOrigin` or whose `event.source` is not `window.parent`.
+
+| You send | When |
+|---|---|
+| `ready` `{ path }` | As soon as your page is up, and again after a reload. Within 5 seconds, or the admin is told it did not load. |
+| `route` `{ path }` | Your address changed, by a click or by Back. |
+| `open-os` `{ path }` | A link to a page of the dashboard was pressed (`/settings/profile`, `/open/donations`). |
+| `search` | `/` or Ctrl/Cmd+K outside a text box. |
+
+| You get | What to do |
+|---|---|
+| `navigate` `{ path }` | Go there without a page load, and **replace** your history entry instead of adding one. Do nothing if you are there already. |
+| `appearance` `{ theme, accent, style, lang }` | Look like this from now on. `theme` is always `dark` or `light`. |
+
+- `path` is a place in your app, or in the dashboard for `open-os`: the same rule as `to` in *Links into an
+  app*. One that breaks it is ignored. A `title` may be sent, and is not used.
+- Go on using `pushState` for your own navigation. The dashboard follows it, and Back works.
+- Your backend sees `X-Forwarded-Proto: https` and the usual `omos_session` cookie, which there is a token
+  for your app only. `GET /api/auth/session` takes it as before. It is not the tunnel: there is no `cf-ray`.
+- The port sends its own `frame-ancestors` and drops your `X-Frame-Options`. Keep yours for your other ports.
+- When the admin goes elsewhere your page is taken away without `beforeunload` asking. Save as you go.
+
 ## Tunnel uplink (`tunnel: true` — being reachable from the internet)
 
 By default an app is not public: on the LAN it is reached at its own port, and from outside only the

@@ -25,7 +25,7 @@ export function Rail() {
         return (
           <Fragment key={to}>
             {to === '/settings' && <hr aria-hidden />}
-            <NavLink to={to} end={to === '/'} className={cn('c-rail__item', more && 'c-rail__item--more')} onMouseEnter={warm} onFocus={warm}>
+            <NavLink to={to} end={to === '/' || to === '/apps'} className={cn('c-rail__item', more && 'c-rail__item--more')} onMouseEnter={warm} onFocus={warm}>
               <span style={{ position: 'relative', display: 'flex' }}>
                 <Icon size={20} strokeWidth={1.5} aria-hidden />
                 {to === '/devices' && trouble && (
