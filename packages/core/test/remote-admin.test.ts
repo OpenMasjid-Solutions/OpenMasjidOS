@@ -215,6 +215,7 @@ test('the dashboard owns its own routes and nothing else', () => {
     '/devices',
     '/activity',
     '/alerts',
+    '/app/display',
     '/design-system',
   ]) {
     assert.equal(ra.isDashboardPath(url), true, url);

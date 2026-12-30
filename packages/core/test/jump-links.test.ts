@@ -132,3 +132,52 @@ test('a long path of names is checked at once', () => {
   core.isAppTarget('/' + 'a'.repeat(1000) + '!');
   assert.ok(performance.now() - started < 100);
 });
+
+/** Every file of the dashboard, with its text. */
+const sources = fs
+  .readdirSync(UI, { recursive: true, encoding: 'utf8' })
+  .filter((f) => /\.tsx?$/.test(f))
+  .map((f) => [f, fs.readFileSync(path.join(UI, f), 'utf8')] as const);
+
+test("EVERY APP OPENS IN THE SAME TAB: only a link to somebody else's site opens another", () => {
+  let outside = 0;
+  for (const [file, src] of sources) {
+    assert.doesNotMatch(src, /window\.open\(/, file);
+    for (const [, href] of src.matchAll(/href=("[^"]*"|\{[^}]*\})\s+target="_blank"/g)) {
+      // Two are not written out: this project on GitHub, and Discord's page for adding the bot.
+      assert.match(href!, /^"https:\/\/|^\{(sysInfo\.data\.sourceUrl|inviteUrl|sourceUrl \?\? 'https:\/\/github\.com\/.*')\}$/, `${file}: ${href}`);
+      outside++;
+    }
+  }
+  const all = sources.reduce((n, [, src]) => n + (src.match(/_blank/g)?.length ?? 0), 0);
+  assert.equal(all, outside, 'every one was looked at');
+});
+
+test('AN APP THAT IS STOPPED IS OPENED AT THE PAGE THAT CAN START IT, never at its dead port', () => {
+  const src = fs.readFileSync(path.join(UI, 'lib', 'apps.ts'), 'utf8');
+  assert.match(src, /if \(!app\.running\) navigate\(openingPage\('app', app\.id, to\)\);/);
+  assert.equal(ui.openingPage('app', 'display'), '/app/display');
+  assert.equal(ui.openingPage('app', 'display', '/?screen=tv&open=change'), '/app/display?to=%2F%3Fscreen%3Dtv%26open%3Dchange');
+  for (const to of GOOD) assert.equal(new URL(ui.openingPage('open', 'x', to), 'http://d').searchParams.get('to') ?? '/', to);
+});
+
+test('THE PAGE OF A STOPPED APP STARTS IT ONLY WHEN THE BUTTON IS PRESSED', () => {
+  const page = fs.readFileSync(path.join(UI, 'routes', 'OpenApp.tsx'), 'utf8');
+  assert.equal(page.match(/\bturnOn\(/g)?.length, 2, 'written once, and called once');
+  assert.match(page, /onClick=\{\(\) => void turnOn\(\)\}/, 'from the button');
+  assert.equal(page.match(/start\.mutate/g)?.length, 1);
+  assert.match(page, /!app!\.review && \(\s*<Button/, 'one held after a restore is not started from here');
+  // On goes to /open, which from outside still asks first; off comes here. The place goes along.
+  assert.match(page, /startPage !== \(step === 'off'\)\)\s*return <Navigate to=\{openingPage\(startPage \? 'open' : 'app', id, to\)\} replace \/>/);
+  assert.match(page, /if \(step === 'go' && !startPage/, 'and this page never opens an app by itself');
+});
+
+test("A STOPPED APP'S PAGE BELONGS TO ITS TAB, and not to Home", () => {
+  const tabs = fs.readFileSync(path.join(UI, 'console', 'shell', 'AppTabs.tsx'), 'utf8');
+  assert.match(tabs, /const here = useMatch\('\/app\/:id'\)\?\.params\.id;/);
+  assert.match(tabs, /here && !order\.includes\(here\) \? \[here\]/, 'one that is off has no tab otherwise, unless it is pinned');
+  assert.match(tabs, /app\.id === here && 'c-apptab--on'/);
+  assert.match(tabs, /aria-current=\{app\.id === here \? 'page' : undefined\}/);
+  assert.match(tabs, /rest\.some\(\(a\) => a\.id === here\) && 'c-apptab--on'/, 'or to "More apps", when its tab is in there');
+  assert.match(fs.readFileSync(path.join(UI, 'console', 'shell', 'TopBar.tsx'), 'utf8'), /<NavLink to="\/" end /);
+});

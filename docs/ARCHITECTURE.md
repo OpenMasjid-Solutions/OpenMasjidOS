@@ -417,6 +417,15 @@ an app there signs the browser in to it, on the one address every app shares, so
 itself let any app's page sign the admin in to all the others and act in them. No app page can press the
 button. On the masjid's network, where each app has an address of its own, it goes straight there.
 
+**An app opens in the tab the dashboard is in**, and one that is stopped at `/app/<app>` instead of a dead
+port. That is the same page (`routes/OpenApp.tsx`) under a second address, so each sends to the other when
+the app turns out to be on or off, and the place goes along. Only its button starts anything. Docker says
+"running" before an app's page is there, so after a start it waits for `apps.answers` (up to about 20
+tries) and then goes to `/open/<app>`, which from outside still asks. On the masjid's network the server
+sends a signed-in `/open/<app>` of a stopped app there itself (`api/static-ui.ts` `registerOpenPage`);
+anybody else gets the same page whatever is installed. Leaving the tab ends an upload or a terminal, so
+the browser asks first (`console/unload.ts`), as it does over unsaved changes.
+
 `isAppTarget` (`apps/paths.ts`, with a copy in the UI's `lib/app-url.ts` that a test holds to it) says
 what a place may be: **an allow-list of characters**, a single leading `/`, plain names and maybe a query.
 Everything that has ever got out of a path is simply not on the list: a second `/`, a `\`, a scheme, a
@@ -1207,9 +1216,9 @@ platform has no cookie to forward. So (`system/app-access.ts`):
    outstanding, and only for a request the front door handed over (`ctx.handedOver`), from
    a live remote session the remote dashboard made, with remote administration on and an
    apps' address set, for an installed app with a web port.
-2. The dashboard opens a new tab FIRST, blank, while the click is still a click (a pop-up
-   blocker allows a new tab only then), cuts its `opener`, and sends it to
-   `https://<apps' hostname>/_omos/open?t=<ticket>` (`lib/apps.ts`).
+2. The dashboard sends its own tab to `https://<apps' hostname>/_omos/open?t=<ticket>`
+   (`lib/apps.ts`). Its key was only in that page's memory, so it goes with the page; coming
+   back is a page load, which brings it again (`registerRemoteDashboardPages`).
 3. `registerAppOpen`, a platform route on the front door, spends the ticket — gone whether
    or not it was still valid — sets
    `omos_session=<access token>; Path=/<app path>; Max-Age=<…>; Secure; HttpOnly; SameSite=Lax`

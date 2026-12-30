@@ -254,9 +254,9 @@ opt into beyond `sso: true`, and nothing new to call: the LAN steps above work u
   dashboard's cookie (`__Host-omos_session`) from everything it forwards to you. **Never try to
   reach the dashboard from your pages** — not by `fetch`, frame, or a window you open: none of it
   works, and an app that tries is behaving like an attack. Your app may not take `store`, `apps`,
-  `files`, `settings` or `design-system` as its path either: those are the dashboard's pages.
+  `files`, `settings`, `app` or `design-system` as its path either: those are the dashboard's pages.
 - **How the admin arrives.** Pressing **Open** asks the platform for a one-use link, good for 60
-  seconds, and opens it in a new tab: `https://<apps' address>/_omos/open?t=…` — a platform route
+  seconds, and goes to it in the same tab: `https://<apps' address>/_omos/open?t=…` — a platform route
   (`_omos` can never be your app's path). The platform spends it, sets
   `omos_session=<access token>; Path=/<path>; Max-Age=…; Secure; HttpOnly; SameSite=Lax` and answers
   `303` to `/<path>/`, with the `#omos=` appearance fragment carried through as on the LAN. A spent or
@@ -466,7 +466,9 @@ same on the masjid's network and from outside, where it travels with the one-use
 **To link to another app**, use the dashboard: `<dashboard>/open/<app id>?to=<the place, URL-encoded>`.
 The dashboard finds the app, on whatever port or path it has, signs the person in and takes them there,
 so no app needs to know another's address. From outside the masjid it asks the person to press **Open**
-first, because opening an app there signs them in to it. `to` is optional and must start with a single `/`: a second
+first, because opening an app there signs them in to it. An app that is stopped gets a page saying so
+(`/app/<app id>`), with a button that starts it and then goes on to the place. **Use the same tab** for
+every link to the dashboard or another app. `to` is optional and must start with a single `/`: a second
 `/` beside it or anywhere, a `\`, a `#`, a scheme, a space, a dot-segment (`/../`) or more than 2,048
 characters is refused, and so is an app that isn't installed. The places the official apps offer are
 listed in each app's own documentation.
@@ -605,7 +607,7 @@ those routes are LAN-only (platform-enforced, and you should enforce it too).
   shared app's address in Settings → Remote access, and an install whose id is already another app's
   address — or is one of the first segments the platform keeps for itself — is given the next free
   one instead: `<id>-2`, `<id>-3`… The platform keeps `api`, `trpc`, `assets`, `store`, `apps`,
-  `files`, `settings`, `topology`, `devices`, `activity`, `alerts`, `open` and `design-system`:
+  `files`, `settings`, `topology`, `devices`, `activity`, `alerts`, `open`, `app` and `design-system`:
   the dashboard's own pages share this address. So never build it from `OPENMASJID_APP_ID`. Take it from `basePath` in
   `GET /api/fabric/site` (the `domain` capability; set whenever remote access is on with an apps'
   address, shared or not), or from the path of `OPENMASJID_PUBLIC_URL` when you are shared — or

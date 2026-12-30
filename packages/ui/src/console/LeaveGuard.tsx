@@ -4,6 +4,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBlocker } from 'react-router-dom';
 import { Confirm } from './Dialog';
+import { askBeforeUnload } from './unload';
 import { anyUnsaved, losesChanges, onUnsavedChange } from './unsaved';
 
 /** Asks before a page with a SaveBar showing is left. App.tsx has the one there may be. */
@@ -17,12 +18,8 @@ function Ask() {
   const blocker = useBlocker(({ currentLocation, nextLocation }) => losesChanges(currentLocation, nextLocation));
   const leaving = useRef(false);
 
-  // A reload, or closing the tab: the browser asks, in its own words.
-  useEffect(() => {
-    const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', onUnload);
-    return () => window.removeEventListener('beforeunload', onUnload);
-  }, []);
+  // A reload, closing the tab, or an app opened in it.
+  useEffect(askBeforeUnload, []);
 
   return (
     <Confirm

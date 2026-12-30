@@ -411,8 +411,8 @@ dashboard:
 1. asks the platform for a **ticket** for that one app: single use, valid for 60 seconds,
    issued only to the remote dashboard, for a session signed in there that passed the second
    factor;
-2. opens a new tab — blank at first, with its link back to the dashboard cut, so the app cannot
-   reach back into the dashboard's tab — at `https://<apps' address>/_omos/open?t=<ticket>`;
+2. goes, in the same tab, so there is no dashboard page left for the app to reach back into, to
+   `https://<apps' address>/_omos/open?t=<ticket>`;
 3. there, spends the ticket: the browser is given that app's **access token** as a cookie for
    that app's path only (`omos_session`, `Secure`, `HttpOnly`, `SameSite=Lax`, lasting no longer
    than your session) and is sent on to `/<path>/`.

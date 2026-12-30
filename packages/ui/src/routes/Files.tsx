@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronRight, CloudOff, Download, File as FileIcon, FileText, Folder, FolderOpen, Home, Lock, Pencil, Trash2, Upload } from 'lucide-react';
 import { trpc } from '../lib/trpc';
 import { errorText } from '../lib/errors';
+import { askBeforeUnload } from '../console/unload';
 import { filesDownloadUrl, uploadFile, joinPath, FileTaken, TooBigFromOutside } from '../lib/files';
 import { formatBytes } from '../lib/format';
 import { usePrefs } from '../lib/prefs';
@@ -85,6 +86,9 @@ export function Files() {
     onSuccess: () => { setNaming(null); refresh(); },
   });
   const remove = trpc.files.remove.useMutation({ onSuccess: () => { refresh(); } });
+
+  // An app opens in this tab, which would cut the upload off.
+  useEffect(() => (busy ? askBeforeUnload() : undefined), [busy]);
 
   async function onUpload(files: FileList | null) {
     if (!files || files.length === 0) return;

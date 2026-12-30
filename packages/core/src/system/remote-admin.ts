@@ -474,6 +474,7 @@ export const DASHBOARD_SEGMENTS = [
   'activity',
   'alerts',
   'open',
+  'app',
   'design-system',
 ] as const;
 

@@ -287,9 +287,8 @@ in through the platform has no cookie to forward. So Open, from outside (`openFr
    remote session and the app, and is minted only for a live session the remote dashboard itself
    made (`isRemoteSession`; *the access token*, below, says why); no more than 200 are outstanding
    (the oldest goes first). The answer is `https://<apps' hostname>/_omos/open?t=<ticket>`.
-2. **opens the new tab first, blank**, while the click is still a click — a pop-up blocker allows a
-   new tab only then, and the ticket takes a round trip — and cuts its `opener`, so the app it ends
-   up showing cannot reach back into the dashboard. Then it sends the tab to that address. The
+2. **goes to that address in the same tab**, so there is no dashboard page left for the app to reach
+   back into. The
    `#omos=` appearance fragment rides along for an app that gets it on the masjid's network too (one
    with `sso` or `notifications`, `InstalledApp.fabric`); a fragment survives the `303` below.
 3. **`GET /_omos/open`** (`registerAppOpen`, on the HTTP front door) spends the ticket, sets

@@ -93,8 +93,7 @@ export function Search() {
             <Finder
               choose={(go) => {
                 // Shut first, with the focus back: a form with unsaved changes asks before its page
-                // is left, and "Stay" comes back to here. Nothing may wait between the key press and
-                // `go`, or an app's new tab is a pop-up (lib/apps.ts).
+                // is left, and "Stay" comes back to here.
                 flushSync(() => setOpen(false));
                 goBack();
                 go();

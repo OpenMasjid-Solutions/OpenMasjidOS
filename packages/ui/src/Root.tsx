@@ -119,6 +119,7 @@ export function Root() {
             <Route path="/apps" element={<Apps />} />
             <Route path="/apps/:id" element={<ToAppPanel />} />
             <Route path="/open/:id" element={<OpenApp />} />
+            <Route path="/app/:id" element={<OpenApp />} />
             <Route path="/activity" element={<Activity />} />
             <Route path="/alerts" element={<Alerts />} />
             <Route path="/files" element={<Files />} />

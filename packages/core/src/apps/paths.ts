@@ -30,6 +30,7 @@ export const RESERVED_PATH_SEGMENTS: ReadonlySet<string> = new Set([
   'activity',
   'alerts',
   'open',
+  'app',
   'design-system',
 ]);
 

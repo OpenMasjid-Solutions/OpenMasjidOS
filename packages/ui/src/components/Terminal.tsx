@@ -10,6 +10,7 @@ import { FitAddon } from '@xterm/addon-fit';
 // Bundled with this lazy chunk (not the initial load) — xterm's JS is already
 // loaded on demand, so its stylesheet should ride along with it.
 import '@xterm/xterm/css/xterm.css';
+import { askBeforeUnload } from '../console/unload';
 import { withKey } from '../lib/session';
 import i18n from '../lib/i18n';
 
@@ -43,7 +44,10 @@ export function Terminal({ wsPath }: { wsPath: string }) {
       }
     };
 
+    // An app opens in this tab, which would end the shell and whatever runs in it.
+    let stopAsking = () => {};
     ws.onopen = () => {
+      stopAsking = askBeforeUnload();
       sendResize();
       term.focus();
     };
@@ -54,7 +58,10 @@ export function Terminal({ wsPath }: { wsPath: string }) {
     // Written into the xterm buffer rather than rendered by React, so it takes the i18n
     // instance directly. Still has to be translated — it is the last thing an admin sees
     // when a shell drops.
-    ws.onclose = () => term.write(`\r\n\x1b[2m[${i18n.t('common.sessionClosed')}]\x1b[0m\r\n`);
+    ws.onclose = () => {
+      stopAsking();
+      term.write(`\r\n\x1b[2m[${i18n.t('common.sessionClosed')}]\x1b[0m\r\n`);
+    };
 
     const onData = term.onData((d) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(d);
@@ -73,6 +80,7 @@ export function Terminal({ wsPath }: { wsPath: string }) {
     ro.observe(el);
 
     return () => {
+      stopAsking();
       window.removeEventListener('resize', onResize);
       ro.disconnect();
       onData.dispose();

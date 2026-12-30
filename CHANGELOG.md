@@ -127,6 +127,12 @@ new place.
   very one, at the masjid and from outside. A link only opens the place: nothing is changed, flashed or
   sent until somebody presses the button there. Apps can link to each other the same way
   (`/open/<app>?to=…`); from outside the masjid such a link asks you to press Open first.
+- **Apps open in the same browser tab** as the dashboard, wherever you open them from. The Back button,
+  or OpenMasjidOS in an app's own bar, brings you back. If you have unsaved changes, a file uploading or
+  a terminal open, your browser asks first.
+- **An app that is stopped says so**, under the same top bar, with a button that starts it and then opens
+  it. It used to be a browser error when you came from another app. An app at the address `/app`, if you
+  have one, moves to the next free address.
 - **Activity**: sign-ins, installs, updates, restarts, backups and alerts for the last 30 days. It never
   holds an address, a donor, a family or an amount.
 - **Settings → Masjid profile**: the masjid's name, address, time zone, currency, email, phone, website

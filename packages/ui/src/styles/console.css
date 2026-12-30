@@ -328,7 +328,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-empty { display: grid; justify-items: center; gap: calc(var(--gap) * 1.25); padding: calc(var(--gap) * 6) calc(var(--gap) * 2); color: var(--text-3); text-align: center; }
 .c-empty__title { color: var(--text-1); font-size: var(--fs-title); font-weight: 600; }
 .c-empty__text { max-inline-size: 380px; }
-.c-empty__acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); }
+.c-empty__acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--gap); }
 
 @media (max-width: 899.98px) {
   .c-row { grid-template-columns: minmax(0, 1fr); }

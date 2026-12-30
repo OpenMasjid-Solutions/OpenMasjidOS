@@ -14,7 +14,7 @@
  *
  *  1. asks the platform for a TICKET for that one app (`apps.openRemote`) — single
  *     use, sixty seconds, minted only for a session that passed the second factor;
- *  2. opens `https://<apps' hostname>/_omos/open?t=<ticket>` in a new tab;
+ *  2. opens `https://<apps' hostname>/_omos/open?t=<ticket>` in the same tab;
  *  3. here, on the apps' hostname, the ticket is spent and the browser is given
  *     that app's ACCESS TOKEN as a cookie scoped to the app's own path — then sent
  *     on to the app, at the place in it that was asked for.

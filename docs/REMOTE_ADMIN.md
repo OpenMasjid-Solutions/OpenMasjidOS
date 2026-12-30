@@ -64,7 +64,8 @@ itself.
 
 Older browsers that do not say which pages they load themselves — Safari before 16.4, which
 includes iPhones and iPads not updated since early 2023 — are not given the key with the page, so
-from outside they ask you to sign in again after every reload or new tab. Everything else works.
+from outside they ask you to sign in again after every reload or new tab, and when you come back from
+an app. Everything else works.
 
 ## Before you start
 
@@ -154,9 +155,8 @@ At the masjid an app opens at its own port, as always, and so it does when the d
 reached through a reverse proxy at the masjid. From outside there is no such port, so pressing
 **Open**:
 
-1. opens a new tab straight away, so a pop-up blocker lets it through;
-2. asks OpenMasjidOS for a link that opens that one app, works once and lasts one minute;
-3. sends the tab there. That signs this browser in to **that app only**, and shows it at
+1. asks OpenMasjidOS for a link that opens that one app, works once and lasts one minute;
+2. goes there in the same tab. That signs this browser in to **that app only**, and shows it at
    `https://omos.example.org/<its path>/`. The app is never given your dashboard sign-in.
 
 OpenMasjid apps that sign you in through the dashboard do the same here, without asking for a
@@ -567,8 +567,6 @@ There are seven reasons. Each is shown in its own words:
 - ***There is no page at this address* instead of the sign-in page.** Find its reference in
   *Blocked requests* (above).
 - **The switch is greyed out.** The line under it says why (*Setting it up*, step 1).
-- **Open does nothing** (or, from an app's card, shows that app's details instead). Your browser
-  blocked the new tab: allow pop-ups for your apps' address.
 - **Asked to sign in again after every reload, from outside.** The browser is too old to say
   which pages it loads itself — Safari before 16.4, on a Mac, iPhone or iPad — so the dashboard is
   not given its key with the page (*One address for everything*). Update the browser, or keep the
@@ -708,7 +706,8 @@ These are known and accepted, not overlooked.
   but an older configuration might hold — loses its second factor when the codes pause. Managing
   from outside then closes until an authenticator app is set up, which has to be done at the
   masjid; emailed codes can be switched back on after that.
-- **Safari before 16.4** asks you to sign in again after every reload or new tab from outside
+- **Safari before 16.4** asks you to sign in again after every reload or new tab from outside, and
+  when you come back to the dashboard from an app
   (*One address for everything*).
 - ***Blocked requests* lives in memory**: the 25 most recent different refusals, emptied when
   OpenMasjidOS restarts.
@@ -821,7 +820,7 @@ request the front door handed over (`wasHandedOver`):
    (`responseHeadersForTunnel`), so app pages never carry it, and two pages share a browsing
    context group only when they are same-origin AND send the same policy: a window an app page
    opens on the dashboard is cut off from it the moment the dashboard loads, and the app's handle
-   is left pointing at nothing it can read. The dashboard's own *Open* uses `noopener`.
+   is left pointing at nothing it can read. The dashboard's own *Open* uses the same tab.
 4. **No answer carries the key, and no address carrying it sends itself on.** `auth.me` never
    returns it, and from outside it answers a call without the key as signed out — no name, email,
    phone, version or `appOrigin` — because any app page can call it with the admin's cookie. The key
@@ -1053,12 +1052,11 @@ from a stranger, and one that signs the admin in through the platform has no coo
    calls `mintAppTicket`: 32 random bytes, bound to the caller's remote session and the app, good
    for `TICKET_TTL_MS` (60 seconds), at most 200 outstanding (the oldest goes first). It returns
    `https://<apps' hostname>/_omos/open?t=<ticket>`.
-2. **The dashboard** (`ui/src/lib/apps.ts`) opened a blank tab during the click — a pop-up blocker
-   allows one only then — cut its `opener`, and now sends it there with `location.replace`, adding
+2. **The dashboard** (`ui/src/lib/apps.ts`) sends its own tab there with `location.assign`, adding
    the `#omos=` appearance fragment for an app on the Fabric; a fragment survives the redirect. On
    the LAN nothing changes: `appOpenUrl` (`ui/src/lib/app-url.ts`) builds the app's own port and
    returns null from outside (`auth.me` → `remote`), where no URL is ever built. If asking fails,
-   the blank tab is closed and a toast says so: the platform's own message when the platform
+   the dashboard stays where it is and a toast says so: the platform's own message when the platform
    answered, and *That app couldn’t be opened. Please try again.* when it did not (`Root.tsx`).
 3. **`registerAppOpen`** serves `APP_OPEN_PATH` (`/_omos/open`) on the front door. `_omos` can never
    be an app path: only lower-case letters, digits and hyphens are ever routed (*App addresses*,

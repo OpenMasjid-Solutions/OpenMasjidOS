@@ -13,6 +13,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import fastifyStatic from '@fastify/static';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { getInstalled } from '../apps/manager';
+import { isAppTarget } from '../apps/paths';
+import { APP_ID_RE } from '../util/id';
+import { within } from '../util/within';
 import { decodedPath } from '../system/via-tunnel';
 import { DASHBOARD_SEGMENTS, wasHandedOver } from '../system/remote-admin';
 import { sessionKey } from '../auth/sessions';
@@ -128,13 +132,37 @@ function registerRemoteDashboardPages(server: FastifyInstance, uiDir: string): v
 }
 
 /**
+ * `/open/<app>` for an app that is stopped goes straight to the page that can start it. The page
+ * itself does the same (ui routes/OpenApp.tsx), and alone when managing from outside, where the
+ * hook above answers first. Signed in only: to anyone else this would say which apps are here.
+ */
+function registerOpenPage(server: FastifyInstance): void {
+  server.get<{ Params: { id: string }; Querystring: { to?: unknown } }>('/open/:id', async (req, reply) => {
+    const { id } = req.params;
+    if (APP_ID_RE.test(id) && requestUser(req)) {
+      const app = await within(getInstalled(id), 3_000).catch(() => null);
+      // Docker unread is not "stopped".
+      if (app && !app.running && !app.unread) {
+        const { to } = req.query;
+        const place = typeof to === 'string' && isAppTarget(to) ? `?to=${encodeURIComponent(to)}` : '';
+        return reply.header('cache-control', 'no-store').redirect(`/app/${encodeURIComponent(id)}${place}`, 302);
+      }
+    }
+    return reply.type('text/html').sendFile('index.html');
+  });
+}
+
+/**
  * Register static UI serving + the SPA fallback. Returns whether a UI build was
  * found — in local dev Vite serves the UI, so `dist` may not exist and the daemon
  * still has to boot.
  */
 export async function registerStaticUI(server: FastifyInstance, uiDir: string): Promise<boolean> {
   const haveUI = await registerStaticFiles(server, uiDir);
-  if (haveUI) registerRemoteDashboardPages(server, uiDir);
+  if (haveUI) {
+    registerRemoteDashboardPages(server, uiDir);
+    registerOpenPage(server);
+  }
   server.setNotFoundHandler(spaFallback(haveUI));
   return haveUI;
 }

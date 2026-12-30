@@ -16,6 +16,7 @@ import {
   stopApp,
   restartApp,
   removeApp,
+  appAnswers,
   checkCatalogUpdate,
   AppNeedsReviewError,
 } from '../../apps/manager';
@@ -93,6 +94,9 @@ export const appsRouter = router({
   }),
 
   get: protectedProcedure.input(idInput).query(({ input }) => getInstalled(input.id)),
+
+  /** Whether a started app's page is there yet, so nobody is sent to it too soon. */
+  answers: protectedProcedure.input(idInput).query(({ input }) => appAnswers(input.id)),
 
   logs: protectedProcedure
     .input(z.object({ id: appId, tail: z.number().int().min(1).max(2000).optional() }))

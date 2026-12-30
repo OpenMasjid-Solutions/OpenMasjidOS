@@ -72,6 +72,11 @@ export function openStep(
   return remote ? 'ask' : 'go';
 }
 
+/** This dashboard's own page about opening an app at `to`: `/open/<id>` goes there, `/app/<id>`
+ *  is where one that is stopped can be started. */
+export const openingPage = (page: 'open' | 'app', id: string, to = '/') =>
+  `/${page}/${encodeURIComponent(id)}${to === '/' ? '' : `?to=${encodeURIComponent(to)}`}`;
+
 export interface Viewpoint {
   /** This dashboard is the remote one (auth.me → remote, which follows the front
    *  door's hand-over, not a header). */

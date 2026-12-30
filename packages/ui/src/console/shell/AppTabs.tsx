@@ -2,7 +2,7 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { useMatch, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { EllipsisVertical } from 'lucide-react';
 import { AppIcon } from '../../components/AppIcon';
@@ -29,7 +29,10 @@ export function AppTabs() {
   // An app the platform drives is not somewhere the masjid goes (core apps/managed.ts).
   const apps = (list.data ?? []).filter((a) => !a.managed);
   const order = tabOrder(apps, pinnedApps);
-  const tabs = order.flatMap((id) => apps.filter((a) => a.id === id));
+  // The page of an app that is stopped (/app/<id>) belongs to that app's tab, so it has one there
+  // even when its being off, or not pinned, took it out of the bar.
+  const here = useMatch('/app/:id')?.params.id;
+  const tabs = [...order, ...(here && !order.includes(here) ? [here] : [])].flatMap((id) => apps.filter((a) => a.id === id));
   const last = useRef({ pinned: pinnedApps, order });
   useLayoutEffect(() => {
     const pins = keepShown(last.current, pinnedApps);
@@ -105,7 +108,8 @@ export function AppTabs() {
           <Tip key={app.id} text={label(app)}>
             <button
               type="button"
-              className={cn('c-apptab', dragId === app.id && 'c-apptab--dragging')}
+              className={cn('c-apptab', app.id === here && 'c-apptab--on', dragId === app.id && 'c-apptab--dragging')}
+              aria-current={app.id === here ? 'page' : undefined}
               aria-label={label(app)}
               aria-describedby={hintId}
               aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
@@ -135,7 +139,7 @@ export function AppTabs() {
               <IconButton
                 icon={EllipsisVertical}
                 label={t('console.shell.moreApps')}
-                className="c-apptab"
+                className={cn('c-apptab', rest.some((a) => a.id === here) && 'c-apptab--on')}
                 onDragOver={(e) => dragId && e.preventDefault()}
                 onDrop={() => dragId && place(dragId, tabs[tabs.length - 1].id, true)}
               />
@@ -143,7 +147,7 @@ export function AppTabs() {
           >
             <div className="c-menu__scroll">
               {rest.map((app) => (
-                <MenuItem key={app.id} onSelect={() => launchApp(app, navigate)}>
+                <MenuItem key={app.id} current={app.id === here} onSelect={() => launchApp(app, navigate)}>
                   <AppIcon app={app} size={20} plain />
                   <bdi>{label(app)}</bdi>
                   {dot(app)}

@@ -283,7 +283,11 @@ test('every way out is asked about in ONE place, and the bar only says there is 
   assert.deepEqual(asking, ['LeaveGuard.tsx'], 'the router has room for one');
   const guard = read('console/LeaveGuard.tsx');
   assert.match(guard, /useBlocker\(\(\{ currentLocation, nextLocation \}\) => losesChanges\(currentLocation, nextLocation\)\)/);
-  assert.match(guard, /addEventListener\('beforeunload'/, 'a reload, and closing the tab');
+  assert.match(guard, /useEffect\(askBeforeUnload, \[\]\);/, 'a reload, closing the tab, and an app opened in it');
+  assert.match(read('console/unload.ts'), /addEventListener\('beforeunload', ask\)/);
+  // Neither can be picked up again once an app has taken this tab.
+  assert.match(read('routes/Files.tsx'), /busy \? askBeforeUnload\(\)/);
+  assert.match(read('components/Terminal.tsx'), /ws\.onopen = \(\) => \{\s*stopAsking = askBeforeUnload\(\);/);
   assert.match(guard, /if \(!leaving\.current\) blocker\.reset\?\.\(\);/, 'agreeing to leave is not also staying');
   assert.match(read('console/SaveBar.tsx'), /useEffect\(\(\) => \(dirty \? markUnsaved\(\) : undefined\), \[dirty\]\);/);
 });

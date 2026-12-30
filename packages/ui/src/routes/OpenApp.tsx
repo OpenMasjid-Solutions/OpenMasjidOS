@@ -4,21 +4,31 @@
  * `/open/<app>?to=<place>`: a link from one app to a place in another, so no app has to know
  * another's address. It goes there in this tab, from outside once somebody presses the button
  * (openStep says why), and otherwise says why not and what to do.
+ *
+ * `/app/<app>?to=<place>` is the same for an app that is stopped, with a button that starts it.
+ * Each sends to the other when the app turns out to be on or off. Only the button starts
+ * anything: anybody can put a link in front of an admin.
  */
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useMatch, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AppWindow, CircleAlert, LayoutGrid, Link2Off, Power } from 'lucide-react';
+import { AppWindow, CircleAlert, LayoutGrid, Link2Off } from 'lucide-react';
+import { AppIcon } from '../components/AppIcon';
 import { Button } from '../console/Button';
 import { EmptyState } from '../console/EmptyState';
 import { TechnicalDetails } from '../console/Notice';
 import { Page } from '../console/Page';
 import { Skeleton } from '../console/Skeleton';
-import { openStep } from '../lib/app-url';
+import { showToast } from '../console/Toast';
+import { openingPage, openStep } from '../lib/app-url';
 import { appAddress, isRemoteSession } from '../lib/apps';
 import { shortName } from '../lib/device-rows';
 import { errorText } from '../lib/errors';
 import { trpc } from '../lib/trpc';
+import { ToApp } from '../topology/panels';
+
+/** How long a started app gets to answer before it is opened all the same. */
+const ANSWER_TRIES = 20;
 
 export function OpenApp() {
   const { t } = useTranslation();
@@ -28,6 +38,7 @@ export function OpenApp() {
 
   const installed = trpc.apps.list.useQuery();
   const app = installed.data?.find((a) => a.id === id);
+  const startPage = !!useMatch('/app/:id');
   const step = installed.data && !app?.unread && openStep(app, to, isRemoteSession());
 
   const [refused, setRefused] = useState<{ error: unknown }>();
@@ -35,6 +46,28 @@ export function OpenApp() {
   const here = useRef(false);
   // What was asked for already: strict mode runs the effect twice.
   const asked = useRef('');
+
+  const utils = trpc.useUtils();
+  const start = trpc.apps.start.useMutation();
+  const [starting, setStarting] = useState(false);
+
+  /** Docker says "running" before the app's page is there: gone to at once, it is a browser error. */
+  async function turnOn() {
+    setStarting(true);
+    try {
+      await start.mutateAsync({ id });
+      for (let i = 0; i < ANSWER_TRIES && here.current; i++) {
+        if (await utils.apps.answers.fetch({ id }, { staleTime: 0 }).catch(() => false)) break;
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      const now = (await installed.refetch()).data?.find((a) => a.id === id);
+      if (here.current && now && !now.running && !now.unread) showToast(t('console.open.stoppedAgain', name), { tone: 'bad' });
+    } catch (e) {
+      showToast(errorText(e, t('errors.generic')), { tone: 'bad' });
+    } finally {
+      setStarting(false);
+    }
+  }
 
   async function go() {
     setRefused(undefined);
@@ -51,14 +84,14 @@ export function OpenApp() {
   }
   useEffect(() => {
     here.current = true;
-    if (step === 'go' && asked.current !== `${id} ${to}`) {
+    if (step === 'go' && !startPage && asked.current !== `${id} ${to}`) {
       asked.current = `${id} ${to}`;
       void go();
     }
     return () => {
       here.current = false;
     };
-  }, [step, id, to]);
+  }, [step, id, to, startPage]);
 
   const name = { app: app && shortName(app) };
   const toApp = (
@@ -69,6 +102,14 @@ export function OpenApp() {
   const seeApps = <Button onClick={() => navigate('/apps')}>{t('console.open.seeApps')}</Button>;
 
   function what() {
+    if (starting)
+      return (
+        <p className="c-empty" role="status">
+          {t('console.open.starting', name)}
+        </p>
+      );
+    if (step && step !== 'missing' && startPage !== (step === 'off'))
+      return <Navigate to={openingPage(startPage ? 'open' : 'app', id, to)} replace />;
     if (!step)
       return installed.isError || app?.unread ? (
         <EmptyState
@@ -106,8 +147,22 @@ export function OpenApp() {
         );
       case 'off':
         return (
-          <EmptyState icon={Power} title={t('console.open.offTitle', name)} action={toApp}>
-            {t('console.open.offBody')}
+          <EmptyState
+            icon={<AppIcon app={app!} size={48} plain />}
+            title={t('console.open.offTitle', name)}
+            action={
+              <>
+                {/* Held after a restore: what it asks for is read, and agreed to, on Apps. */}
+                {!app!.review && (
+                  <Button kind="solid" onClick={() => void turnOn()}>
+                    {t('console.open.start', name)}
+                  </Button>
+                )}
+                <ToApp id={id}>{t(app!.review ? 'console.map.seeWhy' : 'console.open.manage')}</ToApp>
+              </>
+            }
+          >
+            {t(app!.review ? 'console.open.heldBody' : 'console.open.offBody')}
           </EmptyState>
         );
       case 'no-page':
@@ -171,5 +226,5 @@ export function OpenApp() {
         );
     }
   }
-  return <Page title={t('console.open.title')}>{what()}</Page>;
+  return <Page title={startPage && app ? shortName(app) : t('console.open.title')}>{what()}</Page>;
 }

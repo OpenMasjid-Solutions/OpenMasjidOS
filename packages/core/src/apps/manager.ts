@@ -28,6 +28,7 @@ import {
 import { discoverAppsResult, type DiscoveredApp } from '../docker/discovery';
 import { checkCompose } from './compose-validate';
 import { isPlatformManaged } from './managed';
+import { appOrigin } from '../system/app-host';
 import { assertAppFree, isUpdating, withUpdateLock } from '../system/update-lock';
 import { findCatalogApp } from '../store/catalog';
 import { listAccountsPublic } from '../store/stripe';
@@ -987,6 +988,21 @@ export async function getInstalled(id: string): Promise<InstalledApp | null> {
   const { apps, ok } = await discoverAppsResult();
   const app = toInstalled(meta, apps.get(projectOf(id)));
   return ok ? app : { ...app, unread: true };
+}
+
+/** Does the app's web page answer yet? Docker calls an app running before it does. One with no
+ *  web page has nothing to wait for. */
+export async function appAnswers(id: string): Promise<boolean> {
+  const app = await getInstalled(id);
+  if (!app?.running) return false;
+  if (app.ports[0] == null) return true;
+  try {
+    const res = await fetch(appOrigin(app.ports[0]), { redirect: 'manual', signal: AbortSignal.timeout(2_000) });
+    await res.body?.cancel();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Install a catalog app: write its files (with settings as env) and start it. */

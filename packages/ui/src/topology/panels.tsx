@@ -344,7 +344,7 @@ const whileUp = (tunnel: NodeWords['tunnel'], url?: string) => (tunnel?.status =
 
 function Address({ url }: { url: string }) {
   return (
-    <a className="c-link" href={url} target="_blank" rel="noreferrer" dir="ltr">
+    <a className="c-link" href={url} rel="noreferrer" dir="ltr">
       {url.replace('https://', '')}
     </a>
   );

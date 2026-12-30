@@ -39,13 +39,15 @@ interface MenuItemProps {
   icon?: LucideIcon;
   danger?: boolean;
   disabled?: boolean;
+  /** It leads to the page that is open. */
+  current?: boolean;
   onSelect: () => void;
   children: ReactNode;
 }
 
-export function MenuItem({ icon: Icon, danger, disabled, onSelect, children }: MenuItemProps) {
+export function MenuItem({ icon: Icon, danger, disabled, current, onSelect, children }: MenuItemProps) {
   return (
-    <DropdownMenu.Item className={cn('c-menu__item', danger && 'c-menu__item--danger')} disabled={disabled} onSelect={onSelect}>
+    <DropdownMenu.Item className={cn('c-menu__item', danger && 'c-menu__item--danger')} aria-current={current ? 'page' : undefined} disabled={disabled} onSelect={onSelect}>
       {Icon && <Icon className="c-icon" aria-hidden />}
       {children}
     </DropdownMenu.Item>
