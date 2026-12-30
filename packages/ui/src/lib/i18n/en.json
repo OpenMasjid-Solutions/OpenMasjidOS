@@ -269,6 +269,10 @@
     "themeDark": "Dark",
     "themeLight": "Light",
     "themeSystem": "Follow system",
+    "style": "Style",
+    "stylePlain": "Plain",
+    "styleColorful": "Colorful",
+    "styleHint": "Plain is calm and neutral. Colorful gives each app its own colour, with softer, raised cards. It changes OpenMasjidOS and every app that follows its look.",
     "accent": "Accent colour",
     "accentNames": {
       "cyan": "Cyan",
@@ -1430,6 +1434,17 @@
       "failedBody": "The devices themselves are not affected. Try again in a moment.",
       "needsALook": "A device needs a look",
       "gone": "That device isn't here any more."
+    },
+    "about": {
+      "dashboard": "How this server, your screens and your apps are doing",
+      "topology": "How your apps, screens and devices are connected",
+      "devices": "Every screen, kiosk, camera and card reader",
+      "apps": "Open, start, stop and update what is installed",
+      "store": "Find and add apps for your masjid",
+      "files": "Look through and share the files on this server",
+      "settings": "Set up OpenMasjidOS for your masjid",
+      "activity": "What has happened here in the last 30 days",
+      "alerts": "What you are told about, and where it is sent"
     },
     "pages": {
       "topology": "Topology",

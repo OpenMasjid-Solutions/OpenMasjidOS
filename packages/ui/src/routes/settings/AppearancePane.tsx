@@ -152,6 +152,18 @@ export function AppearancePane() {
             ]}
           />
         </Row>
+        <Row label={t('settings.style')} hint={t('settings.styleHint')}>
+          <Segmented
+            label={t('settings.style')}
+            line
+            value={prefs.style}
+            onChange={(style) => prefsStore.patch({ style })}
+            options={[
+              { value: 'plain', label: t('settings.stylePlain') },
+              { value: 'colorful', label: t('settings.styleColorful') },
+            ]}
+          />
+        </Row>
         <Row label={t('settings.accent')}>
           <div className="st-swatches" role="group" aria-label={t('settings.accent')}>
             {Object.entries(ACCENTS).map(([id, a]) => (

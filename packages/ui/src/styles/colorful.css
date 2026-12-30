@@ -1,0 +1,72 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (C) 2026 OpenMasjid-Solutions */
+/*
+ * colorful.css — what Style: Colorful adds (Settings > Appearance). Its colours, corners and shadow
+ * are tokens (tokens.css); here is only what Plain does not draw at all. Every rule starts from
+ * [data-style='colorful'], but for the page header, which Plain keeps for a screen reader alone.
+ */
+
+/* ── The header of a page ──────────────────────────────── */
+:root:not([data-style='colorful']) .c-head { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:root:not([data-style='colorful']) .c-head > :not(div), :root:not([data-style='colorful']) .c-head p { display: none; }
+[data-style='colorful'] .c-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--pad);
+  margin-block-end: var(--pad);
+  padding: var(--pad) calc(var(--gap) * 2);
+  overflow: hidden;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--r-card);
+  background: var(--accent-header-bg);
+}
+[data-style='colorful'] .c-head::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 3px; background: var(--accent); }
+/* The tint starts at the side the words start at. */
+[data-style='colorful'] [dir='rtl'] .c-head, [data-style='colorful'][dir='rtl'] .c-head { background: linear-gradient(225deg, var(--accent-soft), var(--surface-1) 65%); }
+[data-style='colorful'] .c-head > span { display: grid; place-items: center; flex: none; inline-size: 36px; block-size: 36px; border-radius: var(--r-sm); background: var(--accent-fill); color: var(--on-accent); }
+[data-style='colorful'] .c-head > div { min-inline-size: 0; }
+[data-style='colorful'] .c-head h1 { color: var(--text-1); font-size: var(--fs-app); font-weight: 600; overflow-wrap: anywhere; }
+[data-style='colorful'] .c-head p { color: var(--text-3); font-size: var(--fs-small); }
+/* The map fills what the header leaves. */
+[data-style='colorful'] .c-page__content--flush { display: flex; flex-direction: column; }
+[data-style='colorful'] .c-page__content--flush > .c-head { flex: none; margin: var(--pad) calc(var(--gap) * 2) 0; }
+[data-style='colorful'] .c-page__content--flush > .c-topo { flex: 1; min-block-size: 0; }
+/* The header has the page's icon already. */
+[data-style='colorful'] .c-page__head > .c-tile { display: none; }
+
+/* ── The open page: its tab, and its place in the rail ─── */
+[data-style='colorful'] .c-topbar .c-apptab--on,
+[data-style='colorful'] .c-topbar .c-apptab--on:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tab, var(--accent)) var(--accent-soft-mix), var(--surface-1));
+  box-shadow: inset 0 -2px var(--tab, var(--accent)); /* AppTabs names an app's own */
+  color: var(--tab, var(--accent));
+}
+[data-style='colorful'] .c-rail__item[aria-current='page'] { isolation: isolate; }
+[data-style='colorful'] .c-rail__item[aria-current='page']::before { content: ''; position: absolute; inset: 2px 5px; z-index: -1; border-radius: var(--r-sm); background: var(--accent-soft); }
+[data-style='colorful'] .c-rail__item[aria-current='page']::after { content: ''; position: absolute; inset-block: 10px; inset-inline-start: 0; inline-size: 3px; border-radius: 2px; background: var(--accent); }
+
+/* ── Cards ─────────────────────────────────────────────── */
+/* A table is a card of its own, unless it is in one. `clip` and not `hidden`: its header still sticks. */
+[data-style='colorful'] .c-page__content .c-list:not(.c-card *) { overflow: clip; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--raised); box-shadow: var(--card-shadow); }
+[data-style='colorful'] .c-list:not(.c-card *) .c-table :is(th, td):first-child { padding-inline-start: var(--pad); }
+[data-style='colorful'] .c-list:not(.c-card *) .c-table tbody tr:last-child td { border-block-end: 0; }
+[data-style='colorful'] .c-list > .c-pager { padding-inline: var(--pad); border-block-start: 1px solid var(--line); }
+[data-style='colorful'] .c-list > .c-skel { padding-inline: var(--pad); }
+/* So is each group of a form. */
+[data-style='colorful'] .st-group:not(.c-card *, .c-dialog *, .c-panel *) { margin-block-end: var(--pad); padding: 0 calc(var(--gap) * 2) var(--gap); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--raised); box-shadow: var(--card-shadow); }
+[data-style='colorful'] .st-tabs { padding-block: 0 var(--pad); padding-inline: 0; }
+[data-style='colorful'] .st-places { margin: 0 0 var(--pad); }
+/* A figure that matters has the accent over it. */
+[data-style='colorful'] .dash__figures { gap: var(--gap); }
+[data-style='colorful'] .dash__figures > div { flex: 1 1 120px; padding: var(--gap) var(--pad); border: 1px solid var(--line); border-block-start: 2px solid var(--accent); border-radius: var(--r-sm); font-variant-numeric: tabular-nums; }
+[data-style='colorful'] .dash__side > .c-card { border-block-start: 2px solid var(--accent); }
+
+@media (max-width: 899.98px) {
+  /* The first column can be one a phone leaves out. */
+  [data-style='colorful'] .c-list:not(.c-card *) .c-table .c-table__wide:first-child + * { padding-inline-start: var(--pad); }
+  [data-style='colorful'] .c-page__content--flush > .c-head { margin-inline: var(--pad); }
+  [data-style='colorful'] .c-head { padding: var(--gap) var(--pad); }
+  [data-style='colorful'] .c-rail__item[aria-current='page']::before { inset: 3px 4px; }
+  [data-style='colorful'] .c-rail__item[aria-current='page']::after { inset-block: 14px; inset-inline-start: 4px; }
+}

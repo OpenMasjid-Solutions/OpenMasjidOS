@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Copyright (C) 2026 OpenMasjid-Solutions -->
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-style="colorful">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -10,11 +10,13 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>OpenMasjidOS</title>
     <script>
-      // The saved theme, before first paint, so a light dashboard does not flash dark
-      // while the app loads (lib/prefs.ts applies the rest). Only the two theme words
-      // are ever written; missing or unreadable storage leaves the dark default.
+      // The saved theme and style, before first paint, so a light dashboard does not flash dark
+      // while the app loads (lib/prefs.ts applies the rest). Only the words named here are
+      // ever written; missing or unreadable storage leaves the defaults on <html>.
       try {
-        var theme = (JSON.parse(localStorage.getItem('omos-prefs') || '{}') || {}).theme;
+        var prefs = JSON.parse(localStorage.getItem('omos-prefs') || '{}') || {};
+        var theme = prefs.theme;
+        if (prefs.style === 'plain') document.documentElement.setAttribute('data-style', 'plain');
         if (theme === 'system') theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme);
       } catch (e) {}

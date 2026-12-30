@@ -40,7 +40,7 @@ function viewpoint(): Viewpoint {
 
 /**
  * Appearance hand-off (OpenMasjidOS Fabric, A1). We pass the viewer's
- * presentation prefs (theme/accent/language) to the app as a URL
+ * presentation prefs (theme/accent/style/language) to the app as a URL
  * FRAGMENT (`#omos=…`) — the part after `#` is never sent to a server or logged,
  * and is cross-origin safe. An integrated app reads it on load to match the
  * dashboard's look; apps that don't understand it just ignore the hash.
@@ -55,6 +55,7 @@ function appearanceHash(): string {
     wallpaper: 'none',
     wallpaperImage: '',
     accent: p.accent,
+    s: p.style,
     lang: p.language,
   };
   // base64url(JSON) — no padding, URL-safe.

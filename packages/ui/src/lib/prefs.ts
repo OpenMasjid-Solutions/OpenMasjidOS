@@ -11,6 +11,8 @@ import i18n from './i18n';
 export interface Prefs {
   theme: 'dark' | 'light' | 'system';
   accent: string;
+  /** Plain, or Colorful: raised cards and more of the accent (styles/colorful.css). The apps follow it. */
+  style: 'colorful' | 'plain';
   dashboardName: string;
   language: string;
   pinnedApps: string[];
@@ -27,6 +29,7 @@ const KEY = 'omos-prefs';
 const DEFAULTS: Prefs = {
   theme: 'dark',
   accent: 'cyan',
+  style: 'colorful',
   dashboardName: '',
   language: 'en',
   pinnedApps: [],
@@ -67,6 +70,10 @@ export function applyTheme(theme: Prefs['theme']): void {
         : 'dark'
       : theme;
   document.documentElement.setAttribute('data-theme', resolved);
+}
+
+export function applyStyle(style: Prefs['style']): void {
+  document.documentElement.setAttribute('data-style', style === 'plain' ? 'plain' : 'colorful');
 }
 
 /** The browser's own tab. The sign-in page says it too. */
@@ -116,6 +123,7 @@ export const prefsStore = {
     persist();
     if (part.accent !== undefined) applyAccent(state.accent);
     if (part.theme !== undefined) applyTheme(state.theme);
+    if (part.style !== undefined) applyStyle(state.style);
     if (part.language !== undefined) applyLanguage(state.language);
     if (part.dashboardName !== undefined) applyName(state.dashboardName);
     emit();
@@ -145,6 +153,7 @@ export const prefsStore = {
     }
     applyAccent(state.accent);
     applyTheme(state.theme);
+    applyStyle(state.style);
     applyLanguage(state.language);
     applyName(state.dashboardName);
     window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {

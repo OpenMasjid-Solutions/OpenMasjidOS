@@ -74,6 +74,7 @@ export function useSettingsSections(): SettingsSection[] {
       label: t('settings.nav.appearance'),
       inside: [
         t('settings.theme'),
+        t('settings.style'),
         t('settings.accent'),
         t('settings.dashboardName'),
         t('settings.showClock'),

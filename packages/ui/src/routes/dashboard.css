@@ -23,7 +23,7 @@
 .dash__needs > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--pad); }
 .dash__needs > li + li { border-block-start: 1px solid var(--line); }
 .dash__needs .dash__need { display: flex; flex: 1; align-items: center; gap: calc(var(--gap) * 1.25); min-inline-size: min(100%, 220px); padding-block: var(--gap); color: var(--text-3); }
-.dash__needs a.dash__need:hover { background: var(--surface-1); }
+.dash__needs a.dash__need:hover { background: var(--hover); }
 .dash__need > span:not(.c-status) { flex: 1; min-inline-size: 0; }
 .dash__need > span > * { display: block; overflow-wrap: anywhere; text-align: -webkit-match-parent; text-align: match-parent; unicode-bidi: plaintext; }
 .dash__need > span > span { font-size: var(--fs-small); }

@@ -43,6 +43,7 @@ import {
 } from '../components/ui/dropdown-menu';
 import { Button } from '../console/Button';
 import { Dialog } from '../console/Dialog';
+import { usePrefs } from '../lib/prefs';
 import { Page } from '../console/Page';
 
 type Dir = 'ltr' | 'rtl';
@@ -118,8 +119,9 @@ function Specimens({ dir }: { dir: Dir }) {
 
 /** One pane: a theme and a direction, isolated from the page around it. */
 function Pane({ theme, dir }: { theme: 'dark' | 'light'; dir: Dir }) {
+  const { style } = usePrefs();
   return (
-    <section className="ds-pane console" data-theme={theme} dir={dir}>
+    <section className="ds-pane console" data-theme={theme} data-style={style} dir={dir}>
       <header className="ds-pane__head">
         <strong>{theme}</strong>
         <span className="ds-pane__dir">{dir.toUpperCase()}</span>

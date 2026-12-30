@@ -92,6 +92,16 @@ export const settingsRouter = router({
             theme: z.enum(['system', 'dark', 'light']),
             accent: z.string().max(32),
             lang: z.string().max(16),
+            // Left out by a tab from before an update, which must not reset them.
+            style: z.enum(['colorful', 'plain']).optional(),
+            clock: z
+              .object({
+                show: z.boolean(),
+                hour24: z.boolean(),
+                // One this server doesn't know is no reason to refuse the rest: the clock then shows the browser's own.
+                timezone: z.string().max(64).refine((v) => v === '' || isTimeZone(v)).catch(''),
+              })
+              .optional(),
           })
           .optional(),
         notifications: z
@@ -109,7 +119,9 @@ export const settingsRouter = router({
           .optional(),
       }),
     )
-    .mutation(({ input }) => updateSettings(input)),
+    .mutation(({ input }) =>
+      updateSettings({ ...input, appearance: { ...getSettings().appearance, ...input.appearance } }),
+    ),
 
   /** Changes nothing in any app: they read it (GET /api/fabric/masjid) and keep their own copy. */
   saveMasjid: protectedProcedure.input(masjidProfile).mutation(({ input }) => updateSettings({ masjid: { ...getSettings().masjid, ...input } }).masjid),

@@ -15,13 +15,17 @@ const read = (...p: string[]) => fs.readFileSync(path.join(UI, ...p), 'utf8');
 
 const app = (id: string, running = true) => ({ id, running });
 
-test('the tabs are the pinned apps, or the first five running ones while nothing is pinned', () => {
+test('the tabs are the pinned apps, or every app while nothing is pinned, A STOPPED ONE TOO', () => {
   const seven = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => app(id, id !== 'b'));
-  assert.deepEqual(tabOrder(seven, []), ['a', 'c', 'd', 'e', 'f']);
+  assert.deepEqual(tabOrder(seven, []), ['a', 'b', 'c', 'd', 'e', 'f', 'g'], 'what does not fit goes behind "More apps"');
   assert.deepEqual(tabOrder(seven, ['g', 'b']), ['g', 'b'], 'a pinned app that is off keeps its tab');
-  assert.deepEqual(tabOrder(seven, ['gone']), ['a', 'c', 'd', 'e', 'f'], 'a pin left by a removed app is not a pin');
+  assert.deepEqual(tabOrder(seven, ['gone']), ['a', 'b', 'c', 'd', 'e', 'f', 'g'], 'a pin left by a removed app is not a pin');
   assert.deepEqual(tabOrder([], []), []);
-  assert.deepEqual(tabOrder([{ id: 'a', running: false, unread: true }], []), ['a'], 'Docker could not be asked: the tabs stay');
+  const tabs = read('console', 'shell', 'AppTabs.tsx');
+  assert.match(tabs, /filter\(\(a\) => !a\.managed\)/, 'but none the platform drives');
+  // Grey for one that is off. One Docker could not be asked about is not called off.
+  assert.match(tabs, /app\.running \? 'c-dot--ok' : !app\.unread && 'c-dot--off'/);
+  assert.match(tabs, /onClick=\{\(\) => launchApp\(app, navigate\)\}/, 'which takes a stopped one to /app/<id>');
 });
 
 test('moving a tab keeps every other pin, one that is not installed just now included', () => {
@@ -171,4 +175,17 @@ test('every page in the rail has a route', () => {
   const pages = [...read('console', 'shell', 'pages.ts').matchAll(/\{ to: '([^']+)'/g)].map((m) => m[1]);
   assert.deepEqual(pages, ['/', '/topology', '/devices', '/apps', '/store', '/files', '/settings', '/activity', '/alerts']);
   for (const to of pages) assert.ok(root.includes(`<Route path="${to}" `), to);
+});
+
+test("AN APP'S SEARCH HANDS OVER TO THIS ONE: /?search=1&q=… opens it with the words, and leaves the address clean", () => {
+  const { handedSearch } = req(path.join(UI, 'lib', 'search.ts')) as typeof import('../../ui/src/lib/search');
+  assert.deepEqual(handedSearch('?search=1&q=main%20hall'), { words: 'main hall', rest: '' });
+  assert.deepEqual(handedSearch('?search=1'), { words: '', rest: '' });
+  assert.deepEqual(handedSearch('?a=b&search=1&q=x'), { words: 'x', rest: '?a=b' });
+  assert.equal(handedSearch('?search=1&q=' + 'x'.repeat(5000))!.words.length, 200);
+  for (const none of ['', '?q=x', '?search=0&q=x', '?search=']) assert.equal(handedSearch(none), null, none);
+  const src = read('console', 'shell', 'Search.tsx');
+  assert.match(src, /pathname === '\/' \? handedSearch\(query\) : null/);
+  assert.match(src, /window\.history\.replaceState\(/);
+  assert.match(src, /useState\(start\)/);
 });

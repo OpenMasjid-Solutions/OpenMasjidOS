@@ -413,7 +413,13 @@ test('AN APP CAN DRAW THE TOP BAR: the masjid and its apps, without the ones the
     assert.equal(r.headers['cache-control'], 'no-store');
     assert.equal(r.headers['access-control-allow-origin'], undefined, 'for a backend, not a page');
     const { apps, ...rest } = r.json() as { apps: { id: string }[] };
-    assert.deepEqual(rest, { v: 1, masjidName: 'Masjid An-Noor', timezone: 'Europe/London' });
+    assert.deepEqual(rest, {
+      v: 1,
+      masjidName: 'Masjid An-Noor',
+      timezone: 'Europe/London',
+      style: 'colorful',
+      clock: { show: true, hour24: false, timezone: '' },
+    });
     assert.deepEqual(apps.filter((a) => ['display', 'donations'].includes(a.id)), [
       { id: 'display', name: 'Display', running: true },
       { id: 'donations', name: 'Donations', running: false },

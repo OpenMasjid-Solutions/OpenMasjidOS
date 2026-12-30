@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { TRPCClientError } from '@trpc/client';
 import { trpc } from '../lib/trpc';
 import { setCsrf, getCsrf } from '../lib/session';
-import { usePrefs } from '../lib/prefs';
+import { prefsStore, usePrefs } from '../lib/prefs';
 import { MasjidMark } from './Glyphs';
 import { RestoreModal } from './RestoreModal';
 import { errorText, ShownError } from '../lib/errors';
@@ -291,7 +291,11 @@ function Brand() {
     // error in the browser's console on every visit.
     fetch('/api/public/appearance')
       .then((r) => r.json())
-      .then((a: { logo?: string }) => setLogo(a.logo ?? ''))
+      .then((a: { logo?: string; style?: string }) => {
+        setLogo(a.logo ?? '');
+        // The masjid's choice, for a browser that has not been here before.
+        if (a.style === 'plain' || a.style === 'colorful') prefsStore.patch({ style: a.style });
+      })
       .catch(() => {
         // Only decoration: the mark stays.
       });

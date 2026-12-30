@@ -10,7 +10,7 @@ import { Network, Search as Glass, X } from 'lucide-react';
 import { AppIcon } from '../../components/AppIcon';
 import { launchApp } from '../../lib/apps';
 import { offWords, shortName } from '../../lib/device-rows';
-import { aim, asksForSomething, mentions, opensSearch, search, type Findable } from '../../lib/search';
+import { aim, asksForSomething, handedSearch, mentions, opensSearch, search, type Findable } from '../../lib/search';
 import { trpc } from '../../lib/trpc';
 import { useSettingsSections } from '../../routes/settings/sections';
 import { deviceTarget } from '../../topology/links';
@@ -35,7 +35,11 @@ export function Search() {
   // where Enter held a moment too long would open the search again.
   const goBack = () => giveFocus([...cameFrom.current, document.querySelector<HTMLElement>('.c-main')!]);
 
-  const show = () => {
+  /** What it opens with: words another app's search passed on, or nothing. */
+  const [start, setStart] = useState('');
+
+  const show = (words = '') => {
+    setStart(words);
     cameFrom.current = trailOf(document.activeElement);
     setOpen(true);
   };
@@ -54,8 +58,15 @@ export function Search() {
   }, [open]);
 
   // Whichever way another page was reached, the Back button included.
-  const { key } = useLocation();
-  useEffect(() => setOpen(false), [key]);
+  const { key, pathname, search: query, hash } = useLocation();
+  useEffect(() => {
+    const asked = pathname === '/' ? handedSearch(query) : null;
+    if (!asked) return setOpen(false);
+    // Off the address, so a reload or the Back button does not open it again.
+    window.history.replaceState(window.history.state, '', `/${asked.rest}${hash}`);
+    show(asked.words);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -66,7 +77,7 @@ export function Search() {
           aria-label={t('console.find.label')}
           aria-haspopup="dialog"
           aria-keyshortcuts="/ Control+K Meta+K"
-          onClick={show}
+          onClick={() => show()}
         >
           <Glass className="c-icon" aria-hidden />
           <span>{t('console.find.label')}</span>
@@ -91,6 +102,7 @@ export function Search() {
           >
             <Dialog.Title className="visually-hidden">{t('console.find.label')}</Dialog.Title>
             <Finder
+              start={start}
               choose={(go) => {
                 // Shut first, with the focus back: a form with unsaved changes asks before its page
                 // is left, and "Stay" comes back to here.
@@ -117,7 +129,7 @@ interface Found extends Findable {
 }
 
 /** Only there while the search is open, so nothing here is asked for or worked out before. */
-function Finder({ choose }: { choose: (go: () => void) => void }) {
+function Finder({ start, choose }: { start: string; choose: (go: () => void) => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const words = useDeviceWords();
@@ -126,7 +138,7 @@ function Finder({ choose }: { choose: (go: () => void) => void }) {
   const apps = trpc.apps.list.useQuery();
   const topology = useTopology(60_000); // the rail's own pace
 
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(start);
   const [picked, setPicked] = useState('');
   const listId = useId();
   const list = useRef<HTMLDivElement>(null);

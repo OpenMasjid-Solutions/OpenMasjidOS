@@ -148,10 +148,14 @@ absent or the platform is unreachable, the app uses its own appearance + its own
 - **On open**, for an app that opts into `sso` or `notifications`, the dashboard appends the
   viewer's presentation prefs to the app URL as a fragment (no other app receives it):
   `#omos=<base64url(JSON)>` where the JSON is
-  `{ v:1, theme, wallpaper:"none", wallpaperImage:"", accent, lang }`. The fragment is never sent to a server
+  `{ v:1, theme, wallpaper:"none", wallpaperImage:"", accent, s, lang }`; `s` is the style,
+  `"colorful"` or `"plain"`, called `style` everywhere else. The fragment is never sent to a server
   or logged. The app reads `location.hash` on load, applies + persists it, and clears the hash.
 - **Live sync** (optional): `GET /api/public/appearance` returns the same payload plus the masjid
-  logo path (`{ v:1, theme, wallpaper, wallpaperImage, accent, lang, logo }`). It's public and
+  logo path (`{ v:1, theme, wallpaper, wallpaperImage, accent, lang, style, clock, logo }`). `clock` is
+  `{ show, hour24, timezone }`, how the dashboard shows the time in its top bar; a `timezone` of `""` is
+  the browser's own, not the masjid's. An answer without `style` or `clock` is from an older
+  OpenMasjidOS. It's public and
   **CORS-enabled** (`Access-Control-Allow-Origin: *`), so an app's browser can poll it to follow theme
   changes. **There are no wallpapers any more**, so both always say `wallpaper: "none"` and
   `wallpaperImage: ""`: give an app that matches the dashboard a plain background, and clear any
@@ -544,12 +548,17 @@ GET ${OPENMASJID_BASE_URL}/api/fabric/shell
 
 ```json
 { "v": 1, "masjidName": "Masjid An-Noor", "timezone": "Europe/London",
+  "style": "colorful", "clock": { "show": true, "hour24": false, "timezone": "" },
   "apps": [{ "id": "display", "name": "Display", "running": true }] }
 ```
 
 - `apps` is every installed app, yours included, except the gateways the platform runs itself. `name` is
   the short one (no leading "OpenMasjid"). Link to a sibling at `/open/<id>` on the dashboard.
 - `masjidName` and `timezone` are `""` until the admin fills in the masjid's profile.
+- `style` and `clock` are the same two as in `/api/public/appearance`. Draw the bar's clock from
+  `clock.timezone`, where `""` is the browser's own, and never from `timezone`, which is the masjid's.
+- Your bar's search can hand over what it did not find: `<dashboard>/?search=1&q=<words, URL-encoded>`
+  opens the dashboard's search with the words in it. It only searches; nothing is opened.
 - When the platform cannot read Docker, `apps` is the last list it had, or `[]` if it has none yet. So
   `[]` never means "nothing is installed".
 - A `404` means an older OpenMasjidOS. Draw your pages without the bar, as you do when it can't be reached.

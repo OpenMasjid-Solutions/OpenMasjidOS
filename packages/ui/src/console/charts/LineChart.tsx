@@ -6,7 +6,7 @@ import { linePath, niceTicks, type Value } from './math';
 
 export interface LineChartProps extends ChartWords {
   /** Every series has as many points as the others: one per step, null where there is no measurement. */
-  series: { id: string; name: string; color: `var(--cat-${1 | 2 | 3 | 4 | 5})`; points: Value[] }[];
+  series: { id: string; name: string; color: `var(--${"cat-1" | "cat-2" | "cat-3" | "cat-4" | "cat-5" | "series-1" | "series-2"})`; points: Value[] }[];
   /** Spread evenly under the chart, from the first point to the last. */
   labels: string[];
   /** The highest value the axis has to reach. It ends on a round number. */

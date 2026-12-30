@@ -3,8 +3,8 @@
 /*
  * tokens.css — OpenMasjidOS design tokens.
  *
- * Theme = data-theme="dark|light" on <html>. Accent = data-accent="cyan|teal|sky|violet|gold"
- * on <html> (lib/prefs.ts). Components use these variables only: no raw colour outside this
+ * On <html>, all three written by lib/prefs.ts: theme = data-theme="dark|light", accent =
+ * data-accent="cyan|teal|sky|violet|gold", style = data-style="plain|colorful". Components use these variables only: no raw colour outside this
  * file. test/theme-tokens.test.ts measures every text pair for WCAG AA.
  */
 
@@ -111,13 +111,69 @@
 [data-theme="dark"] { --app-display: #5aa5f7; --app-donations: #2fc08d; --app-students: #e5ab2e; --app-kiosk: #b794f6; --app-companion: #f5824f; }
 [data-theme="light"] { --app-display: #1f66c0; --app-donations: #0d7a52; --app-students: #856404; --app-kiosk: #6b3fc4; --app-companion: #bd3f12; }
 
+/*
+ * Colorful, the other choice of Style in Settings > Appearance: cards a step above the page, with a
+ * soft shadow, and more of the accent. Its extra rules are in colorful.css; anything not set again
+ * here is as in Plain. The values are shared with the apps (docs/APP_UI_DESIGN_SPEC.md).
+ */
+[data-theme="dark"][data-style="colorful"] {
+  --bg: #111316;
+  --surface-1: #1a1e24;
+  --surface-2: #232830;
+  --surface-3: #2e3540;
+  --row-hover: #21262e;
+  --row-selected: color-mix(in srgb, var(--accent) 11%, var(--surface-1));
+  --line: #343b45;
+  --line-strong: #4d5663;
+  --control-line: #7b8694;
+  --card-shadow: 0 1px 2px rgb(0 0 0 / .28), 0 4px 12px rgb(0 0 0 / .16);
+  --accent-soft-mix: 14%;
+}
+[data-theme="light"][data-style="colorful"] {
+  --bg: #f1f4f8;
+  --surface-1: #ffffff;
+  --surface-2: #e6ebf1;
+  --surface-3: #ffffff;
+  --row-hover: #f5f8fb;
+  --row-selected: color-mix(in srgb, var(--accent) 9%, var(--surface-1));
+  --line: #cdd4dd;
+  --line-strong: #a7b1be;
+  --control-line: #737f8e;
+  --card-shadow: 0 1px 3px rgb(15 23 42 / .06), 0 2px 6px rgb(15 23 42 / .04);
+  --accent-soft-mix: 11%;
+}
+
 /* Mixed from the accent, per theme so a pane with its own data-theme mixes its own. */
 :root,
 [data-theme="dark"],
 [data-theme="light"] {
   --accent-soft: color-mix(in srgb, var(--accent) var(--accent-soft-mix), var(--bg)); /* selected chips and badges */
   --accent-dim: color-mix(in srgb, var(--accent) 38%, var(--bg));                     /* the unlit part of a ring */
+  /* What a thing is, where Plain and Colorful draw it on different surfaces. */
+  --raised: var(--bg);        /* cards, tables, the rail, dialogs, menus */
+  --inset: var(--surface-1);  /* a block set into one of those: a log, a code */
+  --hover: var(--surface-1);  /* a quiet button or a row under the pointer */
+  --chosen: var(--surface-2); /* the open tab, segment or section */
+  --card-shadow: none;
+  --series-1: var(--cat-1);   /* a chart with one or two lines */
+  --series-2: var(--cat-2);
 }
+[data-theme][data-style="colorful"] {
+  --accent-soft: color-mix(in srgb, var(--accent) var(--accent-soft-mix), var(--surface-1));
+  --accent-dim: color-mix(in srgb, var(--accent) 38%, var(--surface-1));
+  --accent-border: color-mix(in srgb, var(--accent) 36%, var(--line));
+  --accent-header-bg: linear-gradient(135deg, var(--accent-soft), var(--surface-1) 65%);
+  --raised: var(--surface-1);
+  --inset: var(--bg);
+  --hover: var(--surface-2);
+  --chosen: var(--accent-soft);
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-card: 12px;
+  --series-1: var(--accent);
+  --series-2: var(--cat-5); /* told apart from every accent but gold, which has the blue */
+}
+[data-theme][data-style="colorful"][data-accent="gold"] { --series-2: var(--cat-1); }
 
 :root {
   /* Blocks with white text on them, same in both themes */
@@ -151,6 +207,7 @@
   --r-xs: 3px;  /* checkbox, status blocks */
   --r-sm: 4px;  /* inputs, buttons, tags, bordered cards */
   --r-md: 8px;  /* panel cards, tiles, popovers */
+  --r-card: 4px; /* bordered cards, tables, notices */
 
   /* Motion */
   --t-fast: 120ms;

@@ -48,7 +48,7 @@ import { suspectWindowsFor } from '../system/whatsapp-monitor';
 const FABRIC_WHATSAPP_BODY_LIMIT = 4 * 1024 * 1024;
 import { listApprovedGroups, isApprovedGroup } from '../store/whatsapp';
 import { deliverAlert } from '../notify/alerts';
-import { getSettings } from '../settings/store';
+import { getSettings, looks } from '../settings/store';
 import { getLogo, hasLogo } from '../store/branding';
 import { listAccountsPublic, getAccountFull } from '../store/stripe';
 import { appPublicUrl, appBasePath } from '../system/cloudflared';
@@ -502,8 +502,8 @@ export function registerFabric(server: FastifyInstance): void {
     };
   });
 
-  // What an app's admin pages need to draw the dashboard's top bar: the masjid's name and the
-  // installed apps. Any app with its secret may ask; no CORS, so only its backend can.
+  // What an app's admin pages need to draw the dashboard's top bar: the masjid's name, the style,
+  // the clock and the installed apps. Any app with its secret may ask; no CORS, so only its backend can.
   server.get('/api/fabric/shell', async (req, reply) => {
     const { app, limited } = fabricCaller(req);
     if (limited) return reply.code(429).send({ error: 'Too many requests.' });
@@ -511,7 +511,7 @@ export function registerFabric(server: FastifyInstance): void {
     const apps = await listShellApps();
     const { name, timezone } = getSettings().masjid;
     reply.header('cache-control', 'no-store');
-    return { v: 1, masjidName: name.trim(), timezone, apps };
+    return { v: 1, masjidName: name.trim(), timezone, ...looks(), apps };
   });
 
   // A2 — public presentation prefs, readable cross-origin by apps. `logo` is the
@@ -527,6 +527,7 @@ export function registerFabric(server: FastifyInstance): void {
       wallpaper: 'none',
       wallpaperImage: '',
       accent: a.accent,
+      ...looks(),
       lang: a.lang,
       logo: hasLogo() ? '/api/public/logo' : '',
     };

@@ -30,9 +30,9 @@ export const History = memo(function History({ live, range, onRange }: HistoryPr
 
   const slots = live ? liveSlots(live.samples) : kept.data && fillRange(kept.data, range, emptySlot);
   const times = useChartTimes(slots ?? [], range, live ? LIVE.ticks : undefined);
-  const cpu = { id: 'cpu', name: t('console.map.processor'), color: 'var(--cat-1)' } as const;
-  const mem = { id: 'mem', name: t('console.map.memory'), color: 'var(--cat-2)' } as const;
-  const disk = { id: 'disk', name: t('console.dashboard.storageUsed'), color: 'var(--cat-1)' } as const;
+  const cpu = { id: 'cpu', name: t('console.map.processor'), color: 'var(--series-1)' } as const;
+  const mem = { id: 'mem', name: t('console.map.memory'), color: 'var(--series-2)' } as const;
+  const disk = { id: 'disk', name: t('console.dashboard.storageUsed'), color: 'var(--series-1)' } as const;
   const lines = what === 'storage' ? [disk] : [cpu, mem].filter((s) => show[s.id]);
 
   const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });

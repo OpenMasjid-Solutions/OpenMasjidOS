@@ -13,11 +13,20 @@ import { CONFIG_DIR } from '../config';
 import { readJson, writeJson } from '../util/json-store';
 import { coerceChannel, DEFAULT_CHANNEL, type Channel } from '../system/channel';
 
-/** Presentation only — theme/accent/language. No masjid data. */
+/** Presentation only. No masjid data. `style` and `clock` are absent until a dashboard has sent them (`looks`). */
 export interface Appearance {
   theme: 'system' | 'dark' | 'light';
   accent: string;
   lang: string;
+  style?: 'colorful' | 'plain';
+  /** The clock in the top bar. `timezone` "" is the browser's own. */
+  clock?: { show: boolean; hour24: boolean; timezone: string };
+}
+
+/** What apps are told of the style and the clock, the defaults filled in. */
+export function looks(): Required<Pick<Appearance, 'style' | 'clock'>> {
+  const { style = 'colorful', clock = { show: true, hour24: false, timezone: '' } } = getSettings().appearance;
+  return { style, clock };
 }
 
 /**
@@ -165,7 +174,15 @@ const DEFAULTS: PlatformSettings = {
  *  version (missing newer keys/sections like `backups`) never yields undefined. */
 function withDefaults(s: Partial<PlatformSettings>): PlatformSettings {
   // Picked, not spread: an older file still has a wallpaper in it, and the next save drops it.
-  const { theme, accent, lang } = { ...DEFAULTS.appearance, ...s.appearance };
+  const { theme, accent, lang, style, clock } = { ...DEFAULTS.appearance, ...s.appearance };
+  const appearance: Appearance = { theme, accent, lang };
+  if (style === 'plain' || style === 'colorful') appearance.style = style;
+  if (clock && typeof clock === 'object')
+    appearance.clock = {
+      show: clock.show !== false,
+      hour24: clock.hour24 === true,
+      timezone: typeof clock.timezone === 'string' ? clock.timezone : '',
+    };
   return {
     ...DEFAULTS,
     ...s,
@@ -177,7 +194,7 @@ function withDefaults(s: Partial<PlatformSettings>): PlatformSettings {
     updateChannel: coerceChannel(s.updateChannel),
     webTerminal: s.webTerminal === true, // "false" in a damaged file is not a yes
     rootTerminal: s.rootTerminal === true,
-    appearance: { theme, accent, lang },
+    appearance,
     notifications: { ...DEFAULTS.notifications, ...(s.notifications ?? {}) },
     backups: { ...DEFAULTS.backups, ...(s.backups ?? {}) },
     cloudflare: { ...DEFAULTS.cloudflare, ...(s.cloudflare ?? {}) },

@@ -23,7 +23,7 @@ export function BarChart({ points, atLeast, ...rest }: BarChartProps) {
         return (
           <>
             {active !== null && <rect className="c-chart__step" x={x(active) - step / 2} y={top} width={step} height={bottom - top} />}
-            {points.map((v, i) => v !== 0 && <path key={i} d={barPath(x(i) - width / 2, width, y(0), y(v))} fill="var(--cat-1)" />)}
+            {points.map((v, i) => v !== 0 && <path key={i} d={barPath(x(i) - width / 2, width, y(0), y(v))} fill="var(--series-1)" />)}
           </>
         );
       }}

@@ -97,6 +97,19 @@ export function search<T extends Findable>(query: string, sections: FindSection<
     .map(({ title, found }) => ({ title, items: found.map((f) => f.item) }));
 }
 
+/**
+ * An app's own search sends somebody on to this one with `/?search=1&q=<words>`: the words, and
+ * what is left of the address without them. Null when the address asks for no search.
+ */
+export function handedSearch(query: string): { words: string; rest: string } | null {
+  const params = new URLSearchParams(query);
+  if (params.get('search') !== '1') return null;
+  const words = (params.get('q') ?? '').slice(0, 200);
+  params.delete('search');
+  params.delete('q');
+  return { words, rest: params.size ? `?${params}` : '' };
+}
+
 /** Does this key open the search? "/" is only a letter while somebody is typing. */
 export function opensSearch(
   e: { key: string; code: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean },

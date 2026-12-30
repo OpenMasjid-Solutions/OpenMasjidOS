@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useMatch, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,7 @@ import { shortName } from '../../lib/device-rows';
 import { prefsStore, usePrefs } from '../../lib/prefs';
 import { trpc } from '../../lib/trpc';
 import type { InstalledApp } from '../../lib/types';
+import { knownApp } from '../appIcon';
 import { IconButton } from '../Button';
 import { pageDir } from '../dir';
 import { Menu, MenuItem } from '../Menu';
@@ -30,7 +31,7 @@ export function AppTabs() {
   const apps = (list.data ?? []).filter((a) => !a.managed);
   const order = tabOrder(apps, pinnedApps);
   // The page of an app that is stopped (/app/<id>) belongs to that app's tab, so it has one there
-  // even when its being off, or not pinned, took it out of the bar.
+  // even when it is not one of the pins.
   const here = useMatch('/app/:id')?.params.id;
   const tabs = [...order, ...(here && !order.includes(here) ? [here] : [])].flatMap((id) => apps.filter((a) => a.id === id));
   const last = useRef({ pinned: pinnedApps, order });
@@ -83,7 +84,13 @@ export function AppTabs() {
 
   const label = (app: InstalledApp) =>
     app.running || app.unread ? shortName(app) : t('console.shell.appOff', { name: shortName(app) });
-  const dot = (app: InstalledApp) => <i className={cn('c-dot', app.running && 'c-dot--ok')} aria-hidden />;
+  const dot = (app: InstalledApp) => <i className={cn('c-dot', app.running ? 'c-dot--ok' : !app.unread && 'c-dot--off')} aria-hidden />;
+
+  /** The colour of an app's own symbol, for its tab while it is open (colorful.css). */
+  const tint = (app: InstalledApp) => {
+    const known = knownApp(app.id);
+    return known && ({ '--tab': `var(--app-${known}, var(--accent))` } as CSSProperties);
+  };
 
   return (
     <>
@@ -109,6 +116,7 @@ export function AppTabs() {
             <button
               type="button"
               className={cn('c-apptab', app.id === here && 'c-apptab--on', dragId === app.id && 'c-apptab--dragging')}
+              style={app.id === here ? tint(app) : undefined}
               aria-current={app.id === here ? 'page' : undefined}
               aria-label={label(app)}
               aria-describedby={hintId}

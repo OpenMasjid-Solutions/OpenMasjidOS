@@ -11,10 +11,10 @@ const NAME_MIN = 80;
 /** From this width the name is in the middle of the bar. */
 const WIDE = 1200;
 
-/** The ids behind the tabs: the pins, or the first five running apps while nothing is pinned. One nobody could ask about may be running. */
-export function tabOrder(apps: { id: string; running: boolean; unread?: true }[], pinned: string[]): string[] {
+/** The ids behind the tabs: the pins, or every app while nothing is pinned, one that is stopped too. */
+export function tabOrder(apps: { id: string }[], pinned: string[]): string[] {
   if (pinned.some((id) => apps.some((a) => a.id === id))) return pinned;
-  return apps.filter((a) => a.running || a.unread).slice(0, 5).map((a) => a.id);
+  return apps.map((a) => a.id);
 }
 
 /**

@@ -39,9 +39,11 @@ after(() => app.close());
 
 const appearance = async () => (await app.inject({ method: 'GET', url: '/api/public/appearance' })).json();
 const PLAIN = { v: 1, wallpaper: 'none', wallpaperImage: '' };
+const CLOCK = { show: true, hour24: false, timezone: '' };
+const LOOKS = { style: 'colorful', clock: CLOCK };
 
 test('AN APP IS ALWAYS TOLD THE BACKGROUND IS PLAIN, and an old tab that still sends a wallpaper is not refused', async () => {
-  assert.deepEqual(await appearance(), { ...PLAIN, theme: 'light', accent: 'gold', lang: 'en', logo: '' });
+  assert.deepEqual(await appearance(), { ...PLAIN, ...LOOKS, theme: 'light', accent: 'gold', lang: 'en', logo: '' });
 
   const { token, csrf } = sessions.createSession('admin', sessions.currentCredential());
   const caller = settingsRouter.createCaller({ username: 'admin', sessionToken: token, csrf } as never);
@@ -50,8 +52,34 @@ test('AN APP IS ALWAYS TOLD THE BACKGROUND IS PLAIN, and an old tab that still s
     appearance: { theme: 'dark', wallpaper: 'ocean', wallpaperImage: 'https://example.org/new.jpg', accent: 'teal', lang: 'en' } as never,
   });
   assert.deepEqual(saved.appearance, { theme: 'dark', accent: 'teal', lang: 'en' });
-  assert.deepEqual(await appearance(), { ...PLAIN, theme: 'dark', accent: 'teal', lang: 'en', logo: '' });
+  assert.deepEqual(await appearance(), { ...PLAIN, ...LOOKS, theme: 'dark', accent: 'teal', lang: 'en', logo: '' });
   assert.doesNotMatch(fs.readFileSync(SETTINGS, 'utf8'), /wallpaper|example\.org/, 'the old values are gone from the file');
+});
+
+test('THE STYLE AND THE CLOCK ARE KEPT FOR EVERY APP, and an old tab does not reset them', async () => {
+  const { token, csrf } = sessions.createSession('admin', sessions.currentCredential());
+  const caller = settingsRouter.createCaller({ username: 'admin', sessionToken: token, csrf } as never);
+  const old = { theme: 'dark', accent: 'teal', lang: 'en' } as const;
+  assert.equal((await caller.get()).appearance.clock, undefined, 'nobody has chosen: a dashboard then sends the clock it was showing');
+
+  const clock = { show: false, hour24: true, timezone: 'Europe/London' };
+  await caller.update({ appearance: { ...old, style: 'plain', clock } });
+  await caller.update({ appearance: { ...old, theme: 'light' } });
+  await caller.update({ webTerminal: false });
+  const now = await appearance();
+  assert.deepEqual([now.theme, now.style, now.clock], ['light', 'plain', clock]);
+  const store = req('../src/settings/store') as typeof import('../src/settings/store');
+  store.reloadSettings();
+  assert.deepEqual((await appearance()).clock, clock, 'it is on disk');
+
+  await assert.rejects(caller.update({ appearance: { ...old, style: 'neon' as never } }));
+  const odd = await caller.update({ appearance: { ...old, style: 'colorful', clock: { ...clock, timezone: 'Mars/Base' } } });
+  assert.deepEqual([odd.appearance.style, odd.appearance.clock?.timezone], ['colorful', ''], 'a zone nobody knows does not hold up the rest');
+
+  // A file somebody has edited by hand.
+  fs.writeFileSync(SETTINGS, JSON.stringify({ appearance: { ...old, style: 7, clock: 'noon' } }));
+  store.reloadSettings();
+  assert.deepEqual(await appearance(), { ...PLAIN, ...LOOKS, ...old, logo: '' });
 });
 
 test('AN APP OPENED FROM THE DASHBOARD IS TOLD THE SAME, and an old browser forgets its wallpaper', async () => {
@@ -80,5 +108,9 @@ test('AN APP OPENED FROM THE DASHBOARD IS TOLD THE SAME, and an old browser forg
   const url = await appAddress({ id: 'display', openPort: 8080, fabric: true }, '/?screen=1');
   const [address, hash] = url!.split('#omos=');
   assert.equal(address, 'http://192.168.1.50:8080/?screen=1');
-  assert.deepEqual(JSON.parse(Buffer.from(hash!, 'base64url').toString()), { ...PLAIN, theme: 'light', accent: 'gold', lang: 'en' });
+  assert.deepEqual(JSON.parse(Buffer.from(hash!, 'base64url').toString()), { ...PLAIN, theme: 'light', accent: 'gold', s: 'colorful', lang: 'en' });
+
+  (prefsStore as unknown as { patch(p: object): void }).patch({ style: 'plain' });
+  const again = (await appAddress({ id: 'display', openPort: 8080, fabric: true }, '/'))!.split('#omos=')[1]!;
+  assert.equal(JSON.parse(Buffer.from(again, 'base64url').toString()).s, 'plain', 'an app knows the style before it has asked anybody');
 });

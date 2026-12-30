@@ -51,7 +51,7 @@
 .c-btn--solid { background: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
 .c-btn--solid:hover:not(:disabled, [aria-disabled='true']) { background: var(--accent-fill); filter: brightness(1.08); }
 .c-btn--quiet { border-color: var(--control-line); color: var(--text-2); }
-.c-btn--quiet:hover:not(:disabled, [aria-disabled='true']) { background: var(--surface-1); }
+.c-btn--quiet:hover:not(:disabled, [aria-disabled='true']) { background: var(--hover); }
 .c-btn--danger { border-color: var(--bad); color: var(--bad); }
 .c-btn--danger:hover:not(:disabled, [aria-disabled='true']) { background: color-mix(in srgb, var(--bad-fill) 12%, var(--bg)); }
 /* Solid danger exists only as the action of a confirm. */
@@ -103,7 +103,7 @@
 }
 .c-seg :is(button, a):first-child { border-start-start-radius: inherit; border-end-start-radius: inherit; }
 .c-seg :is(button, a):last-child { border-start-end-radius: inherit; border-end-end-radius: inherit; }
-.c-seg :is([aria-pressed='true'], [aria-current]) { background: var(--surface-2); color: var(--accent); }
+.c-seg :is([aria-pressed='true'], [aria-current]) { background: var(--chosen); color: var(--accent); }
 .c-seg--line { inline-size: fit-content; background: none; }
 .c-seg--line button { padding-inline: calc(var(--gap) * 1.25); }
 .c-seg--line button + button { border-inline-start: 1px solid var(--line); }
@@ -194,6 +194,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 
 .c-status { display: inline-flex; align-items: center; gap: var(--gap); }
 .c-dot { flex: none; inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--off); }
+.c-dot--off { background: var(--off); }
 .c-dot--ok { background: var(--ok); }
 .c-dot--attention { background: var(--warn-fill); box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn-fill) 18%, transparent); }
 .c-dot--offline { background: var(--bad-fill); }
@@ -208,7 +209,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-sev--4 i.on { background: var(--bad-fill); }
 
 /* ── Cards, rows, notices ──────────────────────────────── */
-.c-card { min-inline-size: 0; padding: var(--pad); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.c-card { min-inline-size: 0; padding: var(--pad); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--raised); box-shadow: var(--card-shadow); }
 .c-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); min-block-size: 24px; margin-block-end: var(--gap); }
 .c-card__title { color: var(--text-1); font-weight: 600; }
 .c-card--panel { padding: var(--pad) calc(var(--gap) * 2); border-radius: var(--r-md); background: var(--surface-1); }
@@ -222,7 +223,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-kv__value--offline { color: var(--bad); }
 .c-kv__value--idle, .c-kv__value--unknown { color: var(--text-4); }
 
-.c-notice { display: flex; align-items: center; gap: var(--gap); padding: var(--gap) var(--pad); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-1); color: var(--text-2); }
+.c-notice { display: flex; align-items: center; gap: var(--gap); padding: var(--gap) var(--pad); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface-1); color: var(--text-2); }
 .c-notice > .c-icon { color: var(--accent); }
 .c-notice--warn > .c-icon { color: var(--warn); }
 .c-notice--bad > .c-icon { color: var(--bad); }
@@ -232,7 +233,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-details pre { margin: 0; color: var(--text-2); font: var(--fs-small)/1.6 var(--mono); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* What a long job prints, in a dialog or a window. A dialog needs more room for it than for a question. */
-.c-log { min-block-size: 224px; max-block-size: 60vh; margin: 0; padding: var(--pad); overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-1); color: var(--text-2); font: var(--fs-small)/1.6 var(--mono); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
+.c-log { min-block-size: 224px; max-block-size: 60vh; margin: 0; padding: var(--pad); overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--inset); color: var(--text-2); font: var(--fs-small)/1.6 var(--mono); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
 .c-dialog .c-log + p { margin-block-start: var(--pad); }
 .c-dialog:has(.c-log) { inline-size: min(760px, 100%); }
 
@@ -261,7 +262,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 /* ── Menu, tooltip, dialog, toast ──────────────────────── */
 /* Stacking: windows 110 and up, dialogs 250, toasts 260, menus 300. What floats has the stronger
    edge: in dark mode a shadow alone does not part it from what is under it. */
-.c-menu { z-index: 300; min-inline-size: 200px; padding: calc(var(--gap) * .75); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow-pop); }
+.c-menu { z-index: 300; min-inline-size: 200px; padding: calc(var(--gap) * .75); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-pop); }
 .c-menu__item { display: flex; align-items: center; gap: calc(var(--gap) * 1.25); min-block-size: 32px; padding-inline: calc(var(--gap) * 1.25); border-radius: var(--r-sm); cursor: pointer; user-select: none; }
 .c-menu__item[data-highlighted] { background: var(--surface-2); outline: none; }
 /* Arrow keys move a real focus ring as well as the tint: the tint alone is 1.2 to 1. */
@@ -273,7 +274,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-tip { z-index: 300; max-inline-size: 280px; padding: calc(var(--gap) * .75) calc(var(--gap) * 1.25); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-1); font-size: var(--fs-small); box-shadow: var(--shadow-pop); }
 
 .c-scrim { position: fixed; inset: 0; z-index: 250; display: grid; place-items: center; padding: calc(var(--gap) * 2); overflow-y: auto; background: var(--scrim); }
-.c-dialog { inline-size: min(440px, 100%); padding: calc(var(--gap) * 2.5); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow-pop); }
+.c-dialog { inline-size: min(440px, 100%); padding: calc(var(--gap) * 2.5); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-pop); }
 .c-dialog:focus { outline: none; }
 .c-dialog__title { margin-block-end: var(--gap); color: var(--text-1); font-size: var(--fs-app); font-weight: 600; }
 .c-dialog__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--gap); margin-block-start: calc(var(--gap) * 2.5); }
@@ -287,7 +288,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .win-pos { position: fixed; top: 0; left: 0; }
 /* Not a transform: the first drag sets where it is, and would have to undo it. */
 .win-pos--center { inset-block-start: 7vh; inset-inline: 0; inline-size: fit-content; margin-inline: auto; }
-.win { display: flex; flex-direction: column; inline-size: min(34rem, 94vw); max-block-size: 86vh; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow-pop); }
+.win { display: flex; flex-direction: column; inline-size: min(34rem, 94vw); max-block-size: 86vh; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-pop); }
 .win--wide { inline-size: min(60rem, 96vw); }
 /* A finger on the bar drags the window; without `touch-action` it would scroll the page. */
 .win-head { flex: none; display: flex; align-items: center; min-block-size: 40px; padding-inline: var(--pad) calc(var(--gap) / 2); border-block-end: 1px solid var(--line); background: var(--surface-2); cursor: grab; user-select: none; touch-action: none; }
@@ -393,7 +394,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   transition: margin-inline-start var(--t-panel) var(--ease);
 }
 .c-filters[data-open='false'] { margin-inline-start: calc(var(--filter-w) * -1); }
-.c-filters__body { display: flex; flex-direction: column; block-size: 100%; background: var(--bg); }
+.c-filters__body { display: flex; flex-direction: column; block-size: 100%; background: var(--raised); }
 /* Out of reach of Tab, once it has slid away. */
 .c-filters[data-open='false'] .c-filters__body { visibility: hidden; transition: visibility 0s var(--t-panel); }
 .c-filters__scroll { flex: 1; min-block-size: 0; overflow-y: auto; padding: var(--pad); }
@@ -407,7 +408,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   inline-size: 22px;
   block-size: 34px;
   border: 1px solid var(--control-line);
-  background: var(--bg);
+  background: var(--raised);
 }
 .c-filters[data-open='false'] .c-filters__handle { inset-inline-end: -24px; }
 .c-filters__handle .c-icon { inline-size: 14px; block-size: 14px; transition: transform var(--t-panel) var(--ease); }
@@ -430,7 +431,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   block-size: 32px;
   padding: 0;
   padding-inline-end: var(--pad);
-  background: var(--bg);
+  background: var(--raised);
   box-shadow: inset 0 -1px var(--line-strong); /* a border would scroll away under the header */
   color: var(--text-1);
   font-weight: 600;
@@ -498,7 +499,7 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 .c-panel__tabbed { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
 .c-panel__tabs { flex: none; margin: 0 var(--pad) var(--gap); }
 .c-panel__tabs button { gap: calc(var(--gap) / 2); padding-inline: calc(var(--gap) / 2); } /* three with their words, 320px wide */
-.c-panel__tabs button[aria-selected='true'] { background: var(--surface-2); color: var(--accent); }
+.c-panel__tabs button[aria-selected='true'] { background: var(--chosen); color: var(--accent); }
 .c-panel__tabs .c-icon { inline-size: 20px; block-size: 20px; }
 .c-panel__body { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; align-content: start; gap: var(--gap); min-block-size: 0; overflow-y: auto; padding: 0 var(--pad) calc(var(--gap) * 2); }
 .console .c-panel__body:focus-visible { outline-offset: -2px; }

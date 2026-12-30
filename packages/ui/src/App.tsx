@@ -15,6 +15,7 @@ import { PageLoadFailed, Root } from './Root';
 // downloaded by a page that has Arabic or Urdu on it (unicode-range).
 import '@fontsource-variable/noto-naskh-arabic';
 import './styles/console.css';
+import './styles/colorful.css';
 
 // Every console component on one page, for whoever is building with them. Development
 // only: a build drops the import, and the page needs no core and no sign-in.

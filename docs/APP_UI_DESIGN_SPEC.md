@@ -17,8 +17,8 @@ feel like leaving. Same colours, same corners, same type, same warmth of languag
 
 ## 1. Get the masjid's look at runtime — do not hardcode it
 
-The admin chooses a theme and an accent colour. **There are five accents and two themes, so there
-are ten looks.** Hardcoding one means nine masjids in ten see the wrong app.
+The admin chooses a theme, an accent colour and a style, Plain or Colorful. **Two themes, five accents
+and two styles are twenty looks**, and hardcoding one is wrong for almost everybody.
 
 There are two ways in, and you should support both.
 
@@ -40,7 +40,7 @@ function omosAppearance() {
   const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
   try { return JSON.parse(decodeURIComponent(escape(atob(b64)))); } catch { return null; }
 }
-// { v: 1, theme: 'dark'|'light'|'system', wallpaper: 'none', wallpaperImage: '', accent, lang }
+// { v: 1, theme: 'dark'|'light'|'system', wallpaper: 'none', wallpaperImage: '', accent, s: 'colorful'|'plain', lang }
 ```
 
 Apps that ignore the hash simply look like themselves — it is additive, never required.
@@ -53,7 +53,8 @@ GET {OPENMASJID_BASE_URL}/api/public/appearance
 
 ```json
 { "v": 1, "theme": "dark", "wallpaper": "none", "wallpaperImage": "",
-  "accent": "cyan", "lang": "en", "logo": "/api/public/logo" }
+  "accent": "cyan", "lang": "en", "style": "colorful",
+  "clock": { "show": true, "hour24": false, "timezone": "" }, "logo": "/api/public/logo" }
 ```
 
 **The dashboard has no wallpapers any more: its background is plain.** Both always say `"none"` and
@@ -69,10 +70,10 @@ name as a wordmark then, and never a broken image.
 > **`OPENMASJID_BASE_URL` is injected into your container by the platform.** Never hardcode an
 > address, and never assume `127.0.0.1` — inside a container that is *you*, not the platform.
 
-**Apply the theme before first paint**, on the root element:
+**Apply the theme and the style before first paint**, on the root element:
 
 ```html
-<html data-theme="dark">
+<html data-theme="dark" data-style="colorful">
 ```
 
 `theme: 'system'` means follow `prefers-color-scheme`. Resolve it yourself to `dark` or `light`
@@ -89,7 +90,7 @@ component.** They are the dashboard's own values (`packages/ui/src/styles/tokens
 ```css
 :root, [data-theme="dark"] {          /* DARK IS THE DEFAULT */
   color-scheme: dark;
-  --bg: #131416;             /* the page, and a card or table with an outline */
+  --bg: #131416;             /* the page, and in Plain a card or table with an outline */
   --surface-1: #1d2023;      /* a field, a panel card */
   --surface-2: #2a2d32;      /* the top bar, a tag */
   --surface-3: #3a3f45;      /* the chosen part of a segmented control */
@@ -139,6 +140,31 @@ component.** They are the dashboard's own values (`packages/ui/src/styles/tokens
 }
 ```
 
+**Colorful** sets some of them again. Cards are a step above the page, with a soft shadow and rounder
+corners. Keep the outline: it is what tells a white card from a pale page.
+
+```css
+[data-theme="dark"][data-style="colorful"] {
+  --bg: #111316;  --surface-1: #1a1e24;  --surface-2: #232830;  --surface-3: #2e3540;  --row-hover: #21262e;
+  --line: #343b45;  --line-strong: #4d5663;  --control-line: #7b8694;
+  --card-shadow: 0 1px 2px rgb(0 0 0 / .28), 0 4px 12px rgb(0 0 0 / .16);
+  --accent-soft-mix: 14%;
+}
+[data-theme="light"][data-style="colorful"] {
+  --bg: #f1f4f8;  --surface-1: #ffffff;  --surface-2: #e6ebf1;  --surface-3: #ffffff;  --row-hover: #f5f8fb;
+  --line: #cdd4dd;  --line-strong: #a7b1be;  --control-line: #737f8e;
+  --card-shadow: 0 1px 3px rgb(15 23 42 / .06), 0 2px 6px rgb(15 23 42 / .04);
+  --accent-soft-mix: 11%;
+}
+[data-theme][data-style="colorful"] {
+  --accent-soft: color-mix(in srgb, var(--accent) var(--accent-soft-mix), var(--surface-1));
+  --raised: var(--surface-1);   /* a card, a table, a menu. In Plain: var(--bg) */
+  --r-sm: 8px;  --r-md: 12px;
+}
+```
+
+Use `--raised` for a card, so one rule is right in both. Put these after the ones above.
+
 **A filled button needs ink chosen for its fill.** Dark's `--bad` is a light red for text; white on it
 is 2.7:1, well under AA, and that is the *delete* button. Fill it with `--bad-solid` instead.
 
@@ -168,9 +194,10 @@ right on black cannot be read on white. Each comes with its own ink.
 const root = document.documentElement.dataset;
 root.theme = resolved;              // 'dark' or 'light', never 'system'
 root.accent = appearance.accent;    // an unknown one simply stays cyan
+root.style = appearance.style;      // `s` in the fragment; none from an older OpenMasjidOS: keep yours
 ```
 
-Two attributes, and the stylesheet does the rest. Do not set the colours from script: the ink then has to
+These attributes, and the stylesheet does the rest. Do not set the colours from script: the ink then has to
 be set in the same breath, and forgetting it is how you get white text on gold at 1.67:1.
 
 The accent means *"you can press this"* or *"this is the one chosen"*. It is never decoration.
@@ -194,8 +221,9 @@ counter.** Proportional digits make a clock jitter as it ticks.
 
 ## 5. Surfaces, spacing, motion
 
-- **The background is one flat colour**, `--bg`. No wallpaper, gradient, pattern, glow or blur.
-- **A box looks like a box.** A card or a table is `--bg` with a 1px `--line` round it, `--r-sm`. A panel
+- **The background is one flat colour**, `--bg`. No wallpaper, pattern, glow or blur, and one gradient
+  only: the band at the top of a page in Colorful.
+- **A box looks like a box.** A card or a table is `--raised` with a 1px `--line` round it, `--r-sm`. A panel
   card inside something is `--surface-1`, `--r-md`. If a page looks bland, its lines are too weak.
 - A field, a quiet button and a checkbox have a `--control-line` edge, so people can see what to press.
 - **Very little movement.** A colour changes on a hover (`--t-fast`); a panel slides in (`--t-panel`).
@@ -337,7 +365,7 @@ Before you call an app done:
 - [ ] A plain background when it says `wallpaper: "none"`, and any saved image cleared
 - [ ] Links into it survive sign-in, and only ever open or highlight
 - [ ] Polls `/api/public/appearance`, or at minimum re-reads on focus
-- [ ] All five accents look right, in **both** themes — including the ink on filled buttons
+- [ ] All five accents look right, in **both** themes and both styles — including the ink on filled buttons
 - [ ] `dir="rtl"` renders correctly; no physical properties; `translateX` signs flipped
 - [ ] AA contrast measured, not eyeballed, in both themes
 - [ ] Keyboard-complete; dialogs trap focus and return it

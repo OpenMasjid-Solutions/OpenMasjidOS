@@ -306,7 +306,7 @@ OpenMasjidOS/
 │       │   │   ├── session.ts          # the dashboard key: this origin's storage on the LAN, memory only from outside (§15)
 │       │   │   ├── files.ts            # File Explorer transfers + the 100 MB limit from outside
 │       │   │   └── i18n/               # en.json + helpers (RTL aware)
-│       │   ├── styles/                 # tokens.css (theme tokens), console.css, app.css
+│       │   ├── styles/                 # tokens.css (theme tokens), console.css, colorful.css, app.css
 │       │   └── index.css               # Tailwind v4 @import
 │       └── package.json
 │
@@ -691,7 +691,8 @@ cards, the grid of app cards and the dock, and **Hasan asked for none of those t
 one did still exists, in its new place: before removing anything, check that its action has one.
 
 - **Top bar:** the OpenMasjid mark and `OpenMasjidOS` at the far left (home), a house and **Home**, a tab
-  per app that has a web page, **the masjid's name in the middle** (from Settings → Masjid profile), the
+  per app (the pinned ones, or every app while nothing is pinned; a stopped one has a grey dot and opens
+  `/app/<app>`), **the masjid's name in the middle** (from Settings → Masjid profile), the
   search, waiting updates as a badge, and the account menu. The middle stays EMPTY until a name is set,
   and the name never touches a tab: from 1200px it is in the middle of the bar, and on a narrower one (or with
   many tabs) it moves into what is free between the tabs and the search, cut with "…", and goes only when
@@ -705,7 +706,10 @@ one did still exists, in its new place: before removing anything, check that its
 - **Rail:** Dashboard, Topology, Devices, Apps, App Store, Files, Settings, Activity, Alerts
   (`console/shell/pages.ts`). Under 900px it is a bar along the bottom. Every page is one route, a filter is in its
   URL, and a panel is `?panel=<id>`, so a link can point at exactly what it means.
-- **Search** (`/`, or Ctrl/Cmd+K) goes to any device, app or setting. It **only ever navigates**. A setting is
+- **Every page has a header band** in Colorful (`console/Page.tsx`: icon, name, one sentence). Plain keeps it
+  for a screen reader only.
+- **Search** (`/`, or Ctrl/Cmd+K) goes to any device, app or setting. It **only ever navigates**. An app's own
+  search passes its words on with `/?search=1&q=…`, taken off the address at once (`lib/search.ts`). A setting is
   gone to itself, with the focus on its label and never on its button, so a second Enter restarts nothing
   (`routes/settings/pointAt.ts`). Any other link to one thing in Settings passes `state={{ find }}` the same way.
 
@@ -750,6 +754,14 @@ Settings is about the **platform, the dashboard and the masjid's own contact fac
   Gold. It is `data-accent` on the root element and nothing else: every value, the ink that goes on
   the filled button included, is in `tokens.css` for each theme, so the two can never be set apart
   (`theme-tokens.test.ts` does the contrast arithmetic).
+- **Style:** Colorful (default) or Plain, `data-style` on the root element. The two differ in tokens, not in
+  components: a component names a role (`--raised`, `--inset`, `--hover`, `--chosen`), and what Plain does
+  not draw at all is in `styles/colorful.css`. **A change to Colorful must leave Plain as it is.**
+- **Style and the clock are the masjid's; theme and accent are each browser's.** Apps draw both, so they are
+  in `settings.json` (`appearance.style`, `appearance.clock`), read back by every browser
+  (`AppearanceSync`), and told to apps by `/api/public/appearance`, `/api/fabric/shell` and `#omos=` (`s`).
+  They stay ABSENT from the file until a dashboard sends them, and apps get the defaults (`looks()`): a
+  default written there would have overwritten the clock an upgraded browser was already showing.
 - **There is no wallpaper, no welcome animation and no hidden scene**, at Hasan's direction: the
   background is plain, on the sign-in page too. Apps set to match the dashboard are TOLD so —
   `/api/public/appearance` and `#omos=` always say `wallpaper: "none"` and `wallpaperImage: ""` —
@@ -1234,14 +1246,15 @@ Calm, dignified, and modern. It should feel respectful and serene, never gaudy: 
 > built, then one that had been replaced, and each time somebody used it.
 
 - **Dark (DEFAULT)** is a near-black neutral; **light** is white with grey surfaces. In both, a box is
-  told from the page by its **outline and a step of surface**, never by a shadow, a blur or a glow.
+  told from the page by its **outline and a step of surface**, never by a blur or a glow. Colorful adds a
+  soft shadow, and keeps the outline.
 - **Lines have to be seen.** Hasan sent the first version back as too bland: cards, tables and panels
   must stand apart in both themes. Weakening `--line` to make a page calmer undoes that.
 - **The accent is user-chosen** (§13.1): `data-accent` on the root element, with its own values per theme
   in `tokens.css`. The accent is for what can be pressed or is chosen. Good, warning and bad have colours
   of their own, and always come with a word or a shape.
 - All colors as CSS variables so switching theme = toggling `data-theme="dark|light"` on the root. Never hardcode hex in components.
-- Meet WCAG AA contrast in both themes, with all five accents (`theme-tokens.test.ts` measures it).
+- Meet WCAG AA contrast in both themes and both styles, with all five accents (`theme-tokens.test.ts` measures it).
 
 ### Typography
 - One face, **Inter** (bundled, no CDN), for headings too, with **Noto Naskh Arabic** bundled behind it for

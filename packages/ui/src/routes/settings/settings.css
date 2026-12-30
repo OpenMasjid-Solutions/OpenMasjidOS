@@ -27,7 +27,7 @@
   color: var(--text-1);
 }
 .st-nav a:hover { background: var(--row-hover); }
-.st-nav a[aria-current] { background: var(--surface-2); color: var(--accent); }
+.st-nav a[aria-current] { background: var(--chosen); color: var(--accent); }
 .st-nav hr { flex: none; inline-size: 100%; margin: var(--gap) 0; border: 0; border-block-start: 1px solid var(--line); }
 .st-nav h2 { padding: 4px 9px; color: var(--text-1); font-size: var(--fs-mini); font-weight: 600; }
 .st-nav__none { padding: var(--gap) 9px; color: var(--text-4); font-size: var(--fs-small); }
@@ -84,7 +84,7 @@
 .st-more[open] > summary { margin-block-end: var(--gap); }
 .st-short { max-inline-size: 120px; }
 .st-code { color: var(--text-1); font: var(--fs-small)/1.6 var(--mono); overflow-wrap: anywhere; }
-.st-codebox { display: block; inline-size: fit-content; max-inline-size: 100%; padding: var(--gap) var(--pad); border-radius: var(--r-sm); background: var(--surface-1); }
+.st-codebox { display: block; inline-size: fit-content; max-inline-size: 100%; padding: var(--gap) var(--pad); border-radius: var(--r-sm); background: var(--inset); }
 .st-out { inline-size: auto; max-block-size: 176px; margin-block-start: var(--gap); overflow: auto; white-space: pre-wrap; }
 /* Views of one thing, between its switch and its settings. */
 .st-tabs { max-inline-size: 512px; padding: var(--pad) calc(var(--gap) * 2) 0; }
@@ -175,7 +175,7 @@
 
 /* ── Two-step sign-in and phones ───────────────────────── */
 .st-qr { inline-size: min(232px, 100%); margin-block: var(--pad); }
-.st-codes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); padding: var(--pad); border-radius: var(--r-sm); background: var(--surface-1); }
+.st-codes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); padding: var(--pad); border-radius: var(--r-sm); background: var(--inset); }
 .st-phone { display: flex; flex-wrap: wrap; gap: var(--pad); inline-size: 100%; max-inline-size: 320px; }
 .st-phone select.c-input { flex: 0 1 140px; min-inline-size: 0; }
 .st-phone > input.c-input { flex: 1 1 140px; min-inline-size: 0; }

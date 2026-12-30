@@ -106,8 +106,13 @@ new place.
   scene and the welcome animation are gone, from the sign-in page too. Cards, tables and panels have
   outlines you can see, in dark and light and with all five accent colours. Apps set to match
   OpenMasjidOS are told there is no wallpaper, so they clear the picture they had saved.
+- **Plain or Colorful** (Settings → Appearance → Style). Colorful has cards that stand off the page with
+  softer corners, a coloured band with the page's name on every page, and more of your accent colour.
+  Plain is the quiet look. OpenMasjidOS starts in Colorful, and an app that follows its look is told
+  which one you chose, and how you like your clock (`style` and `clock`, for app authors). Both are kept
+  on this server now, so every browser you sign in from gets them.
 - **A bar across the top and a rail at the side** take the place of the dock. The bar has a tab for
-  each app you use, your masjid's name (once it is in Settings → Masjid profile), the updates, and the
+  each app, one that is stopped too, with a grey dot (or only the ones you pin), your masjid's name (once it is in Settings → Masjid profile), the updates, and the
   search; the rail has Dashboard, Topology, Devices, Apps, App
   Store, Files, Activity, Alerts and Settings. On a phone the rail is along the bottom.
 - **Search** (press `/`, or Ctrl or Cmd and K) goes straight to a screen, kiosk, card reader, camera,
@@ -139,7 +144,8 @@ new place.
   and place on the map, once, for the apps that can use them (`GET /api/fabric/masjid`, on the masjid's
   network only).
 - For apps: `GET /api/fabric/shell` gives an app's own admin pages the masjid's name and the installed
-  apps, to draw the same top bar as the dashboard.
+  apps, to draw the same top bar as the dashboard. An app's own search can send somebody on to the
+  dashboard's with `/?search=1&q=<words>`.
 - **Settings** has a list of sections with an Overview. Alerts are a page of their own.
 - **Leaving with something unsaved asks first**, on every page with a Save button and in the windows
   where you paste a key, and so does signing out.

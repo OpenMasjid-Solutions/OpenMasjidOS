@@ -13,8 +13,8 @@
 .c-chart__zero { stroke: var(--line-strong); }
 /* Over a line, and read all the same. */
 .c-chart__cross { stroke: var(--text-4); }
-.c-chart__step { fill: var(--surface-1); }
-.c-chart__mark { stroke: var(--bg); stroke-width: 2; }
+.c-chart__step { fill: var(--inset); }
+.c-chart__mark { stroke: var(--raised); stroke-width: 2; }
 .c-chart__tip {
   position: absolute;
   inset-block-start: var(--pad);
@@ -39,7 +39,7 @@
   .c-chart--short { block-size: 270px; }
 }
 
-.c-steps { display: block; inline-size: 100%; block-size: 40px; color: var(--cat-1); }
+.c-steps { display: block; inline-size: 100%; block-size: 40px; color: var(--series-1); }
 
 /* ── Uptime ────────────────────────────────────────────── */
 /* As wide as the chart's plot (PLOT in Chart.tsx), so each moment is under the same one there. */
