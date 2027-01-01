@@ -115,7 +115,6 @@ export function OpenApp({ framedAt, onStarting }: { framedAt?: string; onStartin
       );
     if (step && step !== 'missing' && startPage !== (step === 'off'))
       return <Navigate to={openingPage(startPage ? 'open' : 'app', id, to)} replace />;
-    if (step === 'go' && isFramed(app!)) return <Navigate to={framedPage(id, to)} replace />;
     if (!step)
       return installed.isError || app?.unread ? (
         <EmptyState
@@ -232,5 +231,8 @@ export function OpenApp({ framedAt, onStarting }: { framedAt?: string; onStartin
         );
     }
   }
+  // Shown inside the dashboard: straight there, whether it is on or not, and nothing said on the way.
+  if (!framedAt && app && isFramed(app) && (step === 'go' || step === 'off')) return <Navigate to={framedPage(id, to)} replace />;
+  if (installed.isPending && !isRemoteSession()) return <Skeleton rows={3} />;
   return <Page title={startPage && app ? shortName(app) : t('console.open.title')}>{what()}</Page>;
 }

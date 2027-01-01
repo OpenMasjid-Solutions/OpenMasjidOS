@@ -26,8 +26,10 @@ export function onUnsavedChange(listener: () => void): () => void {
 
 /**
  * Whether going there loses what was typed. A filter, a panel or an anchor in the address does
- * not: a page with a form in its panel (Alerts, Files) keeps that open and asks by itself.
+ * not: a page with a form in its panel (Alerts, Files) keeps that open and asks by itself. Nor does
+ * another place in the same app shown inside the dashboard, which asks by itself too.
  */
 export function losesChanges(from: { pathname: string }, to: { pathname: string }): boolean {
-  return anyUnsaved() && from.pathname !== to.pathname;
+  const app = (at: { pathname: string }) => /^\/apps\/[^/]+/.exec(at.pathname)?.[0] ?? at.pathname;
+  return anyUnsaved() && app(from) !== app(to);
 }

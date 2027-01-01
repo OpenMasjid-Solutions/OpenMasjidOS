@@ -436,15 +436,15 @@ so the address that spends one never sees a place it did not approve.
 by itself. That half is the app's, and is in `docs/APP_MANIFEST_SPEC.md`.
 
 ## An app inside the dashboard: a frame on a port of its own (a trial, v0.51.3-dev)
-Wanted: the top bar stays put when Display opens, with no page load. Three ways were weighed.
+Wanted: the top bar stays put when one of our apps opens, with no page load. Three ways were weighed.
 
-- **Serve the app under the dashboard's own address** (a reverse proxy at `/apps/display/`). Refused: the
+- **Serve the app under the dashboard's own address** (a reverse proxy at `/apps/<id>/`). Refused: the
   browser's boundary is the origin, never the path, so any script in the app could use the dashboard as the
   admin, up to a root terminal.
 - **Each app draws the same bar and opens in the same tab.** This is what ships for every app. Safe, but
   each step is a page load.
-- **The dashboard frames the app from another origin.** Chosen for the trial: a port of its own on the same
-  machine. The browser keeps the two apart, and they speak only by checked `postMessage`.
+- **The dashboard frames the app from another origin.** Chosen for the trial: a port for each app on the same
+  machine. The browser keeps them all apart, and they speak only by checked `postMessage`.
 
 `system/embed.ts` is the port, and `routes/FramedApp.tsx` with `lib/embed.ts` the page. The session cookie
 reaches the port because cookies ignore ports, which is what makes a token in the address unnecessary.
@@ -456,6 +456,13 @@ told to go somewhere (`navigate`). If both pushed, Back would need two presses.
 **Firefox asks about a self-signed certificate for each port**, and shows nothing useful inside a frame. An
 app that has not said `ready` in 5 seconds gets a page that says so. *Allow it here* opens the port as a
 page of its own, where the warning can be accepted; the port then sends the browser straight back.
+
+**Leaving it.** Only the app knows that something in it is not saved, so it says so (`unsaved`) and the
+dashboard asks, in the one place that asks about leaving any page (`console/LeaveGuard.tsx`). Between two
+pages of the same app nothing is asked here: that is the app's own to do.
+
+**The first open.** The dashboard connects to each port ahead of time (`<link rel="preconnect">`), and
+until the app says `ready` it shows grey shapes where the app's rail, header and cards will be.
 
 **From outside it is not offered.** Through the tunnel every app shares one hostname with the dashboard, so
 there is no second origin to frame.

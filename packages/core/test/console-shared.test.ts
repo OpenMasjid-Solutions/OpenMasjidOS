@@ -269,6 +269,8 @@ test('LEAVING A PAGE WITH UNSAVED CHANGES ASKS, once for the whole page', () => 
   const second = unsaved.markUnsaved();
   assert.equal(unsaved.losesChanges(at('/settings/account'), at('/apps')), true);
   assert.equal(unsaved.losesChanges(at('/alerts'), at('/alerts')), false, 'a filter, a panel or an anchor is the same page');
+  for (const to of ['/apps/display', '/apps/display/', '/apps/display/timetables/a']) assert.equal(unsaved.losesChanges(at('/apps/display/x'), at(to)), false, 'an app shown in here asks about its own pages');
+  for (const to of ['/apps/displays', '/apps/kiosk', '/apps', '/', '/settings/account', '/open/display']) assert.equal(unsaved.losesChanges(at('/apps/display'), at(to)), true, to);
   first();
   assert.equal(unsaved.anyUnsaved(), true, 'the other form still has some');
   second();

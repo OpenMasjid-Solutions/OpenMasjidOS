@@ -118,7 +118,7 @@ export interface PlatformSettings {
   webTerminal: boolean;
   /** Adds a root terminal into the OpenMasjidOS core itself. */
   rootTerminal: boolean;
-  /** Trial: Display opens inside the dashboard, on the masjid's network only (system/embed.ts). */
+  /** Trial: our own apps open inside the dashboard, on the masjid's network only (system/embed.ts). */
   oneDashboardPilot: boolean;
   /** CasaOS-compatible community app-store repo URLs. */
   communityRepos: string[];

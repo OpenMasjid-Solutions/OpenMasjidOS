@@ -22,7 +22,12 @@ const composes = parse(fs.readFileSync(path.join(__dirname, 'fixtures/official-c
 export const officialComposes = (id: string) => Object.keys(composes).filter((k) => k.startsWith(`${id}@`)).map((k) => composes[k]!);
 export const officialCompose = (id: string) => officialComposes(id)[0]!;
 
+/** The five apps that can be shown inside the dashboard. */
+export const APPS = ['display', 'donations', 'kiosk', 'students', 'companion'] as const;
+export type AppId = (typeof APPS)[number];
+
 export interface Seen {
+  app: AppId;
   method: string;
   url: string;
   headers: IncomingHttpHeaders;
@@ -61,46 +66,51 @@ export function ask(port: number, url: string, headers: Record<string, string> =
   });
 }
 
-export async function startBox(page: (req: http.IncomingMessage, res: http.ServerResponse) => boolean = () => false, uiDir?: string) {
+export async function startBox(page: (req: http.IncomingMessage, res: http.ServerResponse, app: AppId) => boolean = () => false, uiDir?: string) {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'omos-embed-'));
-  const base = await freePorts(5);
+  // What a masjid has: ten ports for apps, and here four of them are apps' own.
+  const base = await freePorts(12);
   const [tls, front, min] = [base, base + 1, base + 2];
 
   // ── the apps ──
   const seen: Seen[] = [];
   const live = new Set<net.Socket>();
-  const display = http.createServer((req, res) => {
-    seen.push({ method: req.method!, url: req.url!, headers: req.headers });
-    if (page(req, res)) return;
-    res.writeHead(200, {
-      'content-type': 'text/plain',
-      'x-frame-options': 'SAMEORIGIN',
-      'content-security-policy': "default-src 'self'; frame-ancestors 'self' https://evil.test",
-      'referrer-policy': 'unsafe-url',
-      'strict-transport-security': 'max-age=1',
-      'clear-site-data': '"cookies"',
-      'set-cookie': ['omos_session=planted; Path=/', '__Host-omos_session=planted; Path=/; Secure', 'display_sid=abc; Path=/; HttpOnly; Secure'],
+  const theirs = {} as Record<AppId, http.Server>;
+  const ports = {} as Record<AppId, number>;
+  for (const app of APPS) {
+    const server = (theirs[app] = http.createServer((req, res) => {
+      seen.push({ app, method: req.method!, url: req.url!, headers: req.headers });
+      if (page(req, res, app)) return;
+      res.writeHead(200, {
+        'content-type': 'text/plain',
+        'x-frame-options': 'SAMEORIGIN',
+        'content-security-policy': "default-src 'self'; frame-ancestors 'self' https://evil.test",
+        'referrer-policy': 'unsafe-url',
+        'strict-transport-security': 'max-age=1',
+        'clear-site-data': '"cookies"',
+        'set-cookie': ['omos_session=planted; Path=/', '__Host-omos_session=planted; Path=/; Secure', `${app}_sid=abc; Path=/; HttpOnly; Secure`],
+      });
+      res.end(app);
+    }));
+    server.on('upgrade', (req, socket) => {
+      seen.push({ app, method: 'UPGRADE', url: req.url!, headers: req.headers });
+      live.add(socket as net.Socket);
+      socket.on('error', () => {}).on('close', () => live.delete(socket as net.Socket));
+      socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSet-Cookie: omos_session=planted\r\n\r\nhello');
     });
-    res.end('display');
-  });
-  display.on('upgrade', (req, socket) => {
-    seen.push({ method: 'UPGRADE', url: req.url!, headers: req.headers });
-    live.add(socket as net.Socket);
-    socket.on('error', () => {}).on('close', () => live.delete(socket as net.Socket));
-    socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSet-Cookie: omos_session=planted\r\n\r\nhello');
-  });
-  await new Promise<void>((r) => display.listen(0, HOST, r));
-  const displayPort = (display.address() as AddressInfo).port;
+    await new Promise<void>((r) => server.listen(0, HOST, r));
+    ports[app] = (server.address() as AddressInfo).port;
+  }
 
   // ── Docker ──
-  const running = new Map([['display', true], ['donations', true], ['kiosk', true]]);
+  const running = new Map<AppId, boolean>(APPS.map((id) => [id, true]));
   const docker = http.createServer((req, res) => {
     const list = req.url!.includes('/containers/json')
-      ? [...running].map(([id, on], i) => ({
+      ? [...running].map(([id, on]) => ({
           Id: id,
           State: on ? 'running' : 'exited',
           Labels: { 'com.docker.compose.project': `omos-${id}` },
-          Ports: on ? [{ PublicPort: id === 'display' ? displayPort : displayPort + 1 + i }] : [],
+          Ports: on ? [{ PublicPort: ports[id] }] : [],
         }))
       : null;
     res.writeHead(list ? 200 : 404, { 'content-type': 'application/json' }).end(JSON.stringify(list ?? { message: 'no' }));
@@ -110,15 +120,17 @@ export async function startBox(page: (req: http.IncomingMessage, res: http.Serve
 
   // ── what is installed ──
   const appDir = (id: string) => path.join(data, 'apps', id);
+  /** Every one but Display has an HTTPS address of its own too, as an app that takes cards does. */
+  const direct = (id: string) => (APPS.indexOf(id as AppId) > 0 ? min + APPS.indexOf(id as AppId) - 1 : undefined);
   function install(id: string, meta: Record<string, unknown> = {}, compose = officialCompose(id)) {
     fs.mkdirSync(appDir(id), { recursive: true });
     fs.writeFileSync(path.join(appDir(id), 'compose.yml'), compose);
     fs.writeFileSync(
       path.join(appDir(id), 'meta.json'),
-      JSON.stringify({ id, name: `OpenMasjid ${id}`, kind: 'catalog', version: '1.0.0', createdAt: new Date().toISOString(), sso: true, ssoSecret: secretOf(id), ...meta }),
+      JSON.stringify({ id, name: `OpenMasjid ${id}`, kind: 'catalog', version: '1.0.0', createdAt: new Date().toISOString(), sso: true, ssoSecret: secretOf(id), ...(direct(id) && { https: true, httpsPort: direct(id) }), ...meta }),
     );
   }
-  for (const id of ['display', 'donations', 'kiosk']) install(id);
+  for (const id of APPS) install(id);
 
   // ── the platform ──
   let log = '';
@@ -134,7 +146,7 @@ export async function startBox(page: (req: http.IncomingMessage, res: http.Serve
       OPENMASJID_PORT: String(front),
       OPENMASJID_TLS_PORT: String(tls),
       OPENMASJID_APP_TLS_MIN: String(min),
-      OPENMASJID_APP_TLS_MAX: String(min + 2),
+      OPENMASJID_APP_TLS_MAX: String(min + 9),
       OPENMASJID_APP_PROXY_TARGET: HOST,
       OPENMASJID_CATALOG_URL: nowhere,
       OPENMASJID_CHANGELOG_URL: nowhere,
@@ -149,9 +161,8 @@ export async function startBox(page: (req: http.IncomingMessage, res: http.Serve
     core.kill();
     if (core.exitCode === null && core.signalCode === null) await new Promise((r) => core.once('exit', r));
     for (const s of live) s.destroy();
-    display.closeAllConnections();
+    for (const s of Object.values(theirs)) s.closeAllConnections(), s.close();
     docker.closeAllConnections();
-    display.close();
     docker.close();
     fs.rmSync(data, { recursive: true, force: true, maxRetries: 5 });
   }
@@ -189,9 +200,9 @@ export async function startBox(page: (req: http.IncomingMessage, res: http.Serve
   type Listed = { id: string; framePort?: number };
   const apps = async (more?: Record<string, string>): Promise<Listed[]> => (await call(admin, 'apps.list', undefined, more)).data;
   return {
-    data, tls, front, origin, displayPort, seen, live, running, admin, signIn, call, install, apps, close,
+    data, tls, front, min, origin, ports, direct, seen, live, running, admin, signIn, call, install, apps, close,
     log: () => log,
-    framePort: async () => (await apps()).find((a) => a.id === 'display')?.framePort,
+    framePort: async (id: AppId = 'display') => (await apps()).find((a) => a.id === id)?.framePort,
     pilot: (on: boolean) => call(admin, 'settings.update', { oneDashboardPilot: on }),
     /** What an app's server asks: who does this cookie belong to? */
     sso: async (app: string, cookie: string, more: Record<string, string> = {}) => {

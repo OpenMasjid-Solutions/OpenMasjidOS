@@ -5,9 +5,22 @@
 /* Not display: none, which some browsers put off loading or measuring for. */
 .framed-app[hidden] { position: absolute; inset: 0; visibility: hidden; }
 .c-main:has(.framed-app) { overflow: hidden; }
-.c-shell:has(.framed-app:not([hidden])) { --rail-w: 0px; --phonebar-h: 0px; }
-.c-shell:has(.framed-app:not([hidden])) .c-rail { display: none; }
+.c-shell:has(.framed-app:not([hidden]), .framed-wait) { --phonebar-h: 0px; }
+@media (min-width: 900px) { .c-shell:has(.framed-app:not([hidden]), .framed-wait) { grid-template-columns: 0 minmax(0, 1fr); } }
+.c-shell:has(.framed-app:not([hidden]), .framed-wait) .c-rail { display: none; }
 
-/* Said only when it takes longer than a moment. */
-.framed-wait { transition: opacity 0s .8s; }
-@starting-style { .framed-wait { opacity: 0; } }
+/* Until the app is there: its rail, its header and its cards, in grey. */
+.framed-wait { display: flex; block-size: 100%; overflow: hidden; }
+.framed-wait__rail { flex: none; display: flex; flex-direction: column; align-items: center; gap: calc(var(--gap) * 2); inline-size: var(--rail-w); padding-block: calc(var(--gap) * 2); border-inline-end: 1px solid var(--line); background: var(--raised); }
+.framed-wait__rail i { inline-size: 20px; block-size: 20px; border-radius: var(--r-xs); background: var(--surface-2); }
+.framed-wait__page { flex: 1; display: grid; align-content: start; gap: var(--pad); min-inline-size: 0; min-block-size: 0; overflow: hidden; padding: var(--pad) calc(var(--gap) * 2); }
+.framed-wait__head { display: flex; align-items: center; block-size: 60px; padding-inline: calc(var(--gap) * 2); border: 1px solid var(--line); border-radius: var(--r-card); }
+.framed-wait__head .c-skel__bar { inline-size: 180px; }
+.framed-wait__cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--pad); }
+.framed-wait__cards > div { display: grid; align-content: start; gap: var(--gap); block-size: 140px; padding: var(--pad); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--raised); }
+.framed-wait__cards .c-skel__bar:first-child { inline-size: 55%; }
+.framed-wait__cards .c-skel__bar:last-child { inline-size: 80%; }
+@media (max-width: 899.98px) {
+  .framed-wait { flex-direction: column-reverse; }
+  .framed-wait__rail { flex-direction: row; justify-content: space-around; inline-size: auto; block-size: 56px; border-inline-end: 0; border-block-start: 1px solid var(--line); }
+}

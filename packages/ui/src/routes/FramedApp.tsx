@@ -5,16 +5,18 @@
  * Settings → Advanced). Only for an app the server gave a port for it, which it never does from
  * outside. For every other app this address is its panel on Apps, as it always was.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { CircleAlert } from 'lucide-react';
+import { knownApp } from '../console/appIcon';
 import { Button } from '../console/Button';
 import { EmptyState } from '../console/EmptyState';
 import { Page } from '../console/Page';
 import { Skeleton } from '../console/Skeleton';
 import { OPEN_SEARCH } from '../console/shell/Search';
-import { framedPage, fromApp, placeInApp } from '../lib/embed';
+import { anyUnsaved, markUnsaved, onUnsavedChange } from '../console/unsaved';
+import { framedPage, fromApp, placeInApp, withoutOpening } from '../lib/embed';
 import { appearanceHash, isFramed, openApp } from '../lib/apps';
 import { shortName } from '../lib/device-rows';
 import { usePrefs } from '../lib/prefs';
@@ -35,14 +37,16 @@ export function FramedApp() {
   // Docker says it is running before its page is there.
   const [starting, setStarting] = useState(false);
   const [again, setAgain] = useState(0);
+  const unsaved = useSyncExternalStore(onUnsavedChange, anyUnsaved);
 
   if (list.isPending) return <Skeleton rows={3} />;
   if (!app || !isFramed(app)) return <ToAppPanel />;
-  if (starting || (!app.running && !app.unread)) return <OpenApp framedAt={to} onStarting={setStarting} />;
-  return <Frame key={`${app.framePort} ${again}`} app={app} to={to} tryAgain={() => setAgain(again + 1)} />;
+  // An app that stops for a moment (an update) does not take what is being typed in it along.
+  if (!unsaved && (starting || (!app.running && !app.unread))) return <OpenApp framedAt={to} onStarting={setStarting} />;
+  return <Frame key={`${app.framePort} ${again}`} app={app} apps={list.data ?? []} to={to} tryAgain={() => setAgain(again + 1)} />;
 }
 
-function Frame({ app, to, tryAgain }: { app: InstalledApp; to: string; tryAgain: () => void }) {
+function Frame({ app, apps, to, tryAgain }: { app: InstalledApp; apps: InstalledApp[]; to: string; tryAgain: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const prefs = usePrefs();
@@ -54,6 +58,8 @@ function Frame({ app, to, tryAgain }: { app: InstalledApp; to: string; tryAgain:
   const [loads, setLoads] = useState(0);
   const ready = loads > 0;
   const [late, setLate] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => (dirty ? markUnsaved() : undefined), [dirty]);
   /** Where the app is, as far as it has said or been told. */
   const at = useRef(to);
 
@@ -71,9 +77,11 @@ function Frame({ app, to, tryAgain }: { app: InstalledApp; to: string; tryAgain:
     const said = fromApp(e, { origin, window: box.current?.contentWindow });
     if (!said) return;
     if (said.type === 'search') return void window.dispatchEvent(new Event(OPEN_SEARCH));
-    if (said.type === 'open-os') return navigate(said.path);
+    if (said.type === 'unsaved') return setDirty(said.dirty);
+    if (said.type === 'open-os') return navigate(withoutOpening(said.path, (id) => apps.some((a) => a.id === id && isFramed(a))));
     if (said.type === 'ready') {
       setLoads((n) => n + 1);
+      setDirty(false); // it was loaded again, and begins with nothing typed
       if (to !== at.current) return; // asked for since it began to load: the effect below says so
     }
     if (said.path === at.current) return;
@@ -116,13 +124,7 @@ function Frame({ app, to, tryAgain }: { app: InstalledApp; to: string; tryAgain:
   const name = { app: shortName(app) };
   return (
     <>
-      {!ready && !late && (
-        <div className="console">
-          <p className="c-empty framed-wait" role="status">
-            {t('console.open.opening', name)}
-          </p>
-        </div>
-      )}
+      {!ready && !late && <Waiting id={app.id} />}
       {!ready && late && (
         <Page title={name.app}>
           <EmptyState
@@ -159,5 +161,33 @@ function Frame({ app, to, tryAgain }: { app: InstalledApp; to: string; tryAgain:
         referrerPolicy="origin"
       />
     </>
+  );
+}
+
+/** Grey shapes where the app's own rail, header and cards will be (colorful.css tints them). */
+function Waiting({ id }: { id: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="console c-page framed-wait" role="status" style={{ '--app': `var(--app-${knownApp(id)}, var(--accent))` } as CSSProperties}>
+      <span className="visually-hidden">{t('common.loading')}</span>
+      <div className="framed-wait__rail" aria-hidden>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <i key={n} />
+        ))}
+      </div>
+      <div className="framed-wait__page" aria-hidden>
+        <div className="framed-wait__head">
+          <span className="c-skel__bar" />
+        </div>
+        <div className="framed-wait__cards">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <div key={n}>
+              <span className="c-skel__bar" />
+              <span className="c-skel__bar" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }

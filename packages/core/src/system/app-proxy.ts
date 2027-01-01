@@ -110,10 +110,14 @@ export function allocateHttpsPort(used: Set<number>): number | null {
   return null;
 }
 
-/** The last free one, for a frame, so apps and frames meet only when the range is full. */
-export function allocateFramePort(used: Set<number>): number | null {
-  for (let p = APP_TLS_MAX; p >= APP_TLS_MIN; p--) if (!used.has(p)) return p;
-  return null;
+/**
+ * The last `count` free ones, for the apps shown inside the dashboard, so those and the apps' own
+ * meet only when the range is full. Of the usual ten, five are left for apps' own.
+ */
+export function framePortPool(used: Set<number>, count: number): number[] {
+  const free: number[] = [];
+  for (let p = APP_TLS_MAX; p >= APP_TLS_MIN && free.length < count; p--) if (!used.has(p)) free.push(p);
+  return free;
 }
 
 /** Stop showing an app inside the dashboard. What is still open on its port ends too. */

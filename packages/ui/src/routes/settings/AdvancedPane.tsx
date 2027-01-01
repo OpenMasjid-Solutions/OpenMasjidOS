@@ -126,7 +126,7 @@ export function AdvancedPane({ onUpdate, onRestore, onReboot, restoring }: Advan
   async function save(change: { allowCustomApps?: boolean; webTerminal?: boolean; rootTerminal?: boolean; oneDashboardPilot?: boolean }) {
     await updateSettings.mutateAsync(change);
     await utils.settings.get.invalidate();
-    if (change.oneDashboardPilot !== undefined) await utils.apps.list.invalidate(); // where Display opens
+    if (change.oneDashboardPilot !== undefined) await utils.apps.list.invalidate(); // where our apps open
   }
 
   const freeSpace = trpc.system.freeSpace.useMutation({

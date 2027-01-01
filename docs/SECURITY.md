@@ -94,18 +94,20 @@ What it does ask for, unprompted:
   they share the address; the platform removes it before forwarding anything to
   an app, so it is never sent to your apps.
 
-## Display inside the dashboard (a trial, off by default)
+## Apps inside the dashboard (a trial, off by default)
 
-*Settings → Advanced → Open Display inside this dashboard* shows Display under the dashboard's own top bar,
-on the masjid's network only. Display's page is in a frame, served from a port of its own (one of
-8443-8452), so to a browser it is a different site. It cannot read the dashboard's page, its storage or the
-dashboard key, and it cannot call the dashboard's API.
+*Settings → Advanced → Open apps inside this dashboard* shows Display, Donations, Kiosk, Students and
+Companion under the dashboard's own top bar, on the masjid's network only. Each app's page is in a frame,
+served from a port of its own (five of 8443-8452), so to a browser it is a different site from the dashboard
+and from the other apps. It cannot read the dashboard's page, its storage or the dashboard key, and it cannot
+call the dashboard's API.
 
-- Only for Display installed from our App Store, running only our own images, and not held for review.
-- It is never given your sign-in. It gets a token that signs you in to Display alone and ends when you sign
+- Only for those five, installed from our App Store, running only our own images, and not held for review.
+- None is given your sign-in. Each gets a token that signs you in to that app alone and ends when you sign
   out, change your password or turn the switch off.
-- That port answers only the dashboard's frame and Display's own pages, and never through the tunnel.
-- **What it does not protect:** if Display itself were taken over, it could still misuse what Display holds,
+- A port answers only the dashboard's frame and that app's own pages: no other app's, and never through the
+  tunnel.
+- **What it does not protect:** if an app itself were taken over, it could still misuse what that app holds,
   and it could draw a false sign-in page under our top bar. The dashboard never asks for your password there.
 
 ## Login throttle

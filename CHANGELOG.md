@@ -135,10 +135,12 @@ new place.
 - **Apps open in the same browser tab** as the dashboard, wherever you open them from. The Back button,
   or OpenMasjidOS in an app's own bar, brings you back. If you have unsaved changes, a file uploading or
   a terminal open, your browser asks first.
-- **A trial, off until you turn it on: Display opens inside the dashboard.** Settings → Advanced → *Open
-  Display inside this dashboard*. At the masjid the top bar then stays where it is, with no page load, and
-  Back works as you would expect. From outside, and for every other app, nothing changes. If your browser
-  has to be told once that Display's page is safe (Firefox does), it says so, with a button for it.
+- **A trial, off until you turn it on: our apps open inside the dashboard.** Settings → Advanced → *Open
+  apps inside this dashboard*: Display, Donations, Kiosk, Students and Companion. At the masjid the top bar
+  then stays where it is, with no page load, and Back works as you would expect. If you have typed something
+  and not saved it, you are asked before you leave the app. From outside, and for every other app, nothing
+  changes. If your browser has to be told once for each app that its page is safe (Firefox does), it says
+  so, with a button for it. Each app needs its own update for this first.
 - An app's panel is now at `/apps?panel=<app>`. Old `/apps/<app>` links, in emails too, still go there.
 - **An app that is stopped says so**, under the same top bar, with a button that starts it and then opens
   it. It used to be a browser error when you came from another app. An app at the address `/app`, if you
@@ -218,7 +220,7 @@ new place.
 
 ### Tests
 - The One Dashboard trial is tested with the real daemon and in a real browser (Chrome, Chromium or Edge),
-  with a page in the frame that attacks the dashboard. With no browser on the machine those tests are
+  with a page in the frame of each of the five apps that attacks the dashboard and the other four. With no browser on the machine those tests are
   skipped; on CI they fail instead.
 
 - `remote-update.test.ts` no longer assumes the running build is a Development build. Three tests

@@ -46,6 +46,10 @@
 [data-style='colorful'] .c-rail__item[aria-current='page']::before { content: ''; position: absolute; inset: 2px 5px; z-index: -1; border-radius: var(--r-sm); background: var(--accent-soft); }
 [data-style='colorful'] .c-rail__item[aria-current='page']::after { content: ''; position: absolute; inset-block: 10px; inset-inline-start: 0; inline-size: 3px; border-radius: 2px; background: var(--accent); }
 
+/* ── An app that is on its way (routes/framed-app.css) ─── */
+[data-style='colorful'] .framed-wait__head { border-color: color-mix(in srgb, var(--app) 35%, var(--line)); background: color-mix(in srgb, var(--app) var(--accent-soft-mix), var(--surface-1)); }
+[data-style='colorful'] .framed-wait__rail i:first-child { background: color-mix(in srgb, var(--app) 35%, var(--surface-2)); }
+
 /* ── Cards ─────────────────────────────────────────────── */
 /* A table is a card of its own, unless it is in one. `clip` and not `hidden`: its header still sticks. */
 [data-style='colorful'] .c-page__content .c-list:not(.c-card *) { overflow: clip; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--raised); box-shadow: var(--card-shadow); }

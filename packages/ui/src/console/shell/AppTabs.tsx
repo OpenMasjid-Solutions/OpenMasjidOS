@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useMatch, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +42,14 @@ export function AppTabs() {
     last.current = { pinned: pinnedApps, order };
     if (pins !== pinnedApps) prefsStore.setPins(pins);
   });
+
+  // Apps shown inside the dashboard are got ready for: the page that shows them, and a connection
+  // to each one's port (below), which is most of the wait for the first one.
+  const framed = apps.filter((a) => isFramed(a) && a.running);
+  const warm = framed.length > 0;
+  useEffect(() => {
+    if (warm) import('../../routes/FramedApp').catch(() => {}); // fetched again, and answered for, when it is opened
+  }, [warm]);
 
   const masjid = trpc.settings.get.useQuery().data?.masjid.name.trim();
 
@@ -96,6 +104,9 @@ export function AppTabs() {
 
   return (
     <>
+      {framed.map((a) => (
+        <link key={a.id} rel="preconnect" href={`https://${window.location.hostname}:${a.framePort}`} />
+      ))}
       <div
         ref={box}
         className="c-apptabs"

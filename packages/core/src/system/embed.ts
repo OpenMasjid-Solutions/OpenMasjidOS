@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * One Dashboard, a trial: Display shown INSIDE the dashboard, on the masjid's network only.
+ * One Dashboard, a trial: our own apps shown INSIDE the dashboard, on the masjid's network only.
  *
- * The dashboard's page frames the app from an HTTPS port of its own. That port is the whole
+ * The dashboard's page frames each app from an HTTPS port of its own. That port is the whole
  * boundary: to a browser it is another origin, so nothing in the app can read the dashboard's page,
- * its storage or the dashboard key kept there (auth/sessions.ts). An app must NEVER be served on
+ * its storage or the dashboard key kept there (auth/sessions.ts), nor any other app's. An app must NEVER be served on
  * the dashboard's own address instead: there any script in it could open a root terminal.
  *
  * Cookies ignore ports, so the admin's session does arrive here. It is checked, taken out, and
@@ -34,14 +34,14 @@ import { TLS_PORT } from '../config';
 import { log } from '../logger';
 import { getSettings } from '../settings/store';
 import { cookieHeaderForApp } from './app-access';
-import { TARGET_HOST, allocateFramePort, frames, stopFrame, trustedHeaders } from './app-proxy';
+import { TARGET_HOST, framePortPool, frames, stopFrame, trustedHeaders } from './app-proxy';
 import { sweepHandedOverSockets, trackFrameSocket } from './remote-sockets';
 import { closeTogether } from './socket-relay';
 import { loadCert } from './tls';
 import { isViaTunnel, isViaTunnelHeaders } from './via-tunnel';
 
-/** The apps in the trial. Another one is added only once the hostile-page test has been run on it. */
-const FRAME_APPS: ReadonlySet<string> = new Set(['display']);
+/** The apps in the trial. Another one is added only once test/embed*.test.ts cover it. */
+const FRAME_APPS: ReadonlySet<string> = new Set(['display', 'donations', 'kiosk', 'students', 'companion']);
 
 /** May this app be shown inside the dashboard? Read again for every request. */
 export const mayFrame = (id: string): boolean =>
@@ -50,11 +50,16 @@ export const mayFrame = (id: string): boolean =>
 /** Where each app is on this machine. None while it is off. */
 const targets = new Map<string, number | undefined>();
 /** Ports that could not be listened on: not tried again until the switch is. */
-const failed = new Set<string>();
+const failed = new Set<number>();
+/** The ports the apps are shown from, one each: the whole set, open yet or not (`dashboardCsp`). */
+let pool: number[] = [];
+/** Said once: this is asked every few seconds. */
+let saidFull = false;
 
 /** The list of apps, with the port of each that can be shown inside the dashboard. */
 export function withFrames(apps: InstalledApp[]): InstalledApp[] {
   for (const id of FRAME_APPS) if (!apps.some((a) => a.id === id)) stopFrame(id);
+  if (getSettings().oneDashboardPilot) pool = framePortPool(new Set([...appHttpsPorts(), ...failed]), FRAME_APPS.size);
   return apps.map((app) => {
     if (!FRAME_APPS.has(app.id)) return app;
     if (!mayFrame(app.id)) {
@@ -63,7 +68,7 @@ export function withFrames(apps: InstalledApp[]): InstalledApp[] {
     }
     // Docker not answering is not the app having moved.
     if (!app.unread) targets.set(app.id, app.ports[0]);
-    const framePort = failed.has(app.id) ? null : (frames.get(app.id)?.httpsPort ?? startFrame(app.id));
+    const framePort = frames.get(app.id)?.httpsPort ?? startFrame(app.id);
     return framePort === null ? app : { ...app, framePort };
   });
 }
@@ -71,6 +76,7 @@ export function withFrames(apps: InstalledApp[]): InstalledApp[] {
 /** The switch was turned off: the ports close, and what is live on them ends. */
 export function stopFrames(): void {
   failed.clear();
+  saidFull = false;
   for (const id of [...frames.keys()]) stopFrame(id);
   sweepHandedOverSockets();
 }
@@ -86,15 +92,18 @@ const HOST_RE = /^([A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\])(?::(\d{1,5}))?$/;
 const dashboardOrigin = (hostname: string) => `https://${hostname}${TLS_PORT === 443 ? '' : `:${TLS_PORT}`}`;
 
 /**
- * The dashboard's own policy. While an app is shown in it, its frame may hold that port and
- * nothing else, so the app cannot send the frame to somebody else's page under this address.
+ * The dashboard's own policy. While apps are shown in it, its frame may hold their ports and
+ * nothing else, so an app cannot send the frame to somebody else's page under this address. One
+ * app's port refuses another's page by itself (`admit`).
  */
 export function dashboardCsp(req: FastifyRequest): string {
   const own = "frame-ancestors 'self'";
   const hostname = HOST_RE.exec(req.headers.host ?? '')?.[1];
   // A policy cannot name an IPv6 address.
   if (frames.size === 0 || !hostname || hostname.startsWith('[') || isViaTunnel(req)) return own;
-  return `${own}; frame-src 'self' ${[...frames.values()].map((f) => `https://${hostname}:${f.httpsPort}`).join(' ')}`;
+  // All of them, because a page keeps the policy it was loaded with, and an app may be added later.
+  const ports = [...new Set([...[...frames.values()].map((f) => f.httpsPort), ...pool])].sort();
+  return `${own}; frame-src 'self' ${ports.map((p) => `https://${hostname}:${p}`).join(' ')}`;
 }
 
 type Admitted = { target: number; session: string; token: string; dashboard: string; nested: boolean };
@@ -167,10 +176,19 @@ function toBrowser(headers: IncomingHttpHeaders, { dashboard, nested }: Admitted
   return out;
 }
 
-/** Listen for this app, on a port no app uses. Null when there is none, or no certificate. */
+/**
+ * Listen for this app, on a port nothing else uses. Null when there is none, or no certificate.
+ * Each app has a place of its own in the pool, so it comes back to the same port after a restart:
+ * Firefox asks about the certificate again for each new one.
+ */
 function startFrame(id: string): number | null {
-  const port = allocateFramePort(appHttpsPorts());
-  if (port === null) return null;
+  const taken = new Set([...frames.values()].map((f) => f.httpsPort));
+  const port = [pool[[...FRAME_APPS].indexOf(id)], ...pool].find((p) => p !== undefined && !taken.has(p));
+  if (port === undefined) {
+    if (!saidFull) log.warn(`No free HTTPS port to show "${id}" inside the dashboard; it opens as before. Widen OPENMASJID_APP_TLS_MAX to show every app there.`);
+    saidFull = true;
+    return null;
+  }
   let cert: ReturnType<typeof loadCert>;
   try {
     cert = loadCert();
@@ -232,7 +250,7 @@ function startFrame(id: string): number | null {
 
   server.on('error', (err) => {
     log.error(`Could not open port ${port} to show "${id}" inside the dashboard; it opens as before.`, err);
-    failed.add(id);
+    failed.add(port);
     stopFrame(id);
   });
   server.listen(port, '0.0.0.0');
