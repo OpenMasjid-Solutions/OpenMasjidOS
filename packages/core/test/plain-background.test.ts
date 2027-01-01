@@ -113,4 +113,15 @@ test('AN APP OPENED FROM THE DASHBOARD IS TOLD THE SAME, and an old browser forg
   (prefsStore as unknown as { patch(p: object): void }).patch({ style: 'plain' });
   const again = (await appAddress({ id: 'display', openPort: 8080, fabric: true }, '/'))!.split('#omos=')[1]!;
   assert.equal(JSON.parse(Buffer.from(again, 'base64url').toString()).s, 'plain', 'an app knows the style before it has asked anybody');
+
+  // Shown inside the dashboard, it is told its own address as well: never the frame's port. An app
+  // opened any other way is not (above).
+  (here.window as { location: object }).location = { hostname: '192.168.1.50', origin: 'https://192.168.1.50' };
+  const { framedHash } = req('../../ui/src/lib/apps') as { framedHash(app: object): string };
+  const told = (app: object) => JSON.parse(Buffer.from(framedHash({ id: 'display', framePort: 8452, ...app }).slice('#omos='.length), 'base64url').toString());
+  const framed = told({ https: false, openPort: 7860 });
+  assert.deepEqual([framed.embed, framed.parentOrigin, framed.directOrigin], [1, 'https://192.168.1.50', 'http://192.168.1.50:7860']);
+  assert.equal(told({ https: true, openPort: 8443 }).directOrigin, 'https://192.168.1.50:8443');
+  assert.equal(told({ https: false, openPort: 80 }).directOrigin, 'http://192.168.1.50', 'as a browser writes it: the apps take nothing else');
+  assert.ok(!('directOrigin' in told({ openPort: null })), 'no port of its own, nothing said');
 });

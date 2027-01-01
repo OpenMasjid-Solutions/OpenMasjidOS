@@ -46,7 +46,7 @@ function viewpoint(): Viewpoint {
  * and is cross-origin safe. An integrated app reads it on load to match the
  * dashboard's look; apps that don't understand it just ignore the hash.
  */
-export function appearanceHash(more: { embed?: 1; parentOrigin?: string } = {}): string {
+export function appearanceHash(more: { embed?: 1; parentOrigin?: string; directOrigin?: string } = {}): string {
   const p = prefsStore.get();
   const payload = {
     v: 1,
@@ -63,6 +63,16 @@ export function appearanceHash(more: { embed?: 1; parentOrigin?: string } = {}):
   // base64url(JSON) — no padding, URL-safe.
   const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
   return `#omos=${b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+}
+
+/**
+ * The same for an app shown inside the dashboard, which is also told who frames it and its own
+ * address (`directOrigin`), for links and QR codes other devices use: the frame's port answers
+ * nobody but the admin. As the browser writes an origin, because the apps accept nothing else.
+ */
+export function framedHash(app: OpenableApp): string {
+  const own = appOpenUrl(app, viewpoint());
+  return appearanceHash({ embed: 1, parentOrigin: window.location.origin, ...(own && { directOrigin: new URL(own).origin }) });
 }
 
 /** Best-effort favicon URL for an app (used as its icon when none is set). */

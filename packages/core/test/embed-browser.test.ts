@@ -422,6 +422,10 @@ inBrowser('FROM ONE APP TO THE NEXT, ALL FIVE: under the same top bar, and never
   for (const app of APPS) {
     await tab.run(`${tabOf(app)}.click()`);
     await at(app);
+    // For links and QR codes that other devices use: its own port, and never the frame's.
+    const own = box.direct(app) ? `https://${HOST}:${box.direct(app)}` : `http://${HOST}:${box.ports[app]}`;
+    assert.equal(await tab.inApp('boot.directOrigin', app), own);
+    assert.notEqual(own, await tab.inApp('location.origin', app));
   }
   // From inside one, by a link to the next: the way apps have always linked to each other.
   for (const [i, app] of APPS.entries()) {

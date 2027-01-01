@@ -603,7 +603,9 @@ Then hide your own top bar, keep your rail, and fill the frame. Every message is
   `route` with where you still are: the address has moved on already.
 - If your `/` is the public's page, you are only ever opened at `/admin` (Donations, Companion).
 - Links for other people (a donation page, the phone app) must never have this port in them. It answers
-  nobody but the dashboard.
+  nobody but the dashboard. Use `directOrigin` from the `#omos=` fragment: your own address on the masjid's
+  network, `https://` when you have an HTTPS port. Check that it is an exact origin on the page's own host. It
+  is left out when you have no port, by an older OpenMasjidOS, and whenever you are not framed.
 - Your backend sees `X-Forwarded-Proto: https` and the usual `omos_session` cookie, which there is a token
   for your app only. `GET /api/auth/session` takes it as before. It is not the tunnel: there is no `cf-ray`.
 - The port sends its own `frame-ancestors` and drops your `X-Frame-Options`. Keep yours for your other ports.

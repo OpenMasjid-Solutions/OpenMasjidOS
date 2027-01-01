@@ -17,7 +17,7 @@ import { Skeleton } from '../console/Skeleton';
 import { OPEN_SEARCH } from '../console/shell/Search';
 import { anyUnsaved, markUnsaved, onUnsavedChange } from '../console/unsaved';
 import { framedPage, fromApp, placeInApp, withoutOpening } from '../lib/embed';
-import { appearanceHash, isFramed, openApp } from '../lib/apps';
+import { framedHash, isFramed, openApp } from '../lib/apps';
 import { shortName } from '../lib/device-rows';
 import { usePrefs } from '../lib/prefs';
 import { trpc } from '../lib/trpc';
@@ -53,7 +53,7 @@ function Frame({ app, apps, to, tryAgain }: { app: InstalledApp; apps: Installed
   const box = useRef<HTMLIFrameElement>(null);
   const origin = `https://${window.location.hostname}:${app.framePort}`;
   // Only where it starts: a new address would load the app again.
-  const [src] = useState(() => origin + to + appearanceHash({ embed: 1, parentOrigin: window.location.origin }));
+  const [src] = useState(() => origin + to + framedHash(app));
   /** How often it has said it is there: once, and again whenever it loads itself again. */
   const [loads, setLoads] = useState(0);
   const ready = loads > 0;
