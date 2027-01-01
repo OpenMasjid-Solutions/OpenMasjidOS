@@ -435,15 +435,15 @@ so the address that spends one never sees a place it did not approve.
 **It only navigates.** Anybody can put a link in front of an admin, so nothing at the end of one may act
 by itself. That half is the app's, and is in `docs/APP_MANIFEST_SPEC.md`.
 
-## An app inside the dashboard: a frame on a port of its own (a trial, v0.51.3-dev)
+## An app inside the dashboard: a frame on a port of its own (v0.51.3-dev)
 Wanted: the top bar stays put when one of our apps opens, with no page load. Three ways were weighed.
 
 - **Serve the app under the dashboard's own address** (a reverse proxy at `/apps/<id>/`). Refused: the
   browser's boundary is the origin, never the path, so any script in the app could use the dashboard as the
   admin, up to a root terminal.
-- **Each app draws the same bar and opens in the same tab.** This is what ships for every app. Safe, but
+- **Each app draws the same bar and opens in the same tab.** This is what every other app does, and ours from outside. Safe, but
   each step is a page load.
-- **The dashboard frames the app from another origin.** Chosen for the trial: a port for each app on the same
+- **The dashboard frames the app from another origin.** Chosen: a port for each app on the same
   machine. The browser keeps them all apart, and they speak only by checked `postMessage`.
 
 `system/embed.ts` is the port, and `routes/FramedApp.tsx` with `lib/embed.ts` the page. The session cookie
@@ -457,9 +457,17 @@ told to go somewhere (`navigate`). If both pushed, Back would need two presses.
 app that has not said `ready` in 5 seconds gets a page that says so. *Allow it here* opens the port as a
 page of its own, where the warning can be accepted; the port then sends the browser straight back.
 
-**Leaving it.** Only the app knows that something in it is not saved, so it says so (`unsaved`) and the
-dashboard asks, in the one place that asks about leaving any page (`console/LeaveGuard.tsx`). Between two
-pages of the same app nothing is asked here: that is the app's own to do.
+**Leaving it, and coming back.** An opened app stays loaded until signing out. `AppFrames` stands around the
+pages and draws every frame, and the page at `/apps/<app>/…` only says which one is on screen and where: a
+frame that is unmounted, or moved in the page, loads again. So leaving an app asks nothing. Only the app knows
+that something in it is not saved, so it says so (`unsaved`), and signing out and closing the tab ask
+(`console/unsaved.ts`, `kept`). The cost is memory: five apps' pages at most, each told when nobody sees it
+(`visibility`) so that it can stop its previews and polling.
+
+**A hidden frame and the keyboard.** A frame nobody sees can still take the keyboard, and then gets what is
+typed in the dashboard. Chrome and Edge have a rule against it. In other browsers the dashboard watches for it
+and unloads the app. Giving the keyboard back instead was tried, and is not reliable: the browser can go on
+sending the keys to the app while the page believes it has them.
 
 **The first open.** The dashboard connects to each port ahead of time (`<link rel="preconnect">`), and
 until the app says `ready` it shows grey shapes where the app's rail, header and cards will be.

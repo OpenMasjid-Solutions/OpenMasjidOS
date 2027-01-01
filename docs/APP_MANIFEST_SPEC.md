@@ -565,7 +565,7 @@ GET ${OPENMASJID_BASE_URL}/api/fabric/shell
 - LAN-only, like every `/api/fabric` route, and never for a browser. Keep the answer for about 15 seconds:
   it counts towards your app's 120 requests a minute.
 
-## Shown inside the dashboard (a trial, our own five apps)
+## Shown inside the dashboard (our own five apps)
 
 At the masjid the dashboard can show an app under its own top bar, in a frame, from an HTTPS port of the
 app's own. **Nothing an app declares turns this on**: the list is fixed in the platform (Display,
@@ -588,11 +588,12 @@ Then hide your own top bar, keep your rail, and fill the frame. Every message is
 | `route` `{ path }` | Your address changed, by a click or by Back. |
 | `open-os` `{ path }` | A link to a page of the dashboard was pressed (`/settings/profile`, `/open/donations`). |
 | `search` | `/` or Ctrl/Cmd+K outside a text box. |
-| `unsaved` `{ dirty }` | `true` when something typed is not saved, `false` when it is, or is dropped. The dashboard then asks before you are left. |
+| `unsaved` `{ dirty }` | `true` when something typed is not saved, `false` when it is, or is dropped. Said from the background too. The dashboard asks before signing out and before the tab is closed. |
 
 | You get | What to do |
 |---|---|
 | `navigate` `{ path }` | Go there without a page load, and **replace** your history entry instead of adding one. Do nothing if you are there already. |
+| `visibility` `{ visible }` | Right after `ready`, and whenever you are hidden or shown again. While `false`, stop polling, previews, sound and animation; when `true`, refresh what is old. |
 | `appearance` `{ theme, accent, style, lang }` | Look like this from now on. `theme` is always `dark` or `light`. |
 
 - `path` is a place in your app, or in the dashboard for `open-os`: the same rule as `to` in *Links into an
@@ -609,8 +610,12 @@ Then hide your own top bar, keep your rail, and fill the frame. Every message is
 - Your backend sees `X-Forwarded-Proto: https` and the usual `omos_session` cookie, which there is a token
   for your app only. `GET /api/auth/session` takes it as before. It is not the tunnel: there is no `cf-ray`.
 - The port sends its own `frame-ancestors` and drops your `X-Frame-Options`. Keep yours for your other ports.
-- When the admin goes elsewhere your page is taken away without `beforeunload` asking, which is what
-  `unsaved` is for.
+- **You stay loaded until signing out.** When the admin goes elsewhere you are only hidden, and you come back as
+  you were. The browser does not tell you: `document.visibilityState` is the whole tab's, so you are seen only
+  when it is `visible` and the last `visibility` was not `false`. An older OpenMasjidOS sends none: take that as seen.
+- **Hidden, never call `focus()`**, yours or a library's, after a save for example. The dashboard takes it for an
+  app reading the keyboard and unloads you, with anything not saved. `search` and `open-os` are ignored then.
+- Stopping or updating your app takes your page away at once, without asking.
 
 ## Tunnel uplink (`tunnel: true` — being reachable from the internet)
 

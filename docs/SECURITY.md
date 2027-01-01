@@ -94,19 +94,23 @@ What it does ask for, unprompted:
   they share the address; the platform removes it before forwarding anything to
   an app, so it is never sent to your apps.
 
-## Apps inside the dashboard (a trial, off by default)
+## Apps inside the dashboard
 
-*Settings → Advanced → Open apps inside this dashboard* shows Display, Donations, Kiosk, Students and
-Companion under the dashboard's own top bar, on the masjid's network only. Each app's page is in a frame,
+Display, Donations, Kiosk, Students and Companion are shown under the dashboard's own top bar, on the
+masjid's network only. Each app's page is in a frame,
 served from a port of its own (five of 8443-8452), so to a browser it is a different site from the dashboard
 and from the other apps. It cannot read the dashboard's page, its storage or the dashboard key, and it cannot
 call the dashboard's API.
 
 - Only for those five, installed from our App Store, running only our own images, and not held for review.
 - None is given your sign-in. Each gets a token that signs you in to that app alone and ends when you sign
-  out, change your password or turn the switch off.
+  out or change your password.
 - A port answers only the dashboard's frame and that app's own pages: no other app's, and never through the
   tunnel.
+- Once opened an app stays loaded, hidden, until you sign out. Hidden, it cannot move the dashboard, and it must
+  not get what you type elsewhere. Chrome and Edge (158 and later) refuse it the keyboard, unless you pressed
+  something in it in the last five seconds. Whenever one does take it, the dashboard unloads it at once. A few
+  letters could reach it before that. Tested in Edge, with its own rule and without; not in Firefox or Safari.
 - **What it does not protect:** if an app itself were taken over, it could still misuse what that app holds,
   and it could draw a false sign-in page under our top bar. The dashboard never asks for your password there.
 

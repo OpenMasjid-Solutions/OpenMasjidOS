@@ -2,7 +2,7 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { fileURLToPath } from 'node:url';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -17,11 +17,15 @@ import tailwindcss from '@tailwindcss/vite';
  */
 function precompress(): Plugin {
   const ALREADY_COMPRESSED = /\.(woff2?|png|jpe?g|gif|webp|avif|mp4|webm|br|gz)$/i;
+  let dir: string;
   return {
     name: 'omos-precompress',
     apply: 'build',
+    // Where it is being built to: the browser tests build somewhere else.
+    configResolved({ root, build }) {
+      dir = resolve(root, build.outDir, 'assets');
+    },
     closeBundle() {
-      const dir = fileURLToPath(new URL('./dist/assets', import.meta.url));
       for (const name of readdirSync(dir)) {
         if (ALREADY_COMPRESSED.test(name)) continue;
         const file = join(dir, name);

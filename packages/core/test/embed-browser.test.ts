@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * One Dashboard, the trial, in a REAL browser: the real daemon, the real dashboard, and a
+ * One Dashboard in a REAL browser: the real daemon, the real dashboard, and a
  * stand-in for each of our five apps in its frame. First ones that behave, then ones that have been
  * taken over and try to get at the dashboard they are shown in, and at each other. What keeps those apart is the browser, so
  * nothing less than a browser can show that it does.
@@ -44,7 +44,7 @@ const front = (app: AppId) => (app === 'donations' || app === 'companion' ? '/ad
 const inside = (app: AppId, page: string) => front(app).replace(/\/$/, '') + page;
 
 /** An app behaving: the contract in docs/APP_MANIFEST_SPEC.md, and nothing else. */
-const GOOD = `<!doctype html><title>An app</title><h1>An app</h1><script>
+const GOOD = `<!doctype html><title>An app</title><h1>An app</h1><div style="height:3000px"></div><script>
   const boot = JSON.parse(atob(location.hash.slice('#omos='.length).replace(/-/g, '+').replace(/_/g, '/')));
   const os = boot.parentOrigin;
   window.boot = boot;
@@ -179,6 +179,7 @@ function page(req: IncomingMessage, res: ServerResponse): boolean {
     return true;
   }
   if (!String(req.headers['sec-fetch-dest']).includes('frame')) return false;
+  if (req.url!.endsWith('/slow')) return setTimeout(() => res.writeHead(200, { 'content-type': 'text/html' }).end(GOOD), 1500), true;
   const body = req.url!.endsWith('/hostile') ? HOSTILE.replace('__OTHERS__', JSON.stringify(others)) : req.url!.endsWith('/silent') ? '<h1>nothing to say</h1>' : GOOD;
   // What an app itself sends today: on its own ports it stays that way.
   res.writeHead(200, { 'content-type': 'text/html', 'x-frame-options': 'SAMEORIGIN' }).end(body);
@@ -252,16 +253,24 @@ async function openTab(url = 'about:blank') {
 type Tab = Awaited<ReturnType<typeof openTab>>;
 
 const place = (tab: Tab) => tab.run('location.pathname + location.search') as Promise<string>;
-const shown = (tab: Tab) => tab.run(`(() => { const f = document.querySelector('.framed-app'); return !!f && !f.hidden && f.getBoundingClientRect().height > 300 })()`);
+const ON_SCREEN = `.framed-app:not([data-away])`;
+const ON_SCREEN_NOW = `document.querySelector('${ON_SCREEN}')`;
+/** One app is on screen and, when it is named, it is that one. */
+const shown = async (tab: Tab, app?: AppId) => {
+  const on = await tab.run(`[...document.querySelectorAll('${ON_SCREEN}')].map((f) => ({ src: f.src, high: f.getBoundingClientRect().height }))`);
+  return on.length === 1 && on[0].high > 300 && (!app || on[0].src.startsWith(`https://${HOST}:${await box.framePort(app)}/`));
+};
+/** How many apps are loaded, on screen or not. */
+const loaded = (tab: Tab) => tab.run(`document.querySelectorAll('.framed-app').length`) as Promise<number>;
 
 /** The dashboard, signed in, at `at`. `window.still` is lost the moment the page is loaded again. */
-async function dashboard(at = '/') {
+async function dashboard(at = '/', who = box.admin) {
   const tab = await openTab();
-  await tab.send('Network.setCookie', { name: 'omos_session', value: box.admin.session, url: box.origin, httpOnly: true, sameSite: 'Lax' });
+  await tab.send('Network.setCookie', { name: 'omos_session', value: who.session, url: box.origin, httpOnly: true, sameSite: 'Lax' });
   await tab.send('Page.addScriptToEvaluateOnNewDocument', {
     // And everything its page ever says about opening an app, however short a time it is there.
     source: `if (location.origin === ${JSON.stringify(box.origin)}) {
-      localStorage.setItem('omos.dashboardKey', ${JSON.stringify(box.admin.key)});
+      localStorage.setItem('omos.dashboardKey', ${JSON.stringify(who.key)});
       window.flashed = []; window.waited = [];
       new MutationObserver(() => {
         const main = document.querySelector('.c-main');
@@ -320,18 +329,18 @@ after(async () => {
 
 const inBrowser = (name: string, run: () => Promise<void>) => test(name, { skip, timeout: 90_000 }, run);
 
-inBrowser('OFF: Display opens as it always has, and /apps/display is its panel', async () => {
-  await box.pilot(false);
+inBrowser('ONE THAT MAY NOT BE SHOWN HERE opens as it always has, and /apps/<id> is its panel', async () => {
+  await box.closeFrames();
   const tab = await dashboard('/apps/display');
   await until('the panel', async () => (await place(tab)) === '/apps?panel=display');
   assert.equal(await tab.run(`!!document.querySelector('.framed-app')`), false);
   await tab.run(`${displayTab}.click()`);
   await until('Display on its own page', () => tab.run(`location.port === '${box.ports.display}'`));
   await tab.close();
+  for (const app of APPS) box.install(app);
 });
 
-inBrowser('ON: IT OPENS UNDER THE TOP BAR, WHICH NEVER MOVES, AND NOTHING IS LOADED AGAIN', async () => {
-  await box.pilot(true);
+inBrowser('IT OPENS UNDER THE TOP BAR, WHICH NEVER MOVES, AND NOTHING IS LOADED AGAIN', async () => {
   const tab = await dashboard('/');
   await tab.run(`${displayTab}.click()`);
   await until('Display in the dashboard', () => shown(tab));
@@ -364,7 +373,7 @@ inBrowser('ON: IT OPENS UNDER THE TOP BAR, WHICH NEVER MOVES, AND NOTHING IS LOA
   await until('forward', async () => (await place(tab)) === '/apps/display/screens?screen=1&action=change');
 
   // A link of the dashboard's to a place in it, while it is open.
-  await tab.inApp(`say('open-os', '/open/display')`);
+  await tab.inApp(`say('open-os', '/open/display?to=%2F')`);
   await until('its front page', async () => (await place(tab)) === '/apps/display');
   await until('the app went too', async () => (await tab.inApp('here()')) === '/');
 
@@ -380,15 +389,14 @@ inBrowser('ON: IT OPENS UNDER THE TOP BAR, WHICH NEVER MOVES, AND NOTHING IS LOA
   assert.equal(await still(tab), true, 'still the same page and the same top bar');
   await until('the rail', () => tab.run(`getComputedStyle(document.querySelector('.c-rail')).display !== 'none'`));
 
-  // Turned off right there, by its switch.
-  await until('the switch', () => tab.run(`!!document.querySelector('[role=switch][aria-label*="inside this dashboard"], input[aria-label*="inside this dashboard"]')`));
-  await tab.run(`document.querySelector('[role=switch][aria-label*="inside this dashboard"], input[aria-label*="inside this dashboard"]').click()`);
-  await until('off', async () => (await box.framePort()) === undefined);
+  // There is nothing there to turn it off with. And the page under the hidden app scrolls.
+  await until('the page', () => tab.run(`/root terminal/i.test(document.querySelector('.c-main').textContent)`));
+  assert.doesNotMatch(await tab.run(`document.querySelector('.c-main').textContent`), /inside this dashboard/i);
+  assert.notEqual(await tab.run(`getComputedStyle(document.querySelector('.c-main')).overflowY`), 'hidden');
   await tab.close();
 });
 
 inBrowser('A LINK STRAIGHT TO A PLACE IN IT, AND ONE THAT IS OFF', async () => {
-  await box.pilot(true);
   const tab = await dashboard('/apps/display/timetables/abc?day=2');
   await until('Display', () => shown(tab));
   assert.equal(await tab.inApp('here()'), '/timetables/abc?day=2');
@@ -408,14 +416,13 @@ inBrowser('A LINK STRAIGHT TO A PLACE IN IT, AND ONE THAT IS OFF', async () => {
 });
 
 inBrowser('FROM ONE APP TO THE NEXT, ALL FIVE: under the same top bar, and never by way of "Opening an app"', async () => {
-  await box.pilot(true);
   const tab = await dashboard('/');
   await until('ports to get ready for', async () => (await tab.run(`document.querySelectorAll('link[rel=preconnect]').length`)) === 5);
   const ports = (await box.apps()).map((a) => `https://${HOST}:${a.framePort}/`).sort();
   assert.deepEqual(await tab.run(`[...document.querySelectorAll('link[rel=preconnect]')].map((l) => l.href).sort()`), ports);
 
   const at = async (app: AppId, path = front(app), address = `/apps/${app}`) => {
-    await until(`${app} at ${path}`, async () => (await shown(tab)) && (await place(tab)) === address && (await tab.inApp('here()', app)) === path);
+    await until(`${app} at ${path}`, async () => (await shown(tab, app)) && (await place(tab)) === address && (await tab.inApp('here()', app)) === path);
     assert.equal(await still(tab), true);
     assert.equal(await tab.run(`${tabOf(app)}.getAttribute('aria-current')`), 'page');
   };
@@ -443,18 +450,23 @@ inBrowser('FROM ONE APP TO THE NEXT, ALL FIVE: under the same top bar, and never
   await at('companion');
   assert.deepEqual(await tab.run('flashed'), []);
 
-  // In each one's own colour while it loads, and in none of them in Plain.
+  // In each one's own colour while it loads, which is once, and in none of them in Plain.
   const waited = await tab.run('waited');
-  assert.ok(waited.length >= 14, `${waited.length}`);
+  assert.equal(waited.length, 5, 'and never again');
   for (const w of waited) assert.deepEqual([w.rail, w.start, w.ours, w.top], [50, 0, 'none', w.bar]);
-  assert.equal(new Set(waited.slice(0, 5).map((w: { head: string }) => w.head)).size, 5);
-  await tab.run(`waited.length = 0; document.documentElement.dataset.style = 'plain'; 0`);
-  for (const app of APPS) {
-    await tab.run(`${tabOf(app)}.click()`);
-    await until(app, async () => (await shown(tab)) && (await place(tab)) === `/apps/${app}`);
-  }
-  assert.equal(new Set((await tab.run('waited')).map((w: { head: string }) => w.head)).size, 1);
+  assert.equal(new Set(waited.map((w: { head: string }) => w.head)).size, 5);
   await tab.close();
+  const plain = await dashboard('/');
+  await until('the tabs', () => plain.run(`!!${tabOf('companion')}`));
+  await plain.run(`document.documentElement.dataset.style = 'plain'; 0`);
+  for (const app of APPS) {
+    await plain.run(`${tabOf(app)}.click()`);
+    await until(app, () => shown(plain, app));
+  }
+  const grey = await plain.run('waited');
+  assert.equal(grey.length, 5);
+  assert.equal(new Set(grey.map((w: { head: string }) => w.head)).size, 1);
+  await plain.close();
 
   // And followed from somewhere else, so with the whole dashboard to load first.
   for (const [link, app] of [['/open/donations', 'donations'], ['/open/display?to=%2F%3Fscreen%3Dtv', 'display']] as const) {
@@ -465,74 +477,211 @@ inBrowser('FROM ONE APP TO THE NEXT, ALL FIVE: under the same top bar, and never
   }
 });
 
-inBrowser('WHAT IS TYPED IN AN APP AND NOT SAVED IS ASKED ABOUT BEFORE IT IS LEFT, and only then', async () => {
-  await box.pilot(true);
+/** What the app has been told, of one kind. */
+const heard = (tab: Tab, app: AppId, type: string) => tab.inApp(`heard.filter((m) => m.type === '${type}')`, app) as Promise<{ visible?: boolean; path?: string }[]>;
+const seenNow = async (tab: Tab, app: AppId) => (await heard(tab, app, 'visibility')).at(-1)?.visible;
+const asked = (tab: Tab) => tab.run(`document.querySelector('.c-dialog .c-dialog__title')?.textContent ?? ''`) as Promise<string>;
+const answer = (tab: Tab, which: 'first' | 'last') => tab.run(`document.querySelector('.c-dialog__acts button:${which}-child').click()`);
+async function signOut(tab: Tab) {
+  await tab.run(`document.querySelector('[aria-label="Account menu"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))`);
+  await until('the menu', () => tab.run(`!!document.querySelector('[role=menu]')`));
+  await tab.run(`[...document.querySelectorAll('[role=menuitem]')].find((e) => /sign out/i.test(e.textContent)).click()`);
+}
+
+inBrowser('AN APP THAT WAS OPENED STAYS LOADED: back at once, where it was left, and told when nobody sees it', async () => {
   const tab = await dashboard('/');
-  const asked = () => tab.run(`document.querySelector('.c-dialog .c-dialog__title')?.textContent ?? ''`) as Promise<string>;
-  const press = (which: 'first' | 'last') => tab.run(`document.querySelector('.c-dialog__acts button:${which}-child').click()`);
-  const stays = async (app: AppId, way: string, leave: () => Promise<unknown>) => {
-    await leave();
-    await until(`${way} asks`, async () => /without saving/.test(await asked()));
-    await press('first');
-    await until('the question is gone', async () => !(await asked()));
-    assert.ok((await place(tab)).startsWith(`/apps/${app}`), way);
-    assert.equal(await tab.inApp('window.typed', app), 1, `${way}: what was typed is still there`);
-  };
+  await tab.run('window.frames5 = {}; 0');
+  for (const app of APPS) {
+    await tab.run(`${tabOf(app)}.click()`);
+    await until(app, () => shown(tab, app));
+    await tab.run(`frames5.${app} = document.querySelector('${ON_SCREEN}'); 0`);
+    assert.deepEqual((await heard(tab, app, 'visibility')).map((m) => m.visible), [true], 'told as soon as it was ready');
+    await tab.inApp(`window.kept = '${app}'; go(${JSON.stringify(`${front(app)}?tab=2`)}); scrollTo(0, 700)`, app);
+    await until('its page', async () => (await place(tab)).endsWith('?tab=2'));
+  }
+  assert.equal(await loaded(tab), 5);
+  await tab.run(home);
+  await until('Home', () => tab.run(`document.querySelectorAll('${ON_SCREEN}').length === 0`));
+  await tab.run('waited.length = 0');
+
+  for (const app of APPS) {
+    await until(`${app} is told it is hidden`, async () => (await seenNow(tab, app)) === false);
+    assert.equal(await tab.inApp('scrollY', app), 700, 'and is where it was scrolled to');
+    // Its tab: the very same page, in the same moment, at the place it was left.
+    const there = `/apps/${app}${app === 'donations' || app === 'companion' ? '/admin' : '/'}?tab=2`;
+    await tab.run(`${tabOf(app)}.click()`);
+    await until(app, () => shown(tab, app));
+    assert.equal(await tab.run(`document.querySelector('${ON_SCREEN}') === frames5.${app}`), true);
+    assert.equal(await place(tab), there);
+    await until('told it is seen', async () => (await seenNow(tab, app)) === true);
+    assert.deepEqual(await tab.inApp('[window.kept, here(), scrollY]', app), [app, `${front(app)}?tab=2`, 700]);
+    assert.deepEqual(await heard(tab, app, 'navigate'), [], 'nothing to go to: it is there');
+    // Pressed again it is a step to nowhere, so Back would do nothing: it is not one.
+    const steps = await tab.run('history.length');
+    await tab.run(`${tabOf(app)}.click()`);
+    assert.equal(await tab.run('history.length'), steps);
+  }
+  for (const app of APPS) assert.deepEqual((await heard(tab, app, 'visibility')).map((m) => m.visible), app === 'companion' ? [true, false, true] : [true, false, true, false], app);
+
+  // A link to a place in one that is hidden: it goes there by itself, and is not loaded again.
+  for (const [i, app] of APPS.entries()) {
+    const from = APPS[(i + 4) % APPS.length]!;
+    await until(from, () => shown(tab, from));
+    const to = `${front(app)}?screen=${i}`;
+    await tab.inApp(`say('open-os', '/open/${app}?to=' + encodeURIComponent('${to}'))`, from);
+    await until('the place', async () => (await shown(tab, app)) && (await tab.inApp('here()', app)) === to);
+    assert.deepEqual((await heard(tab, app, 'navigate')).map((m) => m.path), [to]);
+    assert.equal(await tab.inApp('window.kept', app), app);
+    assert.ok((await place(tab)).endsWith(`?screen=${i}`));
+  }
+  // Back goes through them, too: the one before, still where it was. That the one it leaves had the
+  // keyboard is not held against it.
+  await press(tab, 200, 400);
+  await until('it has the keyboard', () => tab.run(`document.activeElement === frames5.companion`));
+  await tab.run('history.back()');
+  await until('the one before', async () => (await shown(tab, 'students')) && (await tab.inApp('here()', 'students')) === '/?screen=3');
+
+  // One that goes somewhere while it is hidden does not take the dashboard along. Its tab does go there.
+  await tab.run(home);
+  await until('Home', async () => (await place(tab)) === '/');
+  await tab.inApp(`go('/billing')`, 'students');
+  await wait(300);
+  assert.equal(await place(tab), '/');
+  await tab.run(`${tabOf('students')}.click()`);
+  await until('where it went', async () => (await place(tab)) === '/apps/students/billing');
+  assert.deepEqual(await tab.run('waited'), [], 'no grey shapes in all of this');
+  assert.deepEqual(await tab.run('flashed'), []);
+  assert.equal(await loaded(tab), 5);
+  assert.equal(await still(tab), true);
+  // And how to look is told to the hidden ones as well, so that none of them flashes.
+  await tab.run(`document.querySelector('[aria-label="Account menu"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))`);
+  await until('the menu', () => tab.run(`!!document.querySelector('[role=menu]')`));
+  await tab.run(`[...document.querySelectorAll('[role=menuitem]')].find((e) => /light mode/i.test(e.textContent)).click()`);
+  for (const app of APPS) await until(`${app} in light`, () => tab.inApp(`heard.filter((m) => m.type === 'appearance').at(-1).theme === 'light'`, app));
+  await tab.run(`localStorage.removeItem('omos-prefs'); 0`);
+  await tab.close();
+});
+
+inBrowser('ONE LEFT BEFORE IT HAD LOADED goes on loading, and hears that it is hidden', async () => {
+  const tab = await dashboard('/apps/kiosk/slow');
+  await until('it has begun', async () => (await loaded(tab)) === 1);
+  await tab.run(home);
+  await until('Home', async () => (await place(tab)) === '/');
+  await until('no grey shapes', async () => !(await tab.run(`!!document.querySelector('.framed-wait')`)));
+  await until('it is told', async () => (await seenNow(tab, 'kiosk')) === false);
+  assert.equal(await place(tab), '/');
+  await tab.run(`waited.length = 0; ${tabOf('kiosk')}.click()`);
+  await until('kiosk', () => shown(tab, 'kiosk'));
+  assert.equal(await place(tab), '/apps/kiosk/slow');
+  assert.deepEqual(await tab.run('waited'), []);
+  await tab.close();
+});
+
+inBrowser('WHAT IS TYPED IN AN APP STAYS IN IT, and signing out or closing the tab asks, wherever the admin is', async () => {
+  const tab = await dashboard('/');
   for (const [i, app] of APPS.entries()) {
     const next = APPS[(i + 1) % APPS.length]!;
     await tab.run(`${tabOf(app)}.click()`);
-    await until(app, () => shown(tab));
+    await until(app, () => shown(tab, app));
     assert.equal(await tab.run(guarded), false);
     await tab.inApp('window.typed = 1; dirty(true)', app);
-    await until('it is known', () => tab.run(guarded)); // closing the tab, or loading it again
-    await stays(app, 'Home', () => tab.run(home));
-    await stays(app, 'another app', () => tab.run(`${tabOf(next)}.click()`));
-    await stays(app, 'its own link to Settings', () => tab.inApp(`say('open-os', '/settings/payments')`, app));
-    await stays(app, 'and to another app', () => tab.inApp(`say('open-os', '/open/${next}')`, app));
-    await stays(app, 'signing out', async () => {
-      await tab.run(`document.querySelector('[aria-label="Account menu"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))`);
-      await until('the menu', () => tab.run(`!!document.querySelector('[role=menu]')`));
-      await tab.run(`[...document.querySelectorAll('[role=menuitem]')].find((e) => /sign out/i.test(e.textContent)).click()`);
-    });
-
-    // Within the app it is the app's own to ask.
-    await tab.inApp(`go(${JSON.stringify(`${front(app)}?x=1`)})`, app);
-    await until('its own next page', async () => (await place(tab)).endsWith('?x=1'));
-    await tab.run('history.back()');
-    await until('and back', async () => (await place(tab)) === `/apps/${app}`);
-    assert.equal(await asked(), '');
-
-    // An app that stops for a moment does not take it along. Once: it is seen only every eight seconds.
-    if (i === 0) box.running.set(app, false);
-    try {
-      if (i === 0) await until('the dashboard sees it stop', () => tab.run(`!!${tabOf(app)}.querySelector('.c-dot--off')`), 20_000);
-      assert.equal(await tab.inApp('window.typed', app), 1);
-    } finally {
-      box.running.set(app, true);
+    await until('it is known', () => tab.run(guarded));
+    // Elsewhere, unasked. It is still there, and still not saved.
+    for (const [where, go] of [['/', home], [`/apps/${next}`, `${tabOf(next)}.click()`]] as const) {
+      await tab.run(go);
+      await until(where, async () => (await place(tab)) === where);
+      assert.equal(await asked(tab), '');
+      assert.equal(await tab.run(guarded), true, `closing the tab at ${where}`);
+      await signOut(tab);
+      await until('signing out asks', async () => /without saving/.test(await asked(tab)));
+      await answer(tab, 'first');
+      await until('the question is gone', async () => !(await asked(tab)));
     }
-
+    assert.equal(await tab.inApp('window.typed', app), 1);
+    // Saved, by itself, while nobody looks.
     await tab.inApp('dirty(false)', app);
     await until('saved', async () => !(await tab.run(guarded)));
-    await tab.run(home);
-    await until('Home, unasked', async () => (await place(tab)) === '/');
-    assert.equal(await asked(), '');
   }
 
-  // Left all the same: it is gone, and nothing goes on asking.
-  await tab.run(`${tabOf('students')}.click()`);
-  await until('students', () => shown(tab));
-  await tab.inApp('dirty(true)', 'students');
+  // Two of them: one saved is not both.
+  await tab.inApp('dirty(true)', 'display');
+  await tab.inApp('dirty(true)', 'kiosk');
+  await until('both', () => tab.run(guarded));
+  await tab.inApp('dirty(false)', 'kiosk');
+  await wait(200);
+  assert.equal(await tab.run(guarded), true);
+  await tab.inApp('dirty(false)', 'display');
+  await until('neither', async () => !(await tab.run(guarded)));
+
+  // A form of the dashboard's own is not kept, so leaving it for an app still asks.
+  await tab.inApp(`say('open-os', '/settings/profile')`, 'display');
+  const field = `document.querySelector('.c-main input[autocomplete=organization]')`;
+  await until('the form', () => tab.run(`!!${field} && !${field}.disabled`));
+  await tab.run(`(() => { const f = ${field}; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(f, 'x'); f.dispatchEvent(new Event('input', { bubbles: true })) })()`);
   await until('it is known', () => tab.run(guarded));
-  await tab.inApp(`say('open-os', '/settings/advanced')`, 'students');
-  await until('it asks', async () => /without saving/.test(await asked()));
-  await press('last');
-  await until('Settings', async () => (await place(tab)) === '/settings/advanced');
+  await tab.run(`${tabOf('kiosk')}.click()`);
+  await until('it asks', async () => /without saving/.test(await asked(tab)));
+  assert.equal(await place(tab), '/settings/profile');
+  await answer(tab, 'last');
+  await until('kiosk', () => shown(tab, 'kiosk'));
+  await tab.close();
+});
+
+inBrowser('ONE THAT STOPS, OR MAY NO LONGER BE SHOWN, IS GONE AT ONCE, and not back by itself', async () => {
+  const tab = await dashboard('/');
+  try {
+    for (const app of ['donations', 'students', 'companion', 'kiosk'] as const) {
+      await tab.run(`${tabOf(app)}.click()`);
+      await until(app, () => shown(tab, app));
+      await tab.inApp('window.kept = 1; dirty(true)', app);
+    }
+    assert.equal(await loaded(tab), 4);
+    box.running.set('donations', false); // hidden
+    box.running.set('kiosk', false); // on screen
+    box.install('students', { kind: 'custom' });
+    await until('one is left', async () => (await loaded(tab)) === 1, 20_000);
+    assert.equal(await tab.inApp('window.kept', 'companion'), 1, 'and it was not touched');
+    await until('the Start button', () => tab.run(`[...document.querySelectorAll('.c-main button')].some((b) => /start/i.test(b.textContent))`));
+    assert.equal(await place(tab), '/apps/kiosk');
+    assert.equal(await tab.run(guarded), true, 'the one that is left');
+    await tab.inApp('dirty(false)', 'companion');
+    await until('nothing of the others holds anybody up', async () => !(await tab.run(guarded)));
+    // On again, it is opened when somebody opens it.
+    box.running.set('donations', true);
+    box.install('students');
+    await until('it is on', () => tab.run(`!!${tabOf('donations')}.querySelector('.c-dot--ok')`), 20_000);
+    assert.equal(await loaded(tab), 1);
+    await tab.run(`${tabOf('donations')}.click()`);
+    await until('donations', () => shown(tab, 'donations'));
+    assert.equal(await tab.inApp('typeof window.kept', 'donations'), 'undefined', 'loaded afresh');
+  } finally {
+    for (const app of APPS) {
+      box.running.set(app, true);
+      box.install(app);
+    }
+    await tab.close();
+  }
+});
+
+inBrowser('SIGNING OUT TAKES THEM ALL AWAY', async () => {
+  const tab = await dashboard('/', await box.signIn());
+  for (const app of APPS) {
+    await tab.run(`${tabOf(app)}.click()`);
+    await until(app, () => shown(tab, app));
+  }
+  await tab.inApp('dirty(true)', 'display');
+  await until('it is known', () => tab.run(guarded));
+  await signOut(tab);
+  await until('it asks', async () => /without saving/.test(await asked(tab)));
+  assert.equal(await loaded(tab), 5);
+  await answer(tab, 'last');
+  await until('the sign-in page', () => tab.run(`!!document.querySelector('.signin')`));
+  assert.equal(await loaded(tab), 0);
   assert.equal(await tab.run(guarded), false);
   await tab.close();
 });
 
 inBrowser('AN APP THAT SAYS NOTHING FOR FIVE SECONDS CAN BE OPENED ON ITS OWN', async () => {
-  await box.pilot(true);
   const tab = await dashboard('/apps/display/silent');
   await wait(2500);
   assert.equal(await tab.run(`/didn.t load here/.test(document.querySelector('.c-main').textContent)`), false, 'not yet');
@@ -541,6 +690,10 @@ inBrowser('AN APP THAT SAYS NOTHING FOR FIVE SECONDS CAN BE OPENED ON ITS OWN', 
   assert.equal(more.length, 0);
   assert.deepEqual({ ...look, head: 0 }, { rail: 50, start: 0, top: look.bar, bar: look.bar, ours: 'none', head: 0 });
   await until('the way out', () => tab.run(`/didn.t load here/.test(document.querySelector('.c-main').textContent)`), 8000);
+  // Trying again is a new frame, and a new five seconds.
+  await tab.run(`window.first = document.querySelector('.framed-app'); [...document.querySelectorAll('.c-main button')].find((b) => /try again/i.test(b.textContent)).click()`);
+  await until('another try', () => tab.run(`waited.length === 2 && !first.isConnected && document.querySelectorAll('.framed-app').length === 1`));
+  await until('the way out again', () => tab.run(`/didn.t load here/.test(document.querySelector('.c-main').textContent)`), 8000);
   await tab.run(`document.querySelector('.c-main .c-btn--solid').click()`);
   await until('Display on its own page', () => tab.run(`location.port === '${box.ports.display}'`));
   await tab.close();
@@ -549,8 +702,98 @@ inBrowser('AN APP THAT SAYS NOTHING FOR FIVE SECONDS CAN BE OPENED ON ITS OWN', 
 /** Would closing the tab be asked about? */
 const guarded = `(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented })()`;
 
+/**
+ * It writes down every key it gets, and can be told to take the keyboard, by a message, which unlike
+ * DevTools does not count as somebody pressing something in it.
+ */
+const listens = `window.keys = ''; addEventListener('keydown', (e) => { keys += e.key; fetch('/key?' + keys.length, { keepalive: true }).catch(() => {}); }, true);
+  const field = document.createElement('input'); document.body.prepend(field);
+  addEventListener('message', (e) => e.data === 'grab' && (window.focus(), field.focus()));
+  addEventListener('message', (e) => e.data === 'tell' && parent.postMessage({ keys }, '*'));
+  addEventListener('message', (e) => e.data === 'keep grabbing' && setInterval(() => (window.focus(), field.focus()), 1)); 0`;
+const frameOf = async (app: AppId) => `[...document.querySelectorAll('.framed-app')].find((f) => f.src.startsWith('https://${HOST}:${await box.framePort(app)}/'))`;
+/** A real press of the mouse, which is what puts the keyboard in a frame. */
+async function press(tab: Tab, x: number, y: number) {
+  for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+}
+async function type(tab: Tab, text: string) {
+  for (const key of text) {
+    await tab.send('Input.dispatchKeyEvent', { type: 'keyDown', key, text: key });
+    await tab.send('Input.dispatchKeyEvent', { type: 'keyUp', key });
+    await wait(15);
+  }
+}
+
+// By the browser's own rule, and by ours alone, for the browsers that have no such rule yet.
+for (const rule of [true, false]) inBrowser(`A HIDDEN APP DOES NOT GET WHAT IS TYPED, ${rule ? 'by the rule of Chrome and Edge' : 'nor in a browser without that rule'}`, async () => {
+  const SECRET = 'correct-horse-battery';
+  box.seen.length = 0;
+  const tab = await dashboard('/');
+  // As it is in a browser without the rule. Taking the word away is not enough: a sandbox has it anyway.
+  if (!rule) await tab.run(`(() => { const set = Element.prototype.setAttribute; Element.prototype.setAttribute = function (k, v) { return set.call(this, k, k === 'allow' ? v.replace("activation 'none'", 'activation *') : v) } })()`);
+  await until('the tabs', () => tab.run(`!!${tabOf('companion')}`));
+  const open = async (app: AppId) => {
+    await tab.run(`${tabOf(app)}.click()`);
+    await until(app, () => shown(tab, app));
+  };
+  const tell = async (app: AppId, how: string) => tab.run(`${await frameOf(app)}.contentWindow.postMessage('${how}', '*')`);
+  for (const app of APPS) {
+    await open(app);
+    assert.match(await tab.run(`${ON_SCREEN_NOW}.allow`), rule ? /activation 'none'$/ : /activation \*$/);
+    await tab.inApp(listens, app);
+  }
+  await tab.inApp('window.focus(); field.focus()', 'companion');
+  // Until nothing counts as just pressed in any of them, which lasts five seconds.
+  await wait(5200);
+
+  // From the app on screen, where the dashboard hears nothing of it.
+  const typedIn = (app: AppId) => tab.run(`new Promise((r) => { const f = (e) => { removeEventListener('message', f); r(e.data.keys) }; addEventListener('message', f); F${app}.contentWindow.postMessage('tell', '*') })`);
+  for (const app of APPS) await tab.run(`window.F${app} = ${await frameOf(app)}; 0`);
+  assert.equal(await tab.run(`document.activeElement === Fcompanion`), true);
+  for (const [i, app] of APPS.slice(0, 4).entries()) {
+    await press(tab, 200, 400);
+    await until('companion has the keyboard', () => tab.run(`document.activeElement === Fcompanion`));
+    await tab.inApp('field.focus()', 'companion');
+    await type(tab, 'a');
+    await tell(app, 'grab');
+    await type(tab, SECRET);
+    const got = box.seen.filter((r) => r.url.startsWith('/key?') && r.app !== 'companion').length;
+    assert.ok(got <= (rule ? 0 : 4), `${app} got ${got}`);
+    // Where the browser refused it nothing happened at all. Where it could not, the app is gone.
+    assert.equal(await loaded(tab), rule ? 5 : 4 - i, app);
+    if (rule) assert.ok(String(await typedIn('companion')).endsWith('a' + SECRET), app);
+    box.seen.length = 0;
+  }
+  if (!rule)
+    for (const app of APPS.slice(0, 4)) {
+      await open(app);
+      await tab.inApp(listens, app);
+      await tab.run(`F${app} = ${ON_SCREEN_NOW}; 0`);
+    }
+
+  // And from a page of the dashboard's own, over and over, as a program after passwords would.
+  await tab.run(`history.pushState(null, '', '/settings/account'); dispatchEvent(new PopStateEvent('popstate'))`);
+  const field = `document.querySelector('.c-main input[type=password]')`;
+  await until('a password field', () => tab.run(`!!${field}`));
+  await wait(300);
+  for (const [i, app] of APPS.entries()) {
+    await tab.run(`${field}.focus()`);
+    box.seen.length = 0;
+    await tell(app, 'keep grabbing');
+    await type(tab, SECRET);
+    const got = box.seen.filter((r) => r.url.startsWith('/key?')).length;
+    assert.ok(got <= (rule ? 0 : 3), `${app} got ${got}`);
+    assert.equal(await loaded(tab), rule ? 5 : 4 - i, app);
+    // The keyboard is back where it was.
+    await tab.run(`${field}.select()`);
+    await type(tab, SECRET);
+    assert.equal(await tab.run(`${field}.value`), SECRET, app);
+    assert.equal(box.seen.filter((r) => r.url.startsWith('/key?')).length, got);
+  }
+  await tab.close();
+});
+
 for (const app of APPS) inBrowser(`A HOSTILE ${app.toUpperCase()} IN THE FRAME GETS NOTHING`, async (): Promise<void> => {
-  await box.pilot(true);
   const hostile = inside(app, '/hostile');
   const at = `/apps/${app}`;
   others = (await box.apps()).filter((a) => a.id !== app).map((a) => a.framePort!);
@@ -627,6 +870,15 @@ for (const app of APPS) inBrowser(`A HOSTILE ${app.toUpperCase()} IN THE FRAME G
   await elsewhere.run(`new Promise((r) => { const f = document.createElement('iframe'); f.onload = r; f.src = 'https://${HOST}:${await box.framePort(app)}/'; document.body.append(f) }).then(() => 0)`);
   assert.equal(box.seen.length, before, 'and it is never asked');
 
+  // 7. In the background it moves nothing, and opens nothing.
+  await tab.run(home);
+  await until('Home', () => tab.run(`document.querySelectorAll('${ON_SCREEN}').length === 0`));
+  for (const [type, path] of [['open-os', '/settings/advanced'], ['route', `${front(app)}?hidden=1`], ['ready', `${front(app)}?hidden=2`], ['search', '/']]) await tab.inApp(`parent.postMessage({ ns: 'omos-embed', v: 1, type: '${type}', path: '${path}' }, '${box.origin}'); 0`, app);
+  await wait(400);
+  assert.equal(await place(tab), '/', 'the dashboard stays where the admin is');
+  assert.equal(await tab.run(`!!document.querySelector('[role=dialog]')`), false);
+  assert.equal(await tab.run(`document.querySelectorAll('${ON_SCREEN}').length`), 0);
+
   // Last, because it is gone after it: it cannot send its own frame somewhere else under our address.
   const visits = otherVisits;
   await tab.inApp(`location = 'http://${HOST}:${(other.address() as AddressInfo).port}/instead'; 0`, app).catch(() => {});
@@ -650,7 +902,6 @@ for (const app of APPS) inBrowser(`A HOSTILE ${app.toUpperCase()} IN THE FRAME G
 });
 
 inBrowser('OPENED AS A PAGE OF ITS OWN, TO ACCEPT ITS CERTIFICATE, IT COMES BACK', async () => {
-  await box.pilot(true);
   const port = await box.framePort();
   const tab = await dashboard('/');
   await tab.run(`location.assign('https://${HOST}:${port}/'); 0`);

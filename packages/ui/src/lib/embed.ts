@@ -16,6 +16,12 @@ const ADMIN_AT: Partial<Record<string, string>> = { donations: '/admin', compani
 export const framedPage = (id: string, to = '/') =>
   `/apps/${encodeURIComponent(id)}${to === '/' || to === ADMIN_AT[id] ? '' : to}`;
 
+/** Where each app that is still loaded was left. One that is not loaded is not in it. */
+export const leftAt = new Map<string, string>();
+
+/** The page that shows the app at `to`, or, when no place was asked for, where it was left. */
+export const returnTo = (id: string, to = leftAt.get(id)) => framedPage(id, to);
+
 /** The place inside the app that an address of the dashboard is about. A bad one is its front page. */
 export function placeInApp(id: string, at: { pathname: string; search: string }): string {
   const front = ADMIN_AT[id] ?? '/';
@@ -29,8 +35,8 @@ export function placeInApp(id: string, at: { pathname: string; search: string })
 export function withoutOpening(path: string, framed: (id: string) => boolean): string {
   const at = new URL(path, 'https://dashboard');
   const id = /^\/(?:open|app)\/([^/]+)\/?$/.exec(at.pathname)?.[1];
-  const to = at.searchParams.get('to') || '/';
-  return id && framed(id) && isAppTarget(to) ? framedPage(id, to) : path;
+  const to = at.searchParams.get('to') || undefined;
+  return id && framed(id) && (!to || isAppTarget(to)) ? returnTo(id, to) : path;
 }
 
 export type FromApp =

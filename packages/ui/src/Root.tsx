@@ -21,6 +21,7 @@ import { showToast } from './console/Toast';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MasjidMark } from './components/Glyphs';
 import { Dashboard } from './routes/Dashboard';
+import { AppFrames, FramedApp } from './routes/FramedApp';
 
 // The dashboard is the landing page, so it stays in the main bundle. The rest
 // load on demand, splitting them (and their deps) out of the initial download.
@@ -32,7 +33,6 @@ const NotFound = lazy(() => import('./routes/NotFound').then((m) => ({ default: 
 const Topology = lazy(() => import('./routes/Topology').then((m) => ({ default: m.Topology })));
 const Devices = lazy(() => import('./routes/Devices').then((m) => ({ default: m.Devices })));
 const Apps = lazy(() => import('./routes/Apps').then((m) => ({ default: m.Apps })));
-const FramedApp = lazy(() => import('./routes/FramedApp').then((m) => ({ default: m.FramedApp })));
 const OpenApp = lazy(() => import('./routes/OpenApp').then((m) => ({ default: m.OpenApp })));
 const Activity = lazy(() => import('./routes/Activity').then((m) => ({ default: m.Activity })));
 const Alerts = lazy(() => import('./routes/Alerts').then((m) => ({ default: m.Alerts })));
@@ -104,41 +104,43 @@ export function Root() {
           going to another page tries again — and every Settings section is ONE page:
           keyed on the full address, each section click remounted Settings, and with it
           the restore upload, a restore's progress and the update dialog (§13.5). So is
-          every app: /apps/<id> is a panel on the Apps page, or the app itself, which goes on
-          running while its address changes. */}
-      <ErrorBoundary
-        key={/^\/(settings|apps)(?=\/|$)/.exec(location.pathname)?.[0] ?? location.pathname}
-        fallback={<PageLoadFailed />}
-      >
-        <Suspense fallback={<Skeleton rows={8} />}>
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/store" element={<Store />} />
-            <Route path="/store/custom" element={<StoreCustom />} />
-            <Route path="/topology" element={<Topology />} />
-            <Route path="/devices" element={<Devices />} />
-            <Route path="/apps" element={<Apps />} />
-            <Route path="/apps/:id/*" element={<FramedApp />} />
-            <Route path="/open/:id" element={<OpenApp />} />
-            <Route path="/app/:id" element={<OpenApp />} />
-            <Route path="/activity" element={<Activity />} />
-            <Route path="/alerts" element={<Alerts />} />
-            <Route path="/files" element={<Files />} />
-            <Route path="/settings" element={<Settings />} />
-            {/* Each settings section has its own address, so the dashboard, an app's page
-                and an error message can all send someone straight to the right place
-                instead of to the top of a long page. */}
-            <Route path="/settings/alerts" element={<Navigate to="/alerts" replace />} />
-            <Route path="/settings/:section" element={<Settings />} />
-            <Route path="/settings/:section/:tab" element={<Settings />} />
-            {/* Where WhatsApp was until it became a tab of Messaging. Alerts already sent
-                link here. */}
-            <Route path="/settings/whatsapp" element={<Navigate to="/settings/messaging/whatsapp" replace />} />
-            <Route path="/design-system" element={<DesignSystem />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Suspense>
-      </ErrorBoundary>
+          every app: /apps/<id> is a panel on the Apps page, or the app itself, whose frame is
+          AppFrames', outside all of this: it stays loaded while the admin is elsewhere. */}
+      <AppFrames>
+        <ErrorBoundary
+          key={/^\/(settings|apps)(?=\/|$)/.exec(location.pathname)?.[0] ?? location.pathname}
+          fallback={<PageLoadFailed />}
+        >
+          <Suspense fallback={<Skeleton rows={8} />}>
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/store" element={<Store />} />
+              <Route path="/store/custom" element={<StoreCustom />} />
+              <Route path="/topology" element={<Topology />} />
+              <Route path="/devices" element={<Devices />} />
+              <Route path="/apps" element={<Apps />} />
+              <Route path="/apps/:id/*" element={<FramedApp />} />
+              <Route path="/open/:id" element={<OpenApp />} />
+              <Route path="/app/:id" element={<OpenApp />} />
+              <Route path="/activity" element={<Activity />} />
+              <Route path="/alerts" element={<Alerts />} />
+              <Route path="/files" element={<Files />} />
+              <Route path="/settings" element={<Settings />} />
+              {/* Each settings section has its own address, so the dashboard, an app's page
+                  and an error message can all send someone straight to the right place
+                  instead of to the top of a long page. */}
+              <Route path="/settings/alerts" element={<Navigate to="/alerts" replace />} />
+              <Route path="/settings/:section" element={<Settings />} />
+              <Route path="/settings/:section/:tab" element={<Settings />} />
+              {/* Where WhatsApp was until it became a tab of Messaging. Alerts already sent
+                  link here. */}
+              <Route path="/settings/whatsapp" element={<Navigate to="/settings/messaging/whatsapp" replace />} />
+              <Route path="/design-system" element={<DesignSystem />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
+      </AppFrames>
     </ConsoleShell>
   );
 }

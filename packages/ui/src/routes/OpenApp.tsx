@@ -22,7 +22,7 @@ import { Skeleton } from '../console/Skeleton';
 import { showToast } from '../console/Toast';
 import { openingPage, openStep } from '../lib/app-url';
 import { appAddress, isFramed, isRemoteSession } from '../lib/apps';
-import { framedPage } from '../lib/embed';
+import { returnTo } from '../lib/embed';
 import { shortName } from '../lib/device-rows';
 import { errorText } from '../lib/errors';
 import { trpc } from '../lib/trpc';
@@ -36,8 +36,8 @@ export function OpenApp({ framedAt, onStarting }: { framedAt?: string; onStartin
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { id = '' } = useParams();
-  const asksFor = useSearchParams()[0].get('to') || '/';
-  const to = framedAt ?? asksFor;
+  const asksFor = useSearchParams()[0].get('to') || undefined;
+  const to = framedAt ?? asksFor ?? '/';
 
   const installed = trpc.apps.list.useQuery();
   const app = installed.data?.find((a) => a.id === id);
@@ -232,7 +232,7 @@ export function OpenApp({ framedAt, onStarting }: { framedAt?: string; onStartin
     }
   }
   // Shown inside the dashboard: straight there, whether it is on or not, and nothing said on the way.
-  if (!framedAt && app && isFramed(app) && (step === 'go' || step === 'off')) return <Navigate to={framedPage(id, to)} replace />;
+  if (!framedAt && app && isFramed(app) && (step === 'go' || step === 'off')) return <Navigate to={returnTo(id, asksFor)} replace />;
   if (installed.isPending && !isRemoteSession()) return <Skeleton rows={3} />;
   return <Page title={startPage && app ? shortName(app) : t('console.open.title')}>{what()}</Page>;
 }

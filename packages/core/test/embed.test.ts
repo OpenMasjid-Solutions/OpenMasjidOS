@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * One Dashboard, the trial: our five apps shown inside the dashboard, each from a port of its own
+ * One Dashboard: our five apps shown inside the dashboard, each from a port of its own
  * (system/embed.ts). What the SERVER does, over real sockets against the real daemon; what a
  * hostile page can do in a real browser is in embed-browser.test.ts.
  */
@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import https from 'node:https';
 import type { Duplex } from 'node:stream';
 import { APPS, HOST, ask, officialCompose, officialComposes, startBox, type AppId, type Box } from './embed-box';
-import { framedPage, fromApp, placeInApp, withoutOpening } from '../../ui/src/lib/embed';
+import { framedPage, fromApp, leftAt, placeInApp, returnTo, withoutOpening } from '../../ui/src/lib/embed';
 
 let box: Box;
 let port: number;
@@ -27,9 +27,8 @@ const each = (name: string, run: (app: AppId) => Promise<void>) => {
 };
 /** The port open for this app, whatever the test before this one did. */
 async function on(app: AppId = 'display') {
-  box.install(app);
+  for (const id of APPS) box.install(id);
   box.running.set(app, true);
-  await box.pilot(true);
   port = (await box.framePort(app))!;
   assert.ok(port, `${app} has a port to be shown from`);
   // It listens a moment after it is given.
@@ -69,15 +68,26 @@ const closed = (s: Duplex, ms: number) =>
     setTimeout(() => resolve(false), ms).unref();
   });
 
-test('OFF UNTIL IT IS TURNED ON, AND OFF AGAIN AT ONCE', async () => {
-  assert.equal((await box.call(box.admin, 'settings.get')).data.oneDashboardPilot, false);
-  assert.equal(await box.framePort(), undefined);
+test('ALL FIVE, WITH NOTHING TO TURN ON: what the old switch left behind means nothing', async () => {
+  const file = `${box.data}/config/settings.json`;
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).oneDashboardPilot, false, 'it was off');
   await on();
   const open = (await box.apps()).map((a) => a.framePort!);
-  assert.ok(open.every(Boolean) && open.length === APPS.length, 'one switch for all five');
+  assert.ok(open.every(Boolean) && open.length === APPS.length);
   for (const p of open) assert.equal((await ask(p, '/', { ...framing(), host: `${HOST}:${p}` })).status, 200);
-  await box.pilot(false);
-  for (const p of open) await assert.rejects(ask(p, '/', framing()), 'the port is closed, before anybody asks for the list again');
+  assert.ok(!('oneDashboardPilot' in (await box.call(box.admin, 'settings.get')).data));
+  // A dashboard left open across the update still has the switch. It is not refused, and does nothing.
+  assert.equal((await box.call(box.admin, 'settings.update', { oneDashboardPilot: false, webTerminal: false })).status, 200);
+  assert.deepEqual((await box.apps()).map((a) => a.framePort), open);
+  assert.equal((await ask(port, '/', framing())).status, 200);
+  assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /oneDashboard/, 'and it is out of the file');
+});
+
+test('ONES THAT MAY NO LONGER BE SHOWN ARE CLOSED', async () => {
+  await on();
+  const open = (await box.apps()).map((a) => a.framePort!);
+  await box.closeFrames();
+  for (const p of open) await assert.rejects(ask(p, '/', framing()));
   assert.ok((await box.apps()).every((a) => a.framePort === undefined));
 });
 
@@ -93,8 +103,8 @@ test('FIVE PORTS FOR FIVE APPS, BESIDE FOUR THAT APPS HAVE FOR THEMSELVES, AND T
     const direct = box.direct(app);
     if (direct) assert.equal((await ask(direct, '/')).body, app, 'whose own address still works');
   }
-  await box.pilot(false);
-  await box.pilot(true);
+  await box.closeFrames();
+  await on();
   assert.deepEqual(await given(), first);
 });
 
@@ -109,8 +119,8 @@ test('WHEN THERE ARE TOO FEW PORTS, the apps’ own come first and the rest open
   // one that was ours to give.
   await on();
   const given = async () => {
-    await box.pilot(false);
-    await box.pilot(true);
+    await box.closeFrames();
+    for (const id of APPS) box.install(id);
     return (await box.apps()).flatMap((a) => a.framePort ?? []).sort();
   };
   box.install('custom-till', { kind: 'custom', https: true, httpsPort: box.min + 9 }, officialCompose('display'));
@@ -120,7 +130,7 @@ test('WHEN THERE ARE TOO FEW PORTS, the apps’ own come first and the rest open
   await box.apps();
   assert.equal(box.log().match(/No free HTTPS port to show/g)?.length, 1, 'and it is said once');
   for (const id of ['custom-till', 'custom-till-2']) fs.rmSync(`${box.data}/apps/${id}`, { recursive: true });
-  await box.pilot(false);
+  await box.closeFrames();
 });
 
 each("THE ADMIN'S SESSION NEVER REACHES THE APP: only a token for that app", async (app) => {
@@ -165,8 +175,8 @@ each("ITS TOKEN SIGNS THE ADMIN IN TO THAT APP AND NOTHING ELSE", async (app) =>
     assert.equal((await ask(p, '/', { ...framing(), host: `${HOST}:${p}`, cookie: token })).status, 401, `at ${other}'s port`);
     assert.equal(box.seen.length, before);
   }
-  await box.pilot(false);
-  assert.equal((await box.sso(app, token)).authenticated, false, 'after the switch is turned off');
+  box.install(app, { kind: 'custom' });
+  assert.equal((await box.sso(app, token)).authenticated, false, 'nor for an app that may no longer be shown here');
 });
 
 test('THE TOKEN ITSELF NAMES THE APP, whatever else is checked', async () => {
@@ -213,8 +223,8 @@ test('SIGNING OUT ENDS IT FOR ALL OF THEM: the token, the port and what was live
       assert.equal(adminSocket.destroyed, false, "another device's goes on");
     }),
   );
-  await box.pilot(false);
-  for (const { adminSocket } of open) assert.equal(await closed(adminSocket, 1000), true, 'until the switch is turned off, and then at once');
+  await box.closeFrames();
+  assert.deepEqual(await Promise.all(open.map(({ adminSocket }) => closed(adminSocket, 8000))), APPS.map(() => true), 'until the app may no longer be shown here');
 });
 
 each('NOBODY SIGNED OUT, AND NOTHING THROUGH THE TUNNEL', async (app) => {
@@ -300,7 +310,7 @@ each('WHAT THE BROWSER IS TOLD: framed by the dashboard alone, and no platform c
   const csp = (await ask(box.tls, '/api/health', { host: `${HOST}:${box.tls}` })).headers['content-security-policy'];
   const five = Array.from({ length: 5 }, (_, i) => `https://${HOST}:${box.min + 5 + i}`).join(' ');
   assert.equal(csp, `frame-ancestors 'self'; frame-src 'self' ${five}`);
-  await box.pilot(false);
+  await box.closeFrames();
   assert.equal((await ask(box.tls, '/api/health')).headers['content-security-policy'], "frame-ancestors 'self'");
 });
 
@@ -327,7 +337,7 @@ each('ONLY FROM THE STORE, WITH OUR IMAGES, AND NOT HELD: read again for every r
     assert.equal(await box.framePort(app), undefined, what);
     await assert.rejects(ask(port, '/', framing()), what);
   }
-  // Each version of ours in the store passes, or this would be a switch that does nothing.
+  // Each version of ours in the store passes, or it would quietly open as before.
   for (const compose of officialComposes(app)) {
     box.install(app, {}, compose);
     assert.ok(await box.framePort(app));
@@ -421,6 +431,7 @@ test('DONATIONS AND COMPANION ARE ONLY EVER AT THEIR ADMIN PAGES, never at the p
 test('A LINK TO ONE OF THEM GOES STRAIGHT THERE, without the page that opens apps', () => {
   const ours = (id: string) => (APPS as readonly string[]).includes(id);
   const go = (path: string) => withoutOpening(path, ours);
+  leftAt.clear();
   assert.equal(go('/open/display'), '/apps/display');
   assert.equal(go('/open/donations'), '/apps/donations');
   assert.equal(go('/app/kiosk?to=%2F%3Fgo%3Dkiosks%26item%3D1'), '/apps/kiosk/?go=kiosks&item=1');
@@ -428,4 +439,13 @@ test('A LINK TO ONE OF THEM GOES STRAIGHT THERE, without the page that opens app
   // Any other page is itself, and a place no link may ask for still gets the page that says so.
   for (const path of ['/settings/payments', '/open/openwa', '/open/custom-x?to=/a', '/open/display?to=https://evil.test', '/open/display?to=//evil.test', '/?search=1&q=fajr', '/apps/kiosk', '/open'])
     assert.equal(go(path), path);
+  // One that is loaded already is gone back to where it was left, unless the link names a place.
+  leftAt.set('kiosk', '/?go=kiosks');
+  leftAt.set('donations', '/admin/poster');
+  assert.equal(go('/open/kiosk'), '/apps/kiosk/?go=kiosks');
+  assert.equal(go('/open/kiosk?to=%2F%3Ftab%3D2'), '/apps/kiosk/?tab=2');
+  assert.equal(returnTo('kiosk', '/'), '/apps/kiosk');
+  assert.equal(returnTo('donations'), '/apps/donations/admin/poster');
+  assert.equal(returnTo('display'), '/apps/display');
+  leftAt.clear();
 });

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * One Dashboard, a trial: our own apps shown INSIDE the dashboard, on the masjid's network only.
+ * One Dashboard: our own apps shown INSIDE the dashboard, on the masjid's network only.
  *
  * The dashboard's page frames each app from an HTTPS port of its own. That port is the whole
  * boundary: to a browser it is another origin, so nothing in the app can read the dashboard's page,
@@ -32,24 +32,22 @@ import {
 } from '../auth/sessions';
 import { TLS_PORT } from '../config';
 import { log } from '../logger';
-import { getSettings } from '../settings/store';
 import { cookieHeaderForApp } from './app-access';
 import { TARGET_HOST, framePortPool, frames, stopFrame, trustedHeaders } from './app-proxy';
-import { sweepHandedOverSockets, trackFrameSocket } from './remote-sockets';
+import { trackFrameSocket } from './remote-sockets';
 import { closeTogether } from './socket-relay';
 import { loadCert } from './tls';
 import { isViaTunnel, isViaTunnelHeaders } from './via-tunnel';
 
-/** The apps in the trial. Another one is added only once test/embed*.test.ts cover it. */
+/** The apps shown there. Another one is added only once test/embed*.test.ts cover it. */
 const FRAME_APPS: ReadonlySet<string> = new Set(['display', 'donations', 'kiosk', 'students', 'companion']);
 
 /** May this app be shown inside the dashboard? Read again for every request. */
-export const mayFrame = (id: string): boolean =>
-  getSettings().oneDashboardPilot && FRAME_APPS.has(id) && isOwnApp(id);
+export const mayFrame = (id: string): boolean => FRAME_APPS.has(id) && isOwnApp(id);
 
 /** Where each app is on this machine. None while it is off. */
 const targets = new Map<string, number | undefined>();
-/** Ports that could not be listened on: not tried again until the switch is. */
+/** Ports that could not be listened on: not tried again until a restart. */
 const failed = new Set<number>();
 /** The ports the apps are shown from, one each: the whole set, open yet or not (`dashboardCsp`). */
 let pool: number[] = [];
@@ -59,9 +57,8 @@ let saidFull = false;
 /** The list of apps, with the port of each that can be shown inside the dashboard. */
 export function withFrames(apps: InstalledApp[]): InstalledApp[] {
   for (const id of FRAME_APPS) if (!apps.some((a) => a.id === id)) stopFrame(id);
-  if (getSettings().oneDashboardPilot) pool = framePortPool(new Set([...appHttpsPorts(), ...failed]), FRAME_APPS.size);
+  pool = framePortPool(new Set([...appHttpsPorts(), ...failed]), FRAME_APPS.size);
   return apps.map((app) => {
-    if (!FRAME_APPS.has(app.id)) return app;
     if (!mayFrame(app.id)) {
       stopFrame(app.id);
       return app;
@@ -71,14 +68,6 @@ export function withFrames(apps: InstalledApp[]): InstalledApp[] {
     const framePort = frames.get(app.id)?.httpsPort ?? startFrame(app.id);
     return framePort === null ? app : { ...app, framePort };
   });
-}
-
-/** The switch was turned off: the ports close, and what is live on them ends. */
-export function stopFrames(): void {
-  failed.clear();
-  saidFull = false;
-  for (const id of [...frames.keys()]) stopFrame(id);
-  sweepHandedOverSockets();
 }
 
 /** For the Fabric's sign-in check: who this forwarded token belongs to, for this app. */
@@ -224,7 +213,7 @@ function startFrame(id: string): number | null {
     socket.on('error', () => socket.destroy());
     const entry = admit(id, port, req, true);
     if (typeof entry !== 'object') return void socket.destroy();
-    // A socket outlives the check made when it opened: signing out ends it, and so does the switch.
+    // A socket outlives the check made when it opened: signing out ends it, and so does the app no longer being one of these.
     const keep = () => frames.get(id)?.server === server && getSessionUser(entry.session) !== null;
     if (!trackFrameSocket(socket, keep)) return void socket.destroy();
     const upstream = http.request({

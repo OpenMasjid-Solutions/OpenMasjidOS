@@ -131,6 +131,9 @@ export async function startBox(page: (req: http.IncomingMessage, res: http.Serve
     );
   }
   for (const id of APPS) install(id);
+  // As a masjid that had the trial switched off left it.
+  fs.mkdirSync(path.join(data, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(data, 'config', 'settings.json'), JSON.stringify({ oneDashboardPilot: false }));
 
   // ── the platform ──
   let log = '';
@@ -203,7 +206,11 @@ export async function startBox(page: (req: http.IncomingMessage, res: http.Serve
     data, tls, front, min, origin, ports, direct, seen, live, running, admin, signIn, call, install, apps, close,
     log: () => log,
     framePort: async (id: AppId = 'display') => (await apps()).find((a) => a.id === id)?.framePort,
-    pilot: (on: boolean) => call(admin, 'settings.update', { oneDashboardPilot: on }),
+    /** Every port closed, as when none of the apps may be shown in the dashboard. */
+    closeFrames: async () => {
+      for (const id of APPS) install(id, { kind: 'custom' });
+      await apps();
+    },
     /** What an app's server asks: who does this cookie belong to? */
     sso: async (app: string, cookie: string, more: Record<string, string> = {}) => {
       const a = await ask(tls, '/api/auth/session', { 'x-openmasjid-app-secret': secretOf(app), cookie, ...more });

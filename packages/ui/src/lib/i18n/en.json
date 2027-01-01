@@ -327,8 +327,6 @@
     "webTerminalHint": "Adds an \"Open shell\" option to each app so you can run commands inside it from the browser. Powerful: anyone signed in gets shell access to your apps.",
     "rootTerminal": "Root terminal",
     "rootTerminalHint": "Adds a root terminal with full control of this server. Only enable this if you understand the risk.",
-    "oneDashboard": "Open apps inside this dashboard (trial)",
-    "oneDashboardHint": "All five OpenMasjid apps (Display, Donations, Kiosk, Students and Companion) open under this top bar when you are at the masjid. Other apps, and every app when you are outside, open as they do now. Turn it off at any time and everything goes back to how it was.",
     "rootTerminalOpen": "Open root terminal",
     "rootTerminalTitle": "Root terminal: OpenMasjidOS",
     "appShellTitle": "Shell: {{name}}",

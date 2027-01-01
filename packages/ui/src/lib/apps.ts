@@ -2,7 +2,7 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 /** Opening an installed app. */
 import { prefsStore } from './prefs';
-import { framedPage } from './embed';
+import { returnTo } from './embed';
 import { appBaseUrl, appOpenUrl, isAppTarget, openingPage, type OpenableApp, type Viewpoint } from './app-url';
 
 /**
@@ -139,7 +139,10 @@ export function launchApp(
   navigate: (path: string) => void,
   to?: string,
 ): void {
-  if (isFramed(app)) navigate(framedPage(app.id, to));
-  else if (!app.running) navigate(openingPage('app', app.id, to));
+  const { pathname, search } = window.location;
+  if (isFramed(app)) {
+    const page = returnTo(app.id, to);
+    if (page !== pathname + search) navigate(page); // or Back would have a step that does nothing
+  } else if (!app.running) navigate(openingPage('app', app.id, to));
   else if (!openApp(app, to)) navigate(`/apps?panel=${encodeURIComponent(app.id)}`);
 }
