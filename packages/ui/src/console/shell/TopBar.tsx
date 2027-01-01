@@ -18,7 +18,7 @@ import { Confirm } from '../Dialog';
 import { Menu, MenuItem, MenuRule } from '../Menu';
 import { Tip } from '../Tip';
 import { anyUnsaved } from '../unsaved';
-import { AppTabs } from './AppTabs';
+import { AppTabs, PhoneAppName } from './AppTabs';
 import { usePages } from './pages';
 import { Search } from './Search';
 
@@ -42,6 +42,7 @@ export function TopBar({ onSignedOut, updateCount, updatesOpen, onUpdates, updat
         <MasjidMark size={22} />
         OpenMasjidOS
       </Link>
+      <PhoneAppName />
       <NavLink to="/" end className={({ isActive }) => cn('c-apptab c-apptab--home', isActive && 'c-apptab--on')}>
         <House size={20} strokeWidth={1.5} aria-hidden />
         {t('console.shell.home')}

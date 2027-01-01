@@ -901,6 +901,50 @@ for (const app of APPS) inBrowser(`A HOSTILE ${app.toUpperCase()} IN THE FRAME G
   await again.close();
 });
 
+inBrowser('ON A PHONE: the apps in a strip under the top bar, which names the open one, and the app has all the rest', async () => {
+  const tab = await dashboard('/');
+  const boxOf = (s: string) => tab.run(`(() => { const r = document.querySelector('${s}').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`);
+  const phone = (width: number, height: number) => tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+  const inStrip = (app: AppId) => `[...document.querySelectorAll('.c-phone-apps button')].find((e) => /${app}/i.test(e.getAttribute('aria-label')))`;
+  const hidden = (s: string) => tab.run(`[...document.querySelectorAll('${s}')].every((e) => getComputedStyle(e).display === 'none')`);
+  assert.equal(await hidden('.c-phone-apps'), true, 'there is none on a computer');
+
+  for (const [width, height] of [[390, 844], [360, 780]] as const) {
+    await phone(width, height);
+    await until('the strip', async () => !(await hidden('.c-phone-apps')));
+    const [, , , bar] = await boxOf('.c-topbar');
+    assert.deepEqual(await boxOf('.c-phone-apps'), [0, bar, width, 44]);
+    const tabs = await tab.run(`[...document.querySelectorAll('.c-phone-apps .c-apptab')].map((e) => { const r = e.getBoundingClientRect(); return [r.width, r.height]; })`);
+    assert.equal(tabs.length, 1 + APPS.length, 'Home and every app');
+    for (const [w, h] of tabs) assert.ok(w >= 44 && h >= 44, `${w}x${h}`);
+    assert.equal(await tab.run(`document.querySelector('.c-brand').checkVisibility()`), true);
+    // The apps come before the server and the charts.
+    const top = async (s: string) => (await boxOf(s))[1];
+    await until('the blocks', () => tab.run(`!!document.querySelector('.dash__apps > *')`));
+    assert.ok((await top('.dash > .c-card')) < (await top('.dash__apps')) && (await top('.dash__apps')) < (await top('.dash__side')), 'needs attention, apps, this server');
+
+    for (const app of ['display', 'kiosk'] as const) {
+      await tab.run(`${inStrip(app)}.click()`);
+      await until(app, () => shown(tab, app));
+      assert.deepEqual(await boxOf(ON_SCREEN), [0, bar + 44, width, height - bar - 44], 'from the strip to the very bottom');
+      assert.equal(await hidden('.c-rail'), true, 'and no bar of ours under it');
+      assert.match(await tab.run(`document.querySelector('.c-phone-app').textContent`), new RegExp(`^${app}$`, 'i'));
+      assert.equal(await tab.run(`document.querySelector('.c-brand').checkVisibility()`), false);
+      assert.deepEqual(await tab.run(`[...document.querySelectorAll('.c-phone-apps .c-apptab--on')].map((e) => e === ${inStrip(app)})`), [true]);
+      assert.equal(await tab.run('document.documentElement.scrollWidth <= innerWidth'), true, 'nothing slides but the strip');
+    }
+    // Back to the first: where it was left, and not loaded again.
+    await tab.inApp(`window.kept = ${width}; go('/screens')`);
+    await tab.run(`${inStrip('display')}.click()`);
+    await until('Display again', () => shown(tab, 'display'));
+    assert.equal(await tab.inApp('window.kept'), width);
+    await tab.run(`document.querySelector('.c-phone-apps a').click()`);
+    await until('Home', async () => (await place(tab)) === '/');
+  }
+  assert.equal(await still(tab), true);
+  await tab.close();
+});
+
 inBrowser('OPENED AS A PAGE OF ITS OWN, TO ACCEPT ITS CERTIFICATE, IT COMES BACK', async () => {
   const port = await box.framePort();
   const tab = await dashboard('/');

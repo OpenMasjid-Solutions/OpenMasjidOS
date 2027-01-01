@@ -334,6 +334,14 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
 @media (max-width: 899.98px) {
   .c-row { grid-template-columns: minmax(0, 1fr); }
   .c-row__label { align-items: end; min-block-size: 28px; }
+  /* Four choices with their words are wider than a phone's dialog: two and two. */
+  .c-dialog .c-seg--line:has(> :nth-child(4)) { display: grid; grid-template-columns: auto 1fr; inline-size: 100%; block-size: auto; }
+  .c-dialog .c-seg--line:has(> :nth-child(4)) button { min-block-size: 44px; }
+  .c-dialog .c-seg--line:has(> :nth-child(4)) button:nth-child(odd) { border-inline-start: 0; }
+  .c-dialog .c-seg--line:has(> :nth-child(4)) button:nth-child(n + 3) { border-block-start: 1px solid var(--line); }
+  /* Between the apps above it and the pages below, so that both can still be pressed. */
+  .win-pos--center { inset-block-start: calc(var(--topbar-h) + var(--phoneapps-h) + env(safe-area-inset-top, 0px) + var(--gap)); }
+  .win { max-block-size: calc(100dvh - var(--topbar-h) - var(--phoneapps-h) - 56px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--gap) * 2); }
 }
 @media (pointer: coarse) and (max-width: 899.98px) {
   .c-input { min-block-size: 44px; }

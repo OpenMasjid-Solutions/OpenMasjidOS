@@ -12,6 +12,7 @@ import { cn } from '../../lib/cn';
 import { usePrefs } from '../../lib/prefs';
 import { trpc } from '../../lib/trpc';
 import { Notice } from '../Notice';
+import { PhoneApps } from './AppTabs';
 import { Rail } from './Rail';
 import { lostContact } from './tabs';
 import { TopBar } from './TopBar';
@@ -72,6 +73,7 @@ export function ConsoleShell({ children, onSignedOut }: { children: ReactNode; o
           }}
           updatesButton={updatesButton}
         />
+        <PhoneApps />
         <Rail />
         {lost && (
           <div className="c-lost console">

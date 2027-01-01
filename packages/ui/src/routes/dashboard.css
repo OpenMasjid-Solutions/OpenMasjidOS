@@ -92,5 +92,10 @@
 }
 @media (max-width: 899.98px) {
   .dash { grid-template: none / minmax(0, 1fr); }
-  .dash > .c-card, .dash__side, .dash__main { grid-area: auto; }
+  .dash > .c-card, .dash__side { grid-area: auto; }
+  /* What is under "Needs attention" first: the apps, then this server, then the rest. */
+  .dash { reading-flow: grid-order; }
+  .dash__main { display: contents; }
+  .dash__apps { order: -1; }
+  .dash > .c-card:first-child { order: -2; }
 }

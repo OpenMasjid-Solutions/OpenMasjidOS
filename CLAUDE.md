@@ -707,6 +707,11 @@ one did still exists, in its new place: before removing anything, check that its
 - **Rail:** Dashboard, Topology, Devices, Apps, App Store, Files, Settings, Activity, Alerts
   (`console/shell/pages.ts`). Under 900px it is a bar along the bottom. Every page is one route, a filter is in its
   URL, and a panel is `?panel=<id>`, so a link can point at exactly what it means.
+- **On a phone (under 900px) the apps are a strip of their own** under the top bar (`PhoneApps`): Home and
+  every app, pinned first, 44px each, on every page and above an app shown in here. It is the only thing
+  that slides sideways. The top bar names the app that is open, in place of OpenMasjidOS. An app in here
+  has everything under the strip, and no bar of ours below it. On the Dashboard the apps come straight
+  after Needs attention. A window opens between the strip and the bottom bar.
 - **Every page has a header band** in Colorful (`console/Page.tsx`: icon, name, one sentence). Plain keeps it
   for a screen reader only.
 - **Search** (`/`, or Ctrl/Cmd+K) goes to any device, app or setting. It **only ever navigates**. An app's own

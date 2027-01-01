@@ -4,7 +4,7 @@
 .framed-app { display: block; inline-size: 100%; block-size: 100%; border: 0; }
 /* Loading, or in the background. Not display: none, which some browsers put off loading for, and which
    loses where it was scrolled to. The size it has on screen, so it is laid out once. */
-.framed-app[data-away] { position: fixed; inset: var(--topbar-h) 0 0; inline-size: 100vw; block-size: calc(100dvh - var(--topbar-h)); visibility: hidden; pointer-events: none; }
+.framed-app[data-away] { position: fixed; inset: calc(var(--topbar-h) + var(--phoneapps-h, 0px)) 0 0; inline-size: 100vw; block-size: calc(100dvh - var(--topbar-h) - var(--phoneapps-h, 0px)); visibility: hidden; pointer-events: none; }
 .c-main:has(.framed-app:not([data-away]), .framed-wait) { overflow: hidden; }
 .c-shell:has(.framed-app:not([data-away]), .framed-wait) { --phonebar-h: 0px; }
 @media (min-width: 900px) { .c-shell:has(.framed-app:not([data-away]), .framed-wait) { grid-template-columns: 0 minmax(0, 1fr); } }

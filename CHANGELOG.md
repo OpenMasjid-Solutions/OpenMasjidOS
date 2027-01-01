@@ -154,6 +154,10 @@ new place.
 - For apps: `GET /api/fabric/shell` gives an app's own admin pages the masjid's name and the installed
   apps, to draw the same top bar as the dashboard. An app's own search can send somebody on to the
   dashboard's with `/?search=1&q=<words>`.
+- **On a phone, every app is one tap away.** A row of their symbols sits under the top bar on every page,
+  the top bar says which app you are in, and the Dashboard shows your apps before the server and its
+  graphs. Every page and pop-up was checked on two sizes of phone: the Save bar no longer makes a page
+  slide sideways, the backup destination fits, and a window no longer covers the apps.
 - **Settings** has a list of sections with an Overview. Alerts are a page of their own.
 - **Leaving with something unsaved asks first**, on every page with a Save button and in the windows
   where you paste a key, and so does signing out.

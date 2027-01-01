@@ -32,6 +32,7 @@
   min-inline-size: 0;
   block-size: calc(var(--control-h) + var(--pad));
   color: var(--text-1);
+  text-overflow: ellipsis;
   font-size: var(--fs-app); /* A phone zooms in on a box with smaller letters. */
 }
 .c-find__bar input::placeholder { color: var(--text-4); opacity: 1; }

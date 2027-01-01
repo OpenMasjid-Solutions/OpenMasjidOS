@@ -104,21 +104,23 @@ export function Dashboard() {
           <OnScreens topology={topology.data} asking={topology.isPending} apps={installed.data} />
           <History live={recorded || hour.isPending ? null : { samples, asked: first }} range={range} onRange={setRange} />
           <Giving ready={installed.isFetched} />
-          {apps ? (
-            apps.length > 0 ? (
-              <Tiles apps={apps} usage={usage.data} devices={topology.data?.devices} />
-            ) : (
-              <NoApps />
-            )
-          ) : (
-            <Card>
-              {installed.isError ? (
-                <Failed title={t('console.apps.failedTitle')} body={t('console.apps.failedBody')} query={installed} />
+          <div className="dash__apps">
+            {apps ? (
+              apps.length > 0 ? (
+                <Tiles apps={apps} usage={usage.data} devices={topology.data?.devices} />
               ) : (
-                <Skeleton rows={2} />
-              )}
-            </Card>
-          )}
+                <NoApps />
+              )
+            ) : (
+              <Card>
+                {installed.isError ? (
+                  <Failed title={t('console.apps.failedTitle')} body={t('console.apps.failedBody')} query={installed} />
+                ) : (
+                  <Skeleton rows={2} />
+                )}
+              </Card>
+            )}
+          </div>
           <Health topology={topology} />
           <div className="dash__pair">
             {installed.isPending || usage.isPending ? (

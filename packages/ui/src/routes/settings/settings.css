@@ -194,9 +194,11 @@
   .c-row__label:has(> :empty) { display: none; }
   .st-group, .st-tabs { padding-inline: 0; }
   .st-places { margin-inline: 0; }
+  .settings-pane .c-savebar { margin-inline: calc(var(--pad) * -1); }
   .st-places a { flex: 1 1 auto; padding-inline: calc(var(--gap) / 2); font-size: var(--fs-small); } /* five with their words, 360px wide */
   .st-table th { white-space: normal; }
   /* Too much for a phone's width, and none of it to be hidden: a row takes several lines. */
+  .st-table--stack { overflow: visible; } /* nothing left to slide, and a switch's reach stands a little outside it */
   .st-table--stack thead { display: none; }
   .st-table--stack tr { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--gap) / 2) var(--pad); padding-block: var(--gap); border-block-end: 1px solid var(--line); }
   .st-table--stack .c-table td { flex: 1 1 100%; block-size: auto; padding: 0; border: 0; }

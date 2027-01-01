@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { useMatch, useNavigate } from 'react-router-dom';
+import { NavLink, useMatch, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { EllipsisVertical } from 'lucide-react';
+import { EllipsisVertical, House } from 'lucide-react';
 import { AppIcon } from '../../components/AppIcon';
 import { isFramed, launchApp } from '../../lib/apps';
 import { cn } from '../../lib/cn';
@@ -19,22 +19,49 @@ import { Menu, MenuItem } from '../Menu';
 import { Tip } from '../Tip';
 import { fitTabs, keepShown, laterHalf, moveTab, tabOrder } from './tabs';
 
+/** The apps somebody can go to, and the one on screen now. */
+export function useAppsHere() {
+  // The poll the whole dashboard shares: this is the one user of the list that is always here.
+  const list = trpc.apps.list.useQuery(undefined, { refetchInterval: 8000 });
+  // An app the platform drives is not somewhere the masjid goes (core apps/managed.ts).
+  const apps = (list.data ?? []).filter((a) => !a.managed);
+  // The page of an app that is stopped (/app/<id>) belongs to that app's tab, so it has one there
+  // even when it is not one of the pins. So does an app shown inside the dashboard (/apps/<id>/…).
+  const stopped = useMatch('/app/:id')?.params.id;
+  const inside = useMatch('/apps/:id/*')?.params.id;
+  const here = stopped ?? apps.find((a) => a.id === inside && isFramed(a))?.id;
+  return { list, apps, here };
+}
+
+/** What a tab is called. */
+function useLabel() {
+  const { t } = useTranslation();
+  return (app: InstalledApp) => (app.running || app.unread ? shortName(app) : t('console.shell.appOff', { name: shortName(app) }));
+}
+
+const dot = (app: InstalledApp) => <i className={cn('c-dot', app.running ? 'c-dot--ok' : !app.unread && 'c-dot--off')} aria-hidden />;
+
+/** The colour of an app's own symbol, for its tab while it is open (colorful.css). */
+const tint = (app: InstalledApp) => {
+  const known = knownApp(app.id);
+  return known && ({ '--tab': `var(--app-${known}, var(--accent))` } as CSSProperties);
+};
+
+const waiting = (count: number) =>
+  Array.from({ length: count }, (_, i) => (
+    <span key={i} className="c-apptab c-apptab--wait" aria-hidden>
+      <span className="c-skel__bar" />
+    </span>
+  ));
+
 /** The masjid's apps in the top bar, and its name in the middle, which makes way for them. */
 export function AppTabs() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const hintId = useId();
   const { pinnedApps } = usePrefs();
-  // The poll the whole dashboard shares: this is the one user of the list that is always here.
-  const list = trpc.apps.list.useQuery(undefined, { refetchInterval: 8000 });
-  // An app the platform drives is not somewhere the masjid goes (core apps/managed.ts).
-  const apps = (list.data ?? []).filter((a) => !a.managed);
+  const { list, apps, here } = useAppsHere();
   const order = tabOrder(apps, pinnedApps);
-  // The page of an app that is stopped (/app/<id>) belongs to that app's tab, so it has one there
-  // even when it is not one of the pins. So does an app shown inside the dashboard (/apps/<id>/…).
-  const stopped = useMatch('/app/:id')?.params.id;
-  const inside = useMatch('/apps/:id/*')?.params.id;
-  const here = stopped ?? apps.find((a) => a.id === inside && isFramed(a))?.id;
   const tabs = [...order, ...(here && !order.includes(here) ? [here] : [])].flatMap((id) => apps.filter((a) => a.id === id));
   const last = useRef({ pinned: pinnedApps, order });
   useLayoutEffect(() => {
@@ -87,15 +114,7 @@ export function AppTabs() {
     (tab.isConnected ? tab : box.current!.querySelectorAll<HTMLElement>('[draggable]')[i]).focus();
   };
 
-  const label = (app: InstalledApp) =>
-    app.running || app.unread ? shortName(app) : t('console.shell.appOff', { name: shortName(app) });
-  const dot = (app: InstalledApp) => <i className={cn('c-dot', app.running ? 'c-dot--ok' : !app.unread && 'c-dot--off')} aria-hidden />;
-
-  /** The colour of an app's own symbol, for its tab while it is open (colorful.css). */
-  const tint = (app: InstalledApp) => {
-    const known = knownApp(app.id);
-    return known && ({ '--tab': `var(--app-${known}, var(--accent))` } as CSSProperties);
-  };
+  const label = useLabel();
 
   return (
     <>
@@ -113,12 +132,7 @@ export function AppTabs() {
           setDragId(null);
         }}
       >
-        {list.isPending &&
-          Array.from({ length: fit.shown }, (_, i) => (
-            <span key={i} className="c-apptab c-apptab--wait" aria-hidden>
-              <span className="c-skel__bar" />
-            </span>
-          ))}
+        {list.isPending && waiting(fit.shown)}
         {shown.map((app, i) => (
           <Tip key={app.id} text={label(app)}>
             <button
@@ -182,5 +196,59 @@ export function AppTabs() {
         </span>
       )}
     </>
+  );
+}
+
+/** The same on a phone: a strip under the top bar that a finger slides, with Home and every app. */
+export function PhoneApps() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { pinnedApps } = usePrefs();
+  const { list, apps, here } = useAppsHere();
+  const label = useLabel();
+  const pins = tabOrder(apps, pinnedApps);
+  const shown = [...pins.flatMap((id) => apps.filter((a) => a.id === id)), ...apps.filter((a) => !pins.includes(a.id))];
+
+  const strip = useRef<HTMLElement>(null);
+  const count = shown.length;
+  useEffect(() => {
+    strip.current?.querySelector('.c-apptab--on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [here, count]);
+
+  return (
+    <nav ref={strip} className="c-phone-apps console" aria-label={t('dashboard.installedApps')}>
+      <NavLink to="/" end aria-label={t('console.shell.home')} className={({ isActive }) => cn('c-apptab', isActive && 'c-apptab--on')}>
+        <House size={20} strokeWidth={1.5} aria-hidden />
+      </NavLink>
+      {list.isPending && waiting(5)}
+      {shown.map((app) => (
+        <button
+          key={app.id}
+          type="button"
+          className={cn('c-apptab', app.id === here && 'c-apptab--on')}
+          style={app.id === here ? tint(app) : undefined}
+          aria-current={app.id === here ? 'page' : undefined}
+          aria-label={label(app)}
+          onClick={() => launchApp(app, navigate)}
+        >
+          <AppIcon app={app} size={20} plain />
+          {dot(app)}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/** On a phone the top bar says which app is open, where OpenMasjidOS's own name is on its pages. */
+export function PhoneAppName() {
+  const { apps, here } = useAppsHere();
+  const app = apps.find((a) => a.id === here);
+  return (
+    app && (
+      <span className="c-phone-app">
+        <AppIcon app={app} size={22} plain />
+        <bdi>{shortName(app)}</bdi>
+      </span>
+    )
   );
 }

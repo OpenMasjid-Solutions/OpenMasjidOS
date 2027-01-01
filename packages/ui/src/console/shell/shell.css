@@ -39,7 +39,7 @@
 .c-lost { grid-area: lost; padding: var(--gap) var(--pad); }
 /* What is on screen may no longer be so: no colours that say on or off. Small grey text starts
    a step stronger, to stay readable. */
-.c-shell--lost :is(.c-main, .c-apptabs) { --text-4: var(--text-3); filter: grayscale(1); opacity: .85; }
+.c-shell--lost :is(.c-main, .c-apptabs, .c-phone-apps) { --text-4: var(--text-3); filter: grayscale(1); opacity: .85; }
 
 .c-skip {
   position: absolute;
@@ -56,12 +56,12 @@
 .c-topbar { grid-area: top; position: relative; z-index: 30; display: flex; align-items: stretch; }
 .c-topbar.console { border-block-end: 1px solid var(--line); background: var(--surface-2); }
 /* The bar is the height of its links, so a ring outside them would be cut off. */
-.c-topbar a:focus-visible, .c-topbar .c-apptab:focus-visible { outline-offset: -2px; }
+.c-topbar a:focus-visible, :is(.c-topbar, .c-phone-apps) .c-apptab:focus-visible { outline-offset: -2px; }
 .c-brand { flex: none; display: flex; align-items: center; gap: var(--gap); padding-inline: calc(var(--gap) * 2); color: var(--text-1); font-size: var(--fs-title); font-weight: 600; }
 .c-brand > span { flex: none; color: var(--accent); }
 .c-apptabs { flex: 1; display: flex; min-inline-size: 0; }
 /* Named with the bar throughout, to win over .c-iconbtn on the "More apps" button and the round ones. */
-.c-topbar .c-apptab {
+:is(.c-topbar, .c-phone-apps) .c-apptab {
   position: relative;
   flex: none;
   display: flex;
@@ -75,8 +75,8 @@
   color: var(--text-2);
   white-space: nowrap;
 }
-.c-topbar .c-apptab:hover:not(:disabled) { background: color-mix(in srgb, var(--bg) 40%, transparent); }
-.c-topbar .c-apptab--on, .c-topbar .c-apptab--on:hover:not(:disabled) { margin-block-end: -1px; /* over the bar's line: it is part of the page */ background: var(--bg); color: var(--accent); }
+:is(.c-topbar, .c-phone-apps) .c-apptab:hover:not(:disabled) { background: color-mix(in srgb, var(--bg) 40%, transparent); }
+:is(.c-topbar, .c-phone-apps) .c-apptab--on, :is(.c-topbar, .c-phone-apps) .c-apptab--on:hover:not(:disabled) { margin-block-end: -1px; /* over the bar's line: it is part of the page */ background: var(--bg); color: var(--accent); }
 .c-topbar .c-apptab--home { font-size: var(--fs-app); }
 .c-apptab--dragging { opacity: .4; }
 .c-apptab--wait { pointer-events: none; }
@@ -184,21 +184,30 @@
 .c-updates__versions { justify-self: start; color: var(--text-4); font-size: var(--fs-small); }
 
 /* ── Phones ────────────────────────────────────────────── */
-@media (min-width: 900px) { .c-tray .c-phone-only { display: none; } }
+@media (min-width: 900px) { .c-tray .c-phone-only, .c-phone-apps, .c-phone-app { display: none; } }
 @media (max-width: 899.98px), (pointer: coarse) {
   .c-tray { gap: 0; padding-inline: var(--gap); }
   .c-tray .c-iconbtn { inline-size: 44px; block-size: 44px; }
   .c-tray .clock-widget { margin-inline-end: var(--gap); }
 }
 @media (max-width: 899.98px) {
+  :root { --phoneapps-h: 44px; }
   .c-shell {
     --phonebar-h: 56px;
-    grid-template: 'top' var(--topbar-h) 'lost' auto 'main' minmax(0, 1fr) 'rail' var(--phonebar-h) / minmax(0, 1fr);
+    grid-template: 'top' var(--topbar-h) 'apps' var(--phoneapps-h) 'lost' auto 'main' minmax(0, 1fr) 'rail' var(--phonebar-h) / minmax(0, 1fr);
   }
   .c-topbar .c-apptab--home, .c-apptabs, .c-masjid, .c-tray .clock-widget { display: none; }
   /* With no room for the whole word it wraps to a second line, which is cut off: the mark stays alone. */
   .c-brand { flex: 1; flex-wrap: wrap; align-content: start; row-gap: var(--topbar-h); min-inline-size: 0; padding-inline-end: 0; overflow: hidden; }
   .c-brand > span { margin-block: calc((var(--topbar-h) - 22px) / 2); }
+  /* The app that is open, in its place. */
+  .c-brand:has(+ .c-phone-app) { display: none; }
+  .c-phone-app { flex: 1; display: flex; align-items: center; gap: var(--gap); min-inline-size: 0; padding-inline-start: calc(var(--gap) * 2); color: var(--text-1); font-size: var(--fs-title); font-weight: 600; }
+  .c-phone-app bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Only this strip slides sideways, never the page. Its line is a shadow, so that a tab is 44px tall. */
+  .c-phone-apps { grid-area: apps; display: flex; min-inline-size: 0; overflow: auto hidden; overscroll-behavior-inline: contain; scrollbar-width: none; }
+  .c-phone-apps.console { background: var(--surface-2); box-shadow: inset 0 -1px var(--line); }
+  .c-phone-apps .c-apptab--on, .c-phone-apps .c-apptab--on:hover:not(:disabled) { margin-block-end: 0; box-shadow: inset 0 -2px var(--accent); }
   .c-rail { flex-direction: row; padding: 0; border-inline-end: 0; border-block-start: 1px solid var(--line); }
   .c-rail hr, .c-rail__item--more { display: none; }
   /* The page that is open is behind this button. */
