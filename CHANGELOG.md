@@ -158,6 +158,9 @@ new place.
   the top bar says which app you are in, and the Dashboard shows your apps before the server and its
   graphs. Every page and pop-up was checked on two sizes of phone: the Save bar no longer makes a page
   slide sideways, the backup destination fits, and a window no longer covers the apps.
+- **On a phone, nothing floats over a page.** Filters is a button above the list instead of in the corner over
+  it, the map's zoom buttons are in a row under the map, and the open tab along the bottom is shown by its
+  colour alone.
 - **Settings** has a list of sections with an Overview. Alerts are a page of their own.
 - **Leaving with something unsaved asks first**, on every page with a Save button and in the windows
   where you paste a key, and so does signing out.

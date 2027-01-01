@@ -3,8 +3,7 @@
 import { useRef, useState, useSyncExternalStore, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeftToLine, SlidersHorizontal, X } from 'lucide-react';
-import { cn } from '../lib/cn';
-import { IconButton } from './Button';
+import { Button, IconButton } from './Button';
 import { SearchField } from './fields';
 import { useEscape } from './useEscape';
 
@@ -62,14 +61,19 @@ export function FilterPanel({ id, search, children, links }: FilterPanelProps) {
 
   return (
     <aside className="c-filters" data-open={open} aria-label={t('console.lists.filters')}>
-      <IconButton
-        ref={handle}
-        icon={!phone ? ArrowLeftToLine : open ? X : SlidersHorizontal}
-        label={t('console.lists.toggleFilters')}
-        aria-expanded={open}
-        className={cn('c-filters__handle', !phone && 'c-filters__handle--edge')}
-        onClick={() => show(!open)}
-      />
+      {phone ? (
+        <Button ref={handle} icon={open ? X : SlidersHorizontal} aria-expanded={open} onClick={() => show(!open)}>
+          {t('console.lists.filters')}
+        </Button>
+      ) : (
+        <IconButton
+          icon={ArrowLeftToLine}
+          label={t('console.lists.toggleFilters')}
+          aria-expanded={open}
+          className="c-filters__handle c-filters__handle--edge"
+          onClick={() => show(!open)}
+        />
+      )}
       <div className="c-filters__body">
         <div className="c-filters__scroll">
           {search && <SearchField {...search} />}

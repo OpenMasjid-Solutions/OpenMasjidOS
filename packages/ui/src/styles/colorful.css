@@ -72,5 +72,6 @@
   [data-style='colorful'] .c-page__content--flush > .c-head { margin-inline: var(--pad); }
   [data-style='colorful'] .c-head { padding: var(--gap) var(--pad); }
   [data-style='colorful'] .c-rail__item[aria-current='page']::before { inset: 3px 4px; }
-  [data-style='colorful'] .c-rail__item[aria-current='page']::after { inset-block: 14px; inset-inline-start: 4px; }
+  /* Along the bottom the filled tab says it alone. */
+  [data-style='colorful'] .c-rail__item[aria-current='page']::after { content: none; }
 }

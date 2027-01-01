@@ -19,6 +19,8 @@
   user-select: none;
 }
 .c-map:active { cursor: grabbing; }
+/* What the map is moved about in: all of .c-map, but for a phone's row of buttons. */
+.c-map__view { position: absolute; inset: 0; overflow: hidden; overflow: clip; }
 .console .c-map:focus-visible { outline-offset: -2px; }
 
 /*
@@ -74,7 +76,10 @@
 .c-node__rule small { display: block; color: var(--text-4); font-size: var(--fs-small); }
 
 @media (max-width: 899.98px) {
-  .c-map__controls { inset-block-end: var(--pad); inset-inline: auto var(--pad); }
+  /* In a row under the map: over it they would cover a device. */
+  .c-map { display: flex; flex-direction: column; }
+  .c-map__view { position: relative; inset: auto; flex: 1; min-block-size: 0; }
+  .c-map__controls { position: static; grid-auto-flow: column; justify-content: end; padding: 0 var(--pad); border-width: 1px 0 0; border-radius: 0; background: var(--raised); box-shadow: none; }
   .c-map__legend { display: none; }
 }
 @media (pointer: coarse) {

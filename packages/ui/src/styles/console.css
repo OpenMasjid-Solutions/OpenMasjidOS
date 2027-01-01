@@ -519,16 +519,15 @@ textarea.c-input { block-size: auto; padding-block: var(--gap); resize: vertical
   .c-page__content { padding-inline: var(--pad); }
   .c-page__content--flush { padding: 0; }
   .c-table__wide { display: none; }
-  /* The column becomes a sheet over the page, opened by a button at the bottom corner. */
-  .c-filters { position: static; inline-size: 0; border: 0; }
+  /* The column becomes a sheet, opened by a button in a row of its own above the page: a button
+     that floated would cover what is under it. */
+  .c-page { --filterbar-h: calc(var(--control-h) + var(--gap) * 2 + 1px); }
+  .c-page:has(> .c-filters) { flex-direction: column; }
+  .c-page:has(> .c-filters) > .c-page__content { min-block-size: 0; }
+  .c-filters { position: static; box-sizing: border-box; inline-size: auto; block-size: var(--filterbar-h); padding: var(--gap) var(--pad); border: 0; border-block-end: 1px solid var(--line); background: var(--raised); }
   .c-filters[data-open='false'] { margin: 0; }
-  .c-filters__body { position: absolute; inset-block: 0; inset-inline-start: 0; z-index: 15; inline-size: 100%; transition: inset-inline-start var(--t-panel) var(--ease); }
+  .c-filters__body { position: absolute; inset-block: var(--filterbar-h) 0; block-size: auto; inset-inline-start: 0; z-index: 15; inline-size: 100%; transition: inset-inline-start var(--t-panel) var(--ease); }
   .c-filters[data-open='false'] .c-filters__body { inset-inline-start: -100%; transition: inset-inline-start var(--t-panel) var(--ease), visibility 0s var(--t-panel); }
-  .c-filters__handle, .c-filters[data-open='false'] .c-filters__handle { inset-block: auto var(--pad); inset-inline: var(--pad) auto; z-index: 16; inline-size: 44px; block-size: 44px; border-radius: var(--r-md); background: var(--surface-2); color: var(--text-1); }
-  .c-filters__handle .c-icon { inline-size: 16px; block-size: 16px; }
-  /* Nothing may hide under that button: not the links, the pager or the last row. */
-  .c-filters__links { min-block-size: calc(44px + var(--pad) * 2); align-content: center; padding-inline-start: calc(44px + var(--pad) * 2); }
-  .c-filters ~ .c-page__content:not(.c-page__content--flush) { padding-block-end: calc(44px + var(--pad) * 2); }
   .c-panel { inline-size: 100%; border: 0; }
   /* What the sheet or the panel covers is out of reach too, once it has slid over it. A panel
      on its way out is inert, and the focus is already going back to its row. */

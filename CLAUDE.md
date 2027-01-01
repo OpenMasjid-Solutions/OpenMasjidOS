@@ -712,6 +712,10 @@ one did still exists, in its new place: before removing anything, check that its
   that slides sideways. The top bar names the app that is open, in place of OpenMasjidOS. An app in here
   has everything under the strip, and no bar of ours below it. On the Dashboard the apps come straight
   after Needs attention. A window opens between the strip and the bottom bar.
+- **On a phone nothing floats over a page, and the tab along the bottom has no line on it.**
+  Filters is in a row of its own above the page and the map's buttons are in one under the map.
+  The open tab is its colour, and in Colorful its fill; the line stays on the desktop's rail and under the
+  open app in the strip.
 - **Every page has a header band** in Colorful (`console/Page.tsx`: icon, name, one sentence). Plain keeps it
   for a screen reader only.
 - **Search** (`/`, or Ctrl/Cmd+K) goes to any device, app or setting. It **only ever navigates**. An app's own

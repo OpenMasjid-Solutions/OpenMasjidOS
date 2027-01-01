@@ -116,10 +116,11 @@ function useView(graph: MapGraph, selected: string | undefined) {
       const step = e.deltaY * (e.deltaMode ? 33 : 1) * (e.ctrlKey ? 10 : 1); // lines, and a pinch on a trackpad
       zoomBy(1.12 ** -within(-1, step / 100, 1), e.clientX - box.left, e.clientY - box.top);
     };
-    el.addEventListener('wheel', onWheel, { passive: false });
+    const map = el.parentElement!; // its buttons too
+    map.addEventListener('wheel', onWheel, { passive: false });
     return () => {
       space.disconnect();
-      el.removeEventListener('wheel', onWheel);
+      map.removeEventListener('wheel', onWheel);
     };
   }, []);
   // Something was added or taken away. A map somebody has moved stays where they put it.
@@ -258,7 +259,6 @@ export function TopologyMap({ graph, nodes, showNow, showNext, spotlight, instal
 
   return (
     <div
-      ref={view.canvas}
       className="c-map"
       role="group"
       aria-label={t('console.map.canvas')}
@@ -268,55 +268,57 @@ export function TopologyMap({ graph, nodes, showNow, showNext, spotlight, instal
       onClick={(e) => !(e.target as Element).closest('button, a, .c-notice') && onClose()}
       {...drag}
     >
-      <div ref={view.stage} className="c-map__stage" style={{ inlineSize: graph.w, blockSize: graph.h }}>
-        {/* Each device's panel, and the device list, say all of this to a screen reader. */}
-        <svg className="c-map__lines" width={graph.w} height={graph.h} aria-hidden>
-          {edges.map((e) => (
-            <path
-              key={e.id}
-              className={cn('c-map__line', `c-map__line--${e.look}`, faded(e.from, e.to))}
-              d={linePath(byId.get(e.from)!, byId.get(e.to)!, heights[e.from] ?? 0)}
-            >
-              <title>{words.line(e, byId.get(e.from)!, byId.get(e.to)!)}</title>
-            </path>
+      <div ref={view.canvas} className="c-map__view">
+        <div ref={view.stage} className="c-map__stage" style={{ inlineSize: graph.w, blockSize: graph.h }}>
+          {/* Each device's panel, and the device list, say all of this to a screen reader. */}
+          <svg className="c-map__lines" width={graph.w} height={graph.h} aria-hidden>
+            {edges.map((e) => (
+              <path
+                key={e.id}
+                className={cn('c-map__line', `c-map__line--${e.look}`, faded(e.from, e.to))}
+                d={linePath(byId.get(e.from)!, byId.get(e.to)!, heights[e.from] ?? 0)}
+              >
+                <title>{words.line(e, byId.get(e.from)!, byId.get(e.to)!)}</title>
+              </path>
+            ))}
+          </svg>
+          {graph.lanes.map((lane) => (
+            <span key={lane.id} className="c-map__lane" style={{ inlineSize: LANE_WIDTH, ...move(`${lane.x}px`, lane.y) }} aria-hidden>
+              {lanes[lane.id]}
+            </span>
           ))}
-        </svg>
-        {graph.lanes.map((lane) => (
-          <span key={lane.id} className="c-map__lane" style={{ inlineSize: LANE_WIDTH, ...move(`${lane.x}px`, lane.y) }} aria-hidden>
-            {lanes[lane.id]}
-          </span>
-        ))}
-        {nodes.map((n) => {
-          const name = words.name(n);
-          const says = words.says(n);
-          const look = {
-            'data-node': n.id,
-            className: cn('c-map__node', n.kind === 'remote' && 'c-map__node--wide', faded(n.id)),
-            style: move(`calc(${n.x}px - 50%)`, n.y),
-            'aria-label': t('console.map.node', { kind: words.kind(n), name, status: says }),
-          };
-          const inside = (
-            <>
-              <span className="c-map__tile">
-                <NodeIcon node={n} installed={installed} />
-                <i className={`c-dot c-dot--${n.status}`} />
-              </span>
-              <bdi className="c-map__name">{name}</bdi>
-              <bdi className="c-map__says">{says}</bdi>
-            </>
-          );
-          return n.kind === 'more' ? (
-            <Link key={n.id} to={words.moreTo(n)} {...look}>
-              {inside}
-            </Link>
-          ) : (
-            <button key={n.id} type="button" data-opens={n.id} aria-expanded={n.id === selected} onClick={() => onOpen(n.id)} {...look}>
-              {inside}
-            </button>
-          );
-        })}
+          {nodes.map((n) => {
+            const name = words.name(n);
+            const says = words.says(n);
+            const look = {
+              'data-node': n.id,
+              className: cn('c-map__node', n.kind === 'remote' && 'c-map__node--wide', faded(n.id)),
+              style: move(`calc(${n.x}px - 50%)`, n.y),
+              'aria-label': t('console.map.node', { kind: words.kind(n), name, status: says }),
+            };
+            const inside = (
+              <>
+                <span className="c-map__tile">
+                  <NodeIcon node={n} installed={installed} />
+                  <i className={`c-dot c-dot--${n.status}`} />
+                </span>
+                <bdi className="c-map__name">{name}</bdi>
+                <bdi className="c-map__says">{says}</bdi>
+              </>
+            );
+            return n.kind === 'more' ? (
+              <Link key={n.id} to={words.moreTo(n)} {...look}>
+                {inside}
+              </Link>
+            ) : (
+              <button key={n.id} type="button" data-opens={n.id} aria-expanded={n.id === selected} onClick={() => onOpen(n.id)} {...look}>
+                {inside}
+              </button>
+            );
+          })}
+        </div>
+        <div className="c-map__over">{children}</div>
       </div>
-      <div className="c-map__over">{children}</div>
       <div className="c-map__controls">
         <IconButton icon={Maximize} label={t('console.map.fit')} onClick={() => view.fit('all')} />
         <IconButton icon={Plus} label={t('console.map.zoomIn')} onClick={() => view.zoomBy(1.2)} />

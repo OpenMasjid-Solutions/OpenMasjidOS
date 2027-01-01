@@ -945,6 +945,83 @@ inBrowser('ON A PHONE: the apps in a strip under the top bar, which names the op
   await tab.close();
 });
 
+/** A map with a screen on it. The stand-in apps have no devices, so the page is told of one. */
+const ONE_SCREEN = `{
+  const real = window.fetch;
+  const app = { id: 'display', name: 'Display', running: true, status: 'ok', snapshot: { v: 1, devices: [{ id: 's', kind: 'screen', name: 'Main hall', state: 'ok' }], links: [] } };
+  window.fetch = async (...a) => {
+    const res = await real(...a);
+    const at = new URL(a[0].url ?? a[0], location.href).pathname.split('/trpc/')[1]?.split(',').indexOf('topology.get') ?? -1;
+    if (at < 0) return res;
+    const all = await res.json();
+    (all[at] ?? all).result = { data: { generatedAt: new Date().toISOString(), apps: [app] } };
+    return Response.json(all);
+  };
+}`;
+
+inBrowser('ON A PHONE: no line marks the tab along the bottom, and no button floats over a page', async () => {
+  const tab = await dashboard('/');
+  await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: ONE_SCREEN });
+  await tab.send('Page.navigate', { url: `${box.origin}/` });
+  await until('the dashboard', () => tab.run(`!!${displayTab}`));
+  /** By the rail, which a phone keeps every page in, seen or not. */
+  const open = async (to: string) => {
+    await tab.run(`document.querySelector('.c-rail__item[href="${to}"]').click()`);
+    await until(to, () => tab.run(`document.querySelector('.c-rail__item[aria-current="page"]')?.getAttribute('href') === '${to}'`));
+  };
+  /** The chosen tab, in this look: [everything drawn on it but its fill, whether it is filled]. */
+  const marks = (style: string, theme: string) =>
+    tab.run(`(() => {
+      Object.assign(document.documentElement.dataset, ${JSON.stringify({ style, theme })});
+      const on = document.querySelector('.c-rail__item[aria-current="page"]');
+      // What is still changing from the last look, at its end.
+      for (const a of on.getAnimations({ subtree: true })) if (a instanceof CSSTransition) a.finish();
+      const fill = getComputedStyle(on, '::before');
+      const all = [on, ...on.querySelectorAll('*')];
+      const drawn = all.flatMap((e) => ['::before', '::after'].filter((p) => getComputedStyle(e, p).content !== 'none' && !(e === on && p === '::before')));
+      const edged = all.filter((e) => !e.matches('.c-dot')).flatMap((e) => { const s = getComputedStyle(e); return [s.boxShadow, s.borderWidth, s.borderImageSource].filter((v) => v && !/^(none|0px)$/.test(v)); });
+      const filled = fill.content !== 'none' && parseFloat(fill.width) > 30 && parseFloat(fill.height) > 30;
+      return [[...drawn, ...edged, ...(fill.content !== 'none' && !filled ? ['a thin fill'] : [])], filled];
+    })()`);
+
+  // On a computer the line is still there.
+  assert.ok((await marks('colorful', 'dark'))[0].includes('::after'));
+  for (const [width, height] of [[390, 844], [360, 780]] as const) {
+    await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+    await until('the strip', () => tab.run(`document.querySelector('.c-phone-apps').checkVisibility()`));
+    const pages = (await tab.run(`[...document.querySelectorAll('.c-rail__item')].filter((e) => e.checkVisibility()).map((e) => e.getAttribute('href'))`)) as string[];
+    assert.ok(pages.length >= 5, String(pages));
+    for (const to of pages) {
+      await open(to);
+      for (const style of ['colorful', 'plain'])
+        for (const theme of ['dark', 'light']) assert.deepEqual(await marks(style, theme), [[], style === 'colorful'], `${to} ${style} ${theme} ${width}`);
+    }
+
+    for (const to of ['/topology', '/devices', '/apps', '/activity', '/alerts']) {
+      await open(to);
+      await until(`the page ${to}`, () => tab.run(`document.querySelector('.c-page h1')?.textContent === document.querySelector('.c-rail__item[href="${to}"] .c-rail__label').textContent`));
+      // Its button has a row of its own, above everything the page holds.
+      const boxes = (await until(`the filters of ${to}`, () =>
+        tab.run(`(() => { const of = (s) => document.querySelector(s).getBoundingClientRect().toJSON(); return ${to === '/topology' ? `document.querySelector('.c-map__node') && ` : ''}{ button: of('.c-filters > .c-btn'), page: of('.c-page__content'), main: of('.c-main') }; })()`),
+      )) as Record<'button' | 'page' | 'main', { top: number; bottom: number }>;
+      assert.ok(boxes.button.top >= boxes.main.top && boxes.button.bottom <= boxes.page.top, to);
+      assert.ok(Math.abs(boxes.page.bottom - boxes.main.bottom) < 1, `${to} goes down to the bar`);
+      assert.equal(await tab.run('document.documentElement.scrollWidth <= innerWidth'), true, to);
+      // The sheet opens under the button, which closes it again.
+      const press = `document.querySelector('.c-filters > .c-btn').click()`;
+      const sheet = () => tab.run(`(() => { const r = document.querySelector('.c-filters__body').getBoundingClientRect(); return [Math.round(r.left), r.top >= ${boxes.button.bottom}]; })()`) as Promise<[number, boolean]>;
+      await tab.run(press);
+      await until('the sheet', async () => (await sheet())[0] === 0);
+      assert.equal((await sheet())[1], true);
+      await tab.run(press);
+      await until('no sheet', async () => (await sheet())[0] === -width);
+      if (to === '/topology')
+        assert.equal(await tab.run(`document.querySelector('.c-map__view').getBoundingClientRect().bottom <= document.querySelector('.c-map__controls').getBoundingClientRect().top`), true, 'the zoom buttons are under the map');
+    }
+  }
+  await tab.close();
+});
+
 inBrowser('OPENED AS A PAGE OF ITS OWN, TO ACCEPT ITS CERTIFICATE, IT COMES BACK', async () => {
   const port = await box.framePort();
   const tab = await dashboard('/');
