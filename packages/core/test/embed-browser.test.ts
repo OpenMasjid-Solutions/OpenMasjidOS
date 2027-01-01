@@ -771,6 +771,9 @@ for (const rule of [true, false]) inBrowser(`A HIDDEN APP DOES NOT GET WHAT IS T
       await tab.run(`F${app} = ${ON_SCREEN_NOW}; 0`);
     }
 
+  // Companion was pressed just now, and for five seconds the browser still lets it take the keyboard.
+  await wait(5200);
+
   // And from a page of the dashboard's own, over and over, as a program after passwords would.
   await tab.run(`history.pushState(null, '', '/settings/account'); dispatchEvent(new PopStateEvent('popstate'))`);
   const field = `document.querySelector('.c-main input[type=password]')`;
